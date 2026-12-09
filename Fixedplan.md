@@ -1,6 +1,6 @@
 # TSM Viewer: Current Status
 
-Replaces the earlier audit. Checked against the code on 2026-12-09. Build is clean, 58 tests pass. The WPF window itself has not been launched or visually verified yet.
+Replaces the earlier audit. Checked against the code on 2026-12-09. Build is clean, 56 tests pass. The WPF window itself has not been launched or visually verified yet.
 
 Stack (deliberate, see the plan §3): `net11.0`, WPF, `System.Data.SQLite`, OxyPlot, CsvHelper.
 
@@ -30,9 +30,8 @@ Stack (deliberate, see the plan §3): `net11.0`, WPF, `System.Data.SQLite`, OxyP
 | 2 | Item names | `TsmViewer.App/item_names.csv` holds placeholder names. The real source is **your decision** (the plan forbids scraping or inventing one). |
 | 3 | `regionSoldPerDay` and `regionSalePercent` scaling | Stored and exported raw. Needs checking against the in-game TSM tooltip before use. |
 | 4 | MVVM | All logic is in `MainWindow.xaml.cs`. `CommunityToolkit.Mvvm` is referenced but unused. Optional refactor. |
-| 5 | Scratch tests | `DbgTests.cs`, `DbgTests2.cs` assert nothing, and `ZzList.cs` is an empty comment. Safe to delete. |
-| 6 | Sort order after reload or realm switch | The numeric sort is reset on reload and not reapplied after filtering. |
-| 7 | Stale notice | Uses the newest dataset overall, not the selected realm. |
+| 5 | Sort order after reload or realm switch | The numeric sort is reset on reload and not reapplied after filtering. |
+| 6 | Stale notice | Uses the newest dataset overall, not the selected realm. |
 
 ## Not started (your longer-term goals)
 
