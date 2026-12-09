@@ -25,6 +25,7 @@
             <MenuItem Header="_File">
                 <MenuItem Header="_Open" Command="{Binding OpenCommand}"/>
                 <MenuItem Header="_Export CSV" Command="{Binding ExportItemsCommand}" InputGestureText="Ctrl+E"/>
+                <MenuItem Header="Export _Analysis CSV" Command="{Binding ExportAnalysisCommand}"/>
                 <Separator/>
                 <MenuItem Header="_Settings" Command="{Binding SettingsCommand}"/>
                 <Separator/>
@@ -224,6 +225,9 @@
                                     <ComboBox Width="170" Height="25" Margin="20,0,0,0" ToolTip="Filter by item class"
                                               Visibility="{Binding Analysis.HasMeta, Converter={StaticResource BoolToVisibility}}"
                                               ItemsSource="{Binding Analysis.ClassChoices}" DisplayMemberPath="Name" SelectedItem="{Binding Analysis.SelectedClass}"/>
+                                    <Button Content="Export CSV" Width="90" Height="25" Margin="20,0,0,0"
+                                            ToolTip="Export the rows shown below (with the current filters and sort) to a CSV file"
+                                            Command="{Binding ExportAnalysisCommand}"/>
                                 </WrapPanel>
                             </Border>
 

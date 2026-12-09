@@ -82,6 +82,7 @@ namespace TsmViewer.Core.ViewModels
             RefreshCommand = new AsyncRelayCommand(RefreshAsync);
             OpenCommand = new AsyncRelayCommand(OpenAsync);
             ExportItemsCommand = new RelayCommand(ExportItems);
+            ExportAnalysisCommand = new RelayCommand(ExportAnalysis);
             SettingsCommand = new AsyncRelayCommand(OpenSettingsAsync);
         }
 
@@ -99,6 +100,7 @@ namespace TsmViewer.Core.ViewModels
         public IAsyncRelayCommand RefreshCommand { get; }
         public IAsyncRelayCommand OpenCommand { get; }
         public IRelayCommand ExportItemsCommand { get; }
+        public IRelayCommand ExportAnalysisCommand { get; }
         public IAsyncRelayCommand SettingsCommand { get; }
 
         public IReadOnlyList<ItemRow> FilteredItems { get => _filteredItems; private set => SetProperty(ref _filteredItems, value); }
@@ -443,6 +445,25 @@ namespace TsmViewer.Core.ViewModels
             catch (Exception ex)
             {
                 _logger?.LogError(ex, "Error during CSV export");
+                _dialogs.Error($"Error exporting data: {ex.Message}", "Error");
+            }
+        }
+
+        private void ExportAnalysis()
+        {
+            try
+            {
+                var path = _dialogs.PickSaveFile("CSV files (*.csv)|*.csv|All files (*.*)|*.*", "tsm_analysis.csv");
+                if (path == null) return;
+
+                int count;
+                using (var writer = new StreamWriter(path, false, new UTF8Encoding(true)))
+                    count = AnalysisCsv.Write(writer, Analysis.Rows);
+                _dialogs.Info($"Exported {count} rows.", "Export Complete");
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Error during analysis CSV export");
                 _dialogs.Error($"Error exporting data: {ex.Message}", "Error");
             }
         }

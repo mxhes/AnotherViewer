@@ -381,6 +381,39 @@ namespace TsmViewer.Tests
         }
 
         [Fact]
+        public async Task ExportAnalysis_WritesTheShownRows()
+        {
+            _loader.Handler = _ => Task.FromResult(Result(Sample()));
+            var vm = Vm();
+            await vm.LoadAsync(FakeFile(), true);
+            vm.Analysis.MinSoldPerDay = 0; vm.Analysis.MinMarketGold = 0; vm.Analysis.OnlyProfitable = false; vm.Analysis.HideFlagged = false;
+            await vm.Analysis.UpdateAsync(vm.FilteredItems.ToList(), "Realm-A");
+            Assert.NotEmpty(vm.Analysis.Rows);
+
+            _dialogs.SavePath = Path.Combine(_dir, "analysis.csv");
+            vm.ExportAnalysisCommand.Execute(null);
+
+            var lines = File.ReadAllLines(_dialogs.SavePath);
+            Assert.StartsWith("Realm,Item Key,Name,", lines[0]);
+            Assert.Equal(vm.Analysis.Rows.Count + 1, lines.Length);
+            Assert.Single(_dialogs.Infos);
+        }
+
+        [Fact]
+        public async Task ExportAnalysis_CancelledDialog_WritesNothing()
+        {
+            _loader.Handler = _ => Task.FromResult(Result(Sample()));
+            var vm = Vm();
+            await vm.LoadAsync(FakeFile(), true);
+
+            _dialogs.SavePath = null;
+            vm.ExportAnalysisCommand.Execute(null);
+
+            Assert.Empty(_dialogs.Infos);
+            Assert.Empty(_dialogs.Errors);
+        }
+
+        [Fact]
         public async Task Settings_ReloadOnlyWhenAccepted()
         {
             _loader.Handler = _ => Task.FromResult(Result(Sample()));
