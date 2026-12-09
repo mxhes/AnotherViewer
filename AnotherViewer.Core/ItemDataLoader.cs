@@ -45,13 +45,20 @@ namespace AnotherViewer.Core
 
                 // Names: WoW client cache first (offline, partial), then the optional CSV
                 var providers = new List<IItemNameProvider?>();
+                var metaProviders = new List<IItemMetaProvider?>();
+                if (!string.IsNullOrEmpty(metaPath))
+                    metaProviders.Add(new CsvItemMetaProvider(metaPath));   // complete class data first
                 if (useClientCache)
-                    providers.Add(new WowClientCacheNameProvider(WowClientCacheNameProvider.FindCacheFile(filePath), _logger));
+                {
+                    var cache = new WowClientCacheNameProvider(WowClientCacheNameProvider.FindCacheFile(filePath), _logger);
+                    providers.Add(cache);
+                    metaProviders.Add(cache);   // then the client's own records (items the tables lack)
+                }
                 if (!string.IsNullOrEmpty(csvPath))
                     providers.Add(new CsvItemNameProvider(csvPath));
                 var builder = new ItemTableBuilder(
                     new CompositeItemNameProvider(providers),
-                    string.IsNullOrEmpty(metaPath) ? null : new CsvItemMetaProvider(metaPath),
+                    metaProviders.Count == 0 ? null : new CompositeItemMetaProvider(metaProviders),
                     _logger);
                 var items = builder.BuildItemTable(parse.Datasets);
 

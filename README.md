@@ -57,7 +57,7 @@ Shows, for the selected realm: **Deal %** (how far the minimum buyout is below m
 
 ## Item data (quality, class, vendor price)
 
-In Settings, **Download...** fetches the item names and, from the same wago.tools source, quality, class and vendor price for your game build (`item_names.csv` and `item_meta.csv` in `%APPDATA%\TsmViewer`). It only runs when you click it and sends nothing but the build number. With the data loaded, item names are coloured by quality, the Items and Analysis tabs get a class filter and the item details show the vendor price.
+In Settings, **Download...** fetches the item names and, from the same wago.tools source, quality, class and vendor price for your game build (`item_names.csv` and `item_meta.csv` in `%APPDATA%\TsmViewer`). It only runs when you click it and sends nothing but the build number. Items the downloaded tables lack (the client is sent some separately) get their quality and vendor price from the WoW client cache when *Use WoW client cache* is on; they have no class, so the class filter skips them. With the data loaded, item names are coloured by quality, the Items and Analysis tabs get a class filter and the item details show the vendor price.
 
 ## Analysis: profit/day and flags
 

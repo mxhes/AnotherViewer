@@ -63,6 +63,67 @@ namespace AnotherViewer.Tests
             finally { File.Delete(path); }
         }
 
+        // The real ItemSparse record: five strings, then a 302-byte fixed part with the sell price (u32) at 180 and the quality at 300
+        private static byte[] WithFixedPart(int quality, uint sellPrice, int length = 302, params string[] strings)
+        {
+            var list = new List<byte>();
+            foreach (var x in strings) { list.AddRange(Encoding.UTF8.GetBytes(x)); list.Add(0); }
+            var tail = new byte[length];
+            if (length >= 302) { BitConverter.GetBytes(sellPrice).CopyTo(tail, 180); tail[300] = (byte)quality; }
+            list.AddRange(tail);
+            return list.ToArray();
+        }
+
+        [Fact]
+        public void ClientCache_ReadsQualityAndSellPrice_ForItemsTheWagoTablesLack()
+        {
+            var path = WriteCache(Entry(ItemSparseHash, 647, 1, WithFixedPart(4, 12345, 302, "", "", "", "", "Destiny")));
+            try
+            {
+                var p = new WowClientCacheNameProvider(path);
+                Assert.True(p.TryGetMeta("647", out var meta));
+                Assert.Equal(4, meta.Quality);
+                Assert.Equal(12345, meta.SellPrice);
+                Assert.True(meta.ClassId < 0);   // the cache does not know the item class
+                Assert.True(p.TryGetMeta("i:647::i1", out _));
+            }
+            finally { File.Delete(path); }
+        }
+
+        [Fact]
+        public void ClientCache_AnUnexpectedRecordLayout_GivesNoMeta_ButStillTheName()
+        {
+            var path = WriteCache(
+                Entry(ItemSparseHash, 1, 1, WithFixedPart(4, 5, 100, "", "", "", "", "Other Layout")),
+                Entry(ItemSparseHash, 2, 1, WithFixedPart(99, 5, 302, "", "", "", "", "Odd Quality")));
+            try
+            {
+                var p = new WowClientCacheNameProvider(path);
+                Assert.True(p.TryGetName("1", out var n)); Assert.Equal("Other Layout", n);
+                Assert.False(p.TryGetMeta("1", out _));
+                Assert.False(p.TryGetMeta("2", out _));
+            }
+            finally { File.Delete(path); }
+        }
+
+        [Fact]
+        public void CompositeMeta_PrefersTheEarlierProvider_AndFallsThrough()
+        {
+            var cache = WriteCache(
+                Entry(ItemSparseHash, 1, 1, WithFixedPart(3, 10, 302, "", "", "", "", "A")),
+                Entry(ItemSparseHash, 2, 1, WithFixedPart(4, 20, 302, "", "", "", "", "B")));
+            var csv = Path.GetTempFileName();
+            File.WriteAllText(csv, "id,quality,class,subclass,sellprice\n1,1,2,7,99\n");
+            try
+            {
+                var p = new CompositeItemMetaProvider(new IItemMetaProvider?[] { new CsvItemMetaProvider(csv), null, new WowClientCacheNameProvider(cache) });
+                Assert.True(p.TryGetMeta("1", out var m)); Assert.Equal(1, m.Quality);
+                Assert.True(p.TryGetMeta("2", out m)); Assert.Equal(4, m.Quality);
+                Assert.False(p.TryGetMeta("3", out _));
+            }
+            finally { File.Delete(cache); File.Delete(csv); }
+        }
+
         [Fact]
         public void ClientCache_TruncatedOrMissingFile_DoesNotThrow()
         {
