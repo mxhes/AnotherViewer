@@ -211,7 +211,29 @@
 
                             <Border Grid.Row="0" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,0,0,1" Background="{StaticResource PanelBrush}">
                                 <WrapPanel Margin="10,6,10,6">
-                                    <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                    <TextBlock Text="View:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                    <ComboBox Width="150" Height="25" ToolTip="Applies the filters, sort and columns of a saved view"
+                                              ItemsSource="{Binding Analysis.Views}" DisplayMemberPath="Name" SelectedItem="{Binding Analysis.SelectedView}"/>
+                                    <TextBlock Text="(modified)" VerticalAlignment="Center" Margin="6,0,0,0" Foreground="#8A5A00" FontWeight="SemiBold"
+                                               ToolTip="The filters, sort or columns differ from the selected view"
+                                               Visibility="{Binding Analysis.IsModified, Converter={StaticResource BoolToVisibility}}"/>
+                                    <Button Content="Save as..." Width="75" Height="25" Margin="8,0,0,0" Command="{Binding Analysis.SaveViewAsCommand}"
+                                            ToolTip="Save the current filters, sort and columns as a view"/>
+                                    <Button Content="Delete" Width="60" Height="25" Margin="6,0,0,0" Command="{Binding Analysis.DeleteViewCommand}"
+                                            ToolTip="Delete the selected view (built-in views cannot be deleted)"/>
+                                    <Menu Background="Transparent" VerticalAlignment="Center" Margin="6,0,0,0">
+                                        <MenuItem Header="Columns ▾" ItemsSource="{Binding Analysis.ColumnChoices}">
+                                            <MenuItem.ItemContainerStyle>
+                                                <Style TargetType="MenuItem">
+                                                    <Setter Property="Header" Value="{Binding Header}"/>
+                                                    <Setter Property="IsCheckable" Value="True"/>
+                                                    <Setter Property="StaysOpenOnClick" Value="True"/>
+                                                    <Setter Property="IsChecked" Value="{Binding IsVisible, Mode=TwoWay}"/>
+                                                </Style>
+                                            </MenuItem.ItemContainerStyle>
+                                        </MenuItem>
+                                    </Menu>
+                                    <TextBlock Text="Search:" VerticalAlignment="Center" Margin="20,0,5,0"/>
                                     <TextBox Width="150" Height="25" Text="{Binding Analysis.SearchText, UpdateSourceTrigger=PropertyChanged}"/>
                                     <TextBlock Text="Min region sold/day:" VerticalAlignment="Center" Margin="20,0,5,0"/>
                                     <TextBox Width="60" Height="25" Text="{Binding Analysis.MinSoldPerDay, UpdateSourceTrigger=LostFocus}"/>

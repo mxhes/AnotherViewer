@@ -10,7 +10,6 @@ Agreed 2026-12-09. Not scheduled; pulled in when wanted.
 
 ## UI
 
-- Column chooser, saved filters and presets (e.g. "Profitable, >=5 sold/day, >=50g")
 - Chart: hover tooltips, zoom/pan, volume overlay, min/mean/max bands, compare series
 - Sparklines in the Analysis grid
 - Dark theme
