@@ -15,7 +15,6 @@ namespace TsmViewer.Core
     {
         private readonly string _connectionString;
         private readonly ILogger? _logger;
-        private bool _disposed = false;
 
         /// <summary>
         /// Initializes a new instance of the HistoryStore class
@@ -249,7 +248,7 @@ namespace TsmViewer.Core
                             }
                             catch (Exception ex)
                             {
-                                _logger?.LogWarning($"Failed to insert row for item {row.ItemKey}, field {dataset.Fields[i]}: {ex.Message}");
+                                _logger?.LogWarning(ex, "Failed to insert row for item {ItemKey}, field {Field}", row.ItemKey, dataset.Fields[i]);
                                 // Continue with other rows instead of failing the entire operation
                             }
                         }
@@ -260,7 +259,7 @@ namespace TsmViewer.Core
 
                 if (totalRowsInserted > 0 || totalRowsSkipped > 0)
                 {
-                    _logger?.LogInformation($"History store updated: {totalRowsInserted} inserted, {totalRowsSkipped} skipped");
+                    _logger?.LogInformation("History store updated: {Inserted} inserted, {Skipped} skipped", totalRowsInserted, totalRowsSkipped);
                 }
             }
             catch (SQLiteException ex)
@@ -298,7 +297,7 @@ namespace TsmViewer.Core
                 using var connection = new SQLiteConnection(_connectionString);
                 connection.Open();
 
-                var queryCommand = new SQLiteCommand(@"
+                using var queryCommand = new SQLiteCommand(@"
                     SELECT m.download_time, m.value
                     FROM samples m JOIN series s ON s.id = m.series_id
                     WHERE s.scope=@scope AND s.item_key=@item_key AND s.field=@field AND m.download_time>=@from
@@ -377,7 +376,22 @@ namespace TsmViewer.Core
                 using var command = new SQLiteCommand("DELETE FROM samples; DELETE FROM series;", connection);
                 int deleted = command.ExecuteNonQuery();
 
-                _logger?.LogInformation($"History database cleared ({deleted} points deleted)");
+                _logger?.LogInformation("History database cleared ({Deleted} points deleted)", deleted);
+
+                // Give the space back: without this the file keeps its full size after a clear
+                try
+                {
+                    using (var checkpoint = new SQLiteCommand("PRAGMA wal_checkpoint(TRUNCATE)", connection))
+                        checkpoint.ExecuteNonQuery();
+                    using var vacuum = new SQLiteCommand("VACUUM", connection);
+                    vacuum.ExecuteNonQuery();
+                    using var truncate = new SQLiteCommand("PRAGMA wal_checkpoint(TRUNCATE)", connection);
+                    truncate.ExecuteNonQuery();
+                }
+                catch (Exception ex)
+                {
+                    _logger?.LogWarning(ex, "Post-clear vacuum failed (data is cleared)");
+                }
             }
             catch (Exception ex)
             {
@@ -657,48 +671,9 @@ namespace TsmViewer.Core
         }
 
         /// <summary>
-        /// Performs database maintenance operations
+        /// The store opens a short-lived connection per call and holds nothing between calls,
+        /// so there is nothing to release; this exists so callers can scope it with <c>using</c>.
         /// </summary>
-        public void PerformMaintenance()
-        {
-            try
-            {
-                using var connection = new SQLiteConnection(_connectionString);
-                connection.Open();
-
-                // Run VACUUM to optimize the database
-                using var vacuumCommand = new SQLiteCommand("VACUUM", connection);
-                vacuumCommand.ExecuteNonQuery();
-
-                _logger?.LogInformation("Database maintenance completed successfully");
-            }
-            catch (Exception ex)
-            {
-                _logger?.LogWarning($"Database maintenance failed: {ex.Message}");
-                // Don't throw here as maintenance is not critical
-            }
-        }
-
-        /// <summary>
-        /// Disposes the HistoryStore
-        /// </summary>
-        public void Dispose()
-        {
-            Dispose(true);
-            GC.SuppressFinalize(this);
-        }
-
-        /// <summary>
-        /// Disposes the HistoryStore
-        /// </summary>
-        /// <param name="disposing">Whether to dispose managed resources</param>
-        protected virtual void Dispose(bool disposing)
-        {
-            if (!_disposed && disposing)
-            {
-                // Nothing to dispose in this implementation
-                _disposed = true;
-            }
-        }
+        public void Dispose() { }
     }
 }

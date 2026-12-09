@@ -128,6 +128,30 @@ namespace TsmViewer.Tests
         }
 
         [Fact]
+        public void ClearAll_ReturnsTheSpaceToTheFileSystem()
+        {
+            var rows = Enumerable.Range(1, 3000)
+                .Select(i => new DatasetRow(i.ToString(), new long[] { i, 1000 + i * 7 }))
+                .ToList();
+            for (int snapshot = 0; snapshot < 5; snapshot++)
+            {
+                _store.InsertDatasetValues(new List<Dataset>
+                {
+                    new Dataset("AUCTIONDB_NON_COMMODITY_DATA", "Normal-Horde", 1796746705 + snapshot * 3600,
+                        new[] { "itemString", "minBuyout" },
+                        rows.Select(r => new DatasetRow(r.ItemKey, new long[] { r.Values[0], r.Values[1] + snapshot * 13 })).ToList())
+                });
+            }
+            long Size() => new[] { _testDbPath, _testDbPath + "-wal" }.Where(File.Exists).Sum(f => new FileInfo(f).Length);
+            long before = Size();
+            Assert.True(before > 200_000, $"test data too small ({before} bytes)");
+
+            _store.ClearAll();
+
+            Assert.True(Size() < before / 4, $"file did not shrink: {before} -> {Size()} bytes");
+        }
+
+        [Fact]
         public void ClearAll_RemovesAllData()
         {
             var datasets = new List<Dataset>

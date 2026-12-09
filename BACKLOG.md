@@ -25,7 +25,6 @@ Agreed 2026-12-09. Not scheduled; pulled in when wanted.
 - Collector: `CancellationToken` for clean shutdown
 - Remove static global state (`ItemTableBuilder._itemNameProvider`, `SettingsManager.CurrentSettings`)
 - Cache `QueryFieldForScope` per (realm, snapshot time) or compute `PriceStats` in SQL
-- `HistoryStore`: dispose `queryCommand` in `QueryHistory`, real `Dispose`, structured logging instead of interpolated strings, call `PerformMaintenance` or drop it, `VACUUM` after `ClearAll`
 - Move search filter/sort off the UI thread if item counts grow
 
 ## Repo hygiene
