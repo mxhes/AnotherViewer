@@ -139,13 +139,16 @@
                                     <TextBox Width="60" Height="25" Text="{Binding Analysis.MinMarketGold, UpdateSourceTrigger=LostFocus}"/>
                                     <CheckBox Content="Only profitable flips" VerticalAlignment="Center" Margin="20,0,0,0"
                                               IsChecked="{Binding Analysis.OnlyProfitable}"/>
+                                    <CheckBox Content="Hide flagged" VerticalAlignment="Center" Margin="20,0,0,0"
+                                              ToolTip="Hide thin markets, price spikes and inflated market values"
+                                              IsChecked="{Binding Analysis.HideFlagged}"/>
                                 </WrapPanel>
                             </Border>
 
                             <StackPanel Grid.Row="1" Margin="10,6,10,4">
                                 <TextBlock Text="{Binding Analysis.Status}" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap"/>
                                 <TextBlock Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,2,0,0"
-                                           Text="Deal % = how far the minimum buyout is below market value. Flip profit = market value after the 5% auction house cut minus the minimum buyout. z-score = current price against its 7-day average (negative = cheap compared with recent history). These are indicators from past data, not predictions. Double-click a row for details."/>
+                                           Text="Deal % = how far the minimum buyout is below market value. Flip profit = market value after the 5% auction house cut minus the minimum buyout. Profit/day = flip profit x region sales per day (an upper bound: region volume, not this realm's). Flags warn about thin markets, price spikes and inflated market values. z-score = current price against its 7-day average (negative = cheap compared with recent history). These are indicators from past data, not predictions. Double-click a row for details."/>
                             </StackPanel>
 
                             <DataGrid x:Name="AnalysisGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
@@ -159,6 +162,7 @@
                                     <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Market Value" Binding="{Binding MarketValue, Converter={StaticResource PriceConverter}}" Width="100" SortMemberPath="MarketValue"/>
                                     <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Deal %" Binding="{Binding DealPercent, StringFormat='{}{0:0.0}%', TargetNullValue=''}" Width="70" SortMemberPath="DealPercent"/>
                                     <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Flip Profit" Binding="{Binding FlipProfit, Converter={StaticResource PriceConverter}}" Width="100" SortMemberPath="FlipProfit"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Profit/day" Binding="{Binding ProfitPerDay, Converter={StaticResource PriceConverter}}" Width="100" SortMemberPath="ProfitPerDay"/>
                                     <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Margin %" Binding="{Binding FlipMarginPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="75" SortMemberPath="FlipMarginPercent"/>
                                     <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Vs Region %" Binding="{Binding RegionGapPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="85" SortMemberPath="RegionGapPercent"/>
                                     <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Auctions" Binding="{Binding NumAuctions}" Width="70" SortMemberPath="NumAuctions"/>
@@ -169,6 +173,7 @@
                                     <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Volatility" Binding="{Binding Stats.VolatilityPercent, StringFormat='{}{0:0.0}%', TargetNullValue='', FallbackValue=''}" Width="70" SortMemberPath="Volatility"/>
                                     <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="z-score" Binding="{Binding Stats.ZScore, StringFormat='{}{0:+0.0;-0.0;0.0}', TargetNullValue='', FallbackValue=''}" Width="65" SortMemberPath="ZScore"/>
                                     <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Trend/day" Binding="{Binding Stats.TrendPercentPerDay, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue='', FallbackValue=''}" Width="75" SortMemberPath="Trend"/>
+                                    <DataGridTextColumn Header="Flags" Binding="{Binding FlagsText}" Width="170"/>
                                 </DataGrid.Columns>
                             </DataGrid>
                         </Grid>

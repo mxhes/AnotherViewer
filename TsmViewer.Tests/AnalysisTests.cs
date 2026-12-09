@@ -220,6 +220,42 @@ namespace TsmViewer.Tests
 
         private static ItemRow ItemKeyed(string key) => Item(key, 1, 1);
 
+        private static AnalysisViewModel NewVm()
+        {
+            var vm = new AnalysisViewModel(null);
+            vm.OnlyProfitable = false; vm.MinSoldPerDay = 0; vm.MinMarketGold = 0;
+            return vm;
+        }
+
+        [Fact]
+        public async Task HideFlagged_DefaultTrue_HidesThinMarketRows_AndFalseShowsThem()
+        {
+            var items = new[] { ItemWithAuctions("good", 8000, 100000, null, 50000, 20), ItemWithAuctions("thin", 8000, 100000, null, 50000, 1) };
+            var vm = NewVm();
+            await vm.UpdateAsync(items, "Realm-A");
+
+            Assert.True(vm.HideFlagged);
+            Assert.Equal(new[] { "good" }, vm.Rows.Select(r => r.ItemKey));
+            vm.HideFlagged = false;
+            Assert.Equal(2, vm.Rows.Count);
+        }
+
+        [Fact]
+        public async Task SortBy_ProfitPerDay_DescendingFirst_NullsLast()
+        {
+            var items = new[]
+            {
+                ItemWithAuctions("low", 90000, 100000, null, 10000, 20),
+                ItemWithAuctions("high", 50000, 100000, null, 50000, 20),
+                ItemWithAuctions("none", 50000, 100000, null, null, 20),
+            };
+            var vm = NewVm();
+            await vm.UpdateAsync(items, "Realm-A");
+
+            Assert.True(vm.SortBy("ProfitPerDay"));
+            Assert.Equal(new[] { "high", "low", "none" }, vm.Rows.Select(r => r.ItemKey));
+        }
+
         private static ItemRow ItemWithAuctions(string key, long? buyout, long? market, long? region, long? sold, long? auctions)
         {
             var row = Item(key, buyout, market, region, sold);
