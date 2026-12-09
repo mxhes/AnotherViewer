@@ -189,14 +189,14 @@
                                         </DataGridTextColumn.ElementStyle>
                                     </DataGridTextColumn>
                                     <DataGridTextColumn Header="Item Key" Binding="{Binding ItemKey}" Width="120" MinWidth="105" SortMemberPath="ItemKey"/>
-                                    <local:PriceColumn Header="Min Buyout" Binding="{Binding MinBuyout}" Width="110" MinWidth="96" SortMemberPath="MinBuyout"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Num Auctions" Binding="{Binding NumAuctions}" Width="90" MinWidth="79" SortMemberPath="NumAuctions"/>
-                                    <local:PriceColumn Header="Market Value (recent)" Binding="{Binding MarketValueRecent}" Width="140" MinWidth="123" SortMemberPath="MarketValueRecent"/>
-                                    <local:PriceColumn Header="Market Value" Binding="{Binding MarketValue}" Width="110" MinWidth="96" SortMemberPath="MarketValue"/>
-                                    <local:PriceColumn Header="Historical" Binding="{Binding Historical}" Width="110" MinWidth="96" SortMemberPath="Historical"/>
-                                    <local:PriceColumn Header="Region Market Value" Binding="{Binding RegionMarketValue}" Width="140" MinWidth="123" SortMemberPath="RegionMarketValue"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Region Sold/Day" Binding="{Binding RegionSoldPerDayText}" Width="110" MinWidth="96" SortMemberPath="RegionSoldPerDay"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Region Sale Rate" Binding="{Binding RegionSaleRateText}" Width="100" MinWidth="88" SortMemberPath="RegionSalePercent"/>
+                                    <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Min Buyout" Binding="{Binding MinBuyout}" Width="110" MinWidth="96" SortMemberPath="MinBuyout"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Num Auctions" Binding="{Binding NumAuctions}" Width="105" MinWidth="95" SortMemberPath="NumAuctions"/>
+                                    <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Market Value (recent)" Binding="{Binding MarketValueRecent}" Width="140" MinWidth="123" SortMemberPath="MarketValueRecent"/>
+                                    <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Market Value" Binding="{Binding MarketValue}" Width="110" MinWidth="96" SortMemberPath="MarketValue"/>
+                                    <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Historical" Binding="{Binding Historical}" Width="110" MinWidth="96" SortMemberPath="Historical"/>
+                                    <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Region Market Value" Binding="{Binding RegionMarketValue}" Width="140" MinWidth="123" SortMemberPath="RegionMarketValue"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Region Sold/Day" Binding="{Binding RegionSoldPerDayText}" Width="110" MinWidth="96" SortMemberPath="RegionSoldPerDay"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Region Sale Rate" Binding="{Binding RegionSaleRateText}" Width="125" MinWidth="110" SortMemberPath="RegionSalePercent"/>
                                 </DataGrid.Columns>
                             </DataGrid>
                         </Grid>
@@ -298,45 +298,45 @@
                                             </Style>
                                         </DataGridTextColumn.ElementStyle>
                                     </DataGridTextColumn>
-                                    <local:PriceColumn Header="Min Buyout" Binding="{Binding MinBuyout}" Width="105" MinWidth="92" SortMemberPath="MinBuyout"/>
-                                    <local:PriceColumn Header="Market Value" Binding="{Binding MarketValue}" Width="105" MinWidth="92" SortMemberPath="MarketValue"/>
-                                    <DataGridTextColumn Header="Deal %" Binding="{Binding DealPercent, StringFormat='{}{0:0.0}%', TargetNullValue=''}" Width="70" MinWidth="61" SortMemberPath="DealPercent">
+                                    <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Min Buyout" Binding="{Binding MinBuyout}" Width="105" MinWidth="92" SortMemberPath="MinBuyout"/>
+                                    <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Market Value" Binding="{Binding MarketValue}" Width="105" MinWidth="92" SortMemberPath="MarketValue"/>
+                                    <DataGridTextColumn HeaderStyle="{StaticResource NumberHeader}" Header="Deal %" Binding="{Binding DealPercent, StringFormat='{}{0:0.0}%', TargetNullValue=''}" Width="70" MinWidth="61" SortMemberPath="DealPercent">
                                         <DataGridTextColumn.ElementStyle>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource NumberCell}">
                                                 <Setter Property="Foreground" Value="{Binding DealPercent, Converter={StaticResource SignBrush}}"/>
                                             </Style>
                                         </DataGridTextColumn.ElementStyle>
                                     </DataGridTextColumn>
-                                    <local:PriceColumn Header="Flip Profit" Binding="{Binding FlipProfit}" Width="105" MinWidth="92" SortMemberPath="FlipProfit"/>
-                                    <local:PriceColumn Header="Profit/day" Binding="{Binding ProfitPerDayCopper}" Width="105" MinWidth="92" SortMemberPath="ProfitPerDay"/>
-                                    <DataGridTextColumn Header="Margin %" Binding="{Binding FlipMarginPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="75" MinWidth="66" SortMemberPath="FlipMarginPercent">
+                                    <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Flip Profit" Binding="{Binding FlipProfit}" Width="105" MinWidth="92" SortMemberPath="FlipProfit"/>
+                                    <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Profit/day" Binding="{Binding ProfitPerDayCopper}" Width="105" MinWidth="92" SortMemberPath="ProfitPerDay"/>
+                                    <DataGridTextColumn HeaderStyle="{StaticResource NumberHeader}" Header="Margin %" Binding="{Binding FlipMarginPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="75" MinWidth="66" SortMemberPath="FlipMarginPercent">
                                         <DataGridTextColumn.ElementStyle>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource NumberCell}">
                                                 <Setter Property="Foreground" Value="{Binding FlipMarginPercent, Converter={StaticResource SignBrush}}"/>
                                             </Style>
                                         </DataGridTextColumn.ElementStyle>
                                     </DataGridTextColumn>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Vs Region %" Binding="{Binding RegionGapPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="85" MinWidth="74" SortMemberPath="RegionGapPercent"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Auctions" Binding="{Binding NumAuctions}" Width="70" MinWidth="61" SortMemberPath="NumAuctions"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Sold/Day" Binding="{Binding SoldPerDay, StringFormat='{}{0:0.#}', TargetNullValue=''}" Width="75" MinWidth="66" SortMemberPath="SoldPerDay"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Sale Rate" Binding="{Binding SaleRate, StringFormat='{}{0:0.00}', TargetNullValue=''}" Width="75" MinWidth="66" SortMemberPath="SaleRate"/>
-                                    <DataGridTextColumn Header="24h %" Binding="{Binding Stats.Change24hPercent, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue='', FallbackValue=''}" Width="65" MinWidth="57" SortMemberPath="Change24h">
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Vs Region %" Binding="{Binding RegionGapPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="85" MinWidth="74" SortMemberPath="RegionGapPercent"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Auctions" Binding="{Binding NumAuctions}" Width="70" MinWidth="61" SortMemberPath="NumAuctions"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Sold/Day" Binding="{Binding SoldPerDay, StringFormat='{}{0:0.#}', TargetNullValue=''}" Width="75" MinWidth="66" SortMemberPath="SoldPerDay"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Sale Rate" Binding="{Binding SaleRate, StringFormat='{}{0:0.00}', TargetNullValue=''}" Width="75" MinWidth="66" SortMemberPath="SaleRate"/>
+                                    <DataGridTextColumn HeaderStyle="{StaticResource NumberHeader}" Header="24h %" Binding="{Binding Stats.Change24hPercent, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue='', FallbackValue=''}" Width="65" MinWidth="57" SortMemberPath="Change24h">
                                         <DataGridTextColumn.ElementStyle>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource NumberCell}">
                                                 <Setter Property="Foreground" Value="{Binding Stats.Change24hPercent, Converter={StaticResource SignBrush}}"/>
                                             </Style>
                                         </DataGridTextColumn.ElementStyle>
                                     </DataGridTextColumn>
-                                    <DataGridTextColumn Header="7d %" Binding="{Binding Stats.Change7dPercent, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue='', FallbackValue=''}" Width="65" MinWidth="57" SortMemberPath="Change7d">
+                                    <DataGridTextColumn HeaderStyle="{StaticResource NumberHeader}" Header="7d %" Binding="{Binding Stats.Change7dPercent, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue='', FallbackValue=''}" Width="65" MinWidth="57" SortMemberPath="Change7d">
                                         <DataGridTextColumn.ElementStyle>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource NumberCell}">
                                                 <Setter Property="Foreground" Value="{Binding Stats.Change7dPercent, Converter={StaticResource SignBrush}}"/>
                                             </Style>
                                         </DataGridTextColumn.ElementStyle>
                                     </DataGridTextColumn>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Volatility" Binding="{Binding Stats.VolatilityPercent, StringFormat='{}{0:0.0}%', TargetNullValue='', FallbackValue=''}" Width="70" MinWidth="61" SortMemberPath="Volatility"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="z-score" Binding="{Binding Stats.ZScore, StringFormat='{}{0:+0.0;-0.0;0.0}', TargetNullValue='', FallbackValue=''}" Width="65" MinWidth="57" SortMemberPath="ZScore"/>
-                                    <DataGridTextColumn Header="Trend/day" Binding="{Binding Stats.TrendPercentPerDay, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue='', FallbackValue=''}" Width="75" MinWidth="66" SortMemberPath="Trend">
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Volatility" Binding="{Binding Stats.VolatilityPercent, StringFormat='{}{0:0.0}%', TargetNullValue='', FallbackValue=''}" Width="70" MinWidth="61" SortMemberPath="Volatility"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="z-score" Binding="{Binding Stats.ZScore, StringFormat='{}{0:+0.0;-0.0;0.0}', TargetNullValue='', FallbackValue=''}" Width="65" MinWidth="57" SortMemberPath="ZScore"/>
+                                    <DataGridTextColumn HeaderStyle="{StaticResource NumberHeader}" Header="Trend/day" Binding="{Binding Stats.TrendPercentPerDay, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue='', FallbackValue=''}" Width="75" MinWidth="66" SortMemberPath="Trend">
                                         <DataGridTextColumn.ElementStyle>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource NumberCell}">
                                                 <Setter Property="Foreground" Value="{Binding Stats.TrendPercentPerDay, Converter={StaticResource SignBrush}}"/>
@@ -441,18 +441,18 @@
                                         </DataGridTextColumn.ElementStyle>
                                     </DataGridTextColumn>
                                     <DataGridTextColumn Header="Profession" Binding="{Binding ProfessionName}" Width="110" MinWidth="96" SortMemberPath="Profession"/>
-                                    <local:PriceColumn Header="Cost" Binding="{Binding Cost}" Width="105" MinWidth="92" SortMemberPath="Cost"/>
-                                    <local:PriceColumn Header="Value" Binding="{Binding ProductValue}" Width="105" MinWidth="92" SortMemberPath="ProductValue"/>
-                                    <local:PriceColumn Header="Profit" Binding="{Binding Profit}" Width="105" MinWidth="92" SortMemberPath="Profit"/>
-                                    <DataGridTextColumn Header="Margin %" Binding="{Binding MarginPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="75" MinWidth="66" SortMemberPath="MarginPercent">
+                                    <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Cost" Binding="{Binding Cost}" Width="105" MinWidth="92" SortMemberPath="Cost"/>
+                                    <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Value" Binding="{Binding ProductValue}" Width="105" MinWidth="92" SortMemberPath="ProductValue"/>
+                                    <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Profit" Binding="{Binding Profit}" Width="105" MinWidth="92" SortMemberPath="Profit"/>
+                                    <DataGridTextColumn HeaderStyle="{StaticResource NumberHeader}" Header="Margin %" Binding="{Binding MarginPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="75" MinWidth="66" SortMemberPath="MarginPercent">
                                         <DataGridTextColumn.ElementStyle>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource NumberCell}">
                                                 <Setter Property="Foreground" Value="{Binding MarginPercent, Converter={StaticResource SignBrush}}"/>
                                             </Style>
                                         </DataGridTextColumn.ElementStyle>
                                     </DataGridTextColumn>
-                                    <local:PriceColumn Header="Profit/day" Binding="{Binding ProfitPerDayCopper}" Width="105" MinWidth="92" SortMemberPath="ProfitPerDay"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Sold/Day" Binding="{Binding SoldPerDay, StringFormat='{}{0:0.#}', TargetNullValue=''}" Width="75" MinWidth="66" SortMemberPath="SoldPerDay"/>
+                                    <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Profit/day" Binding="{Binding ProfitPerDayCopper}" Width="105" MinWidth="92" SortMemberPath="ProfitPerDay"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Sold/Day" Binding="{Binding SoldPerDay, StringFormat='{}{0:0.#}', TargetNullValue=''}" Width="75" MinWidth="66" SortMemberPath="SoldPerDay"/>
                                     <DataGridTextColumn Header="Notes" Binding="{Binding NoteText}" Width="190" MinWidth="167" CanUserSort="False"/>
                                 </DataGrid.Columns>
                             </DataGrid>
@@ -488,9 +488,9 @@
                                                     </Style>
                                                 </DataGridTextColumn.ElementStyle>
                                             </DataGridTextColumn>
-                                            <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Count" Binding="{Binding Count}" Width="70" MinWidth="60"/>
-                                            <local:PriceColumn Header="Unit price" Binding="{Binding UnitPrice}" Width="110" MinWidth="95"/>
-                                            <local:PriceColumn Header="Line total" Binding="{Binding LineTotal}" Width="110" MinWidth="95"/>
+                                            <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Count" Binding="{Binding Count}" Width="70" MinWidth="60"/>
+                                            <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Unit price" Binding="{Binding UnitPrice}" Width="110" MinWidth="95"/>
+                                            <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Line total" Binding="{Binding LineTotal}" Width="110" MinWidth="95"/>
                                             <DataGridTextColumn Header="Note" Binding="{Binding Note}" Width="90" MinWidth="70"/>
                                         </DataGrid.Columns>
                                     </DataGrid>
@@ -536,8 +536,8 @@
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="200" IsReadOnly="True"/>
                                     <DataGridTextColumn Header="Scope" Binding="{Binding Scope}" Width="130" MinWidth="114" IsReadOnly="True"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Alert below (gold)" Binding="{Binding BelowGold, UpdateSourceTrigger=LostFocus, TargetNullValue=''}" Width="130" MinWidth="114"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Alert above (gold)" Binding="{Binding AboveGold, UpdateSourceTrigger=LostFocus, TargetNullValue=''}" Width="130" MinWidth="114"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Alert below (gold)" Binding="{Binding BelowGold, UpdateSourceTrigger=LostFocus, TargetNullValue=''}" Width="130" MinWidth="114"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Alert above (gold)" Binding="{Binding AboveGold, UpdateSourceTrigger=LostFocus, TargetNullValue=''}" Width="130" MinWidth="114"/>
                                     <DataGridCheckBoxColumn Header="Enabled" Binding="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}" Width="70" MinWidth="61"/>
                                     <DataGridTemplateColumn Header="" Width="80">
                                         <DataGridTemplateColumn.CellTemplate>
@@ -603,7 +603,7 @@
                                               HeadersVisibility="Column" GridLinesVisibility="Horizontal">
                                         <DataGrid.Columns>
                                             <DataGridTextColumn Header="Field" Binding="{Binding Field}" Width="220" MinWidth="193"/>
-                                            <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Copper Value" Binding="{Binding CopperValue}" Width="160" MinWidth="140"/>
+                                            <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Copper Value" Binding="{Binding CopperValue}" Width="160" MinWidth="140"/>
                                             <DataGridTextColumn Header="Formatted" Binding="{Binding FormattedValue}" Width="*"/>
                                         </DataGrid.Columns>
                                     </DataGrid>
