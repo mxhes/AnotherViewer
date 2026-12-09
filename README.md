@@ -69,6 +69,14 @@ Add items from the right-click menu on the Items or Analysis grid, or the **Add 
 
 The collector checks the rules after every snapshot, so it must be running (see *Background collection*; re-run `scripts\Install-Collector.ps1` after updating to deploy the new version). An alert fires once when a condition becomes true and again only after it has gone back to false. Alerts appear in the **Alerts** tab with an unread banner, and - unless you turn off *Windows notifications for alerts* in Settings - as Windows toasts (at most 5 at a time plus a summary). `AnotherViewer.Collector.exe --test-toast` shows a test toast. Read alerts are removed after 30 days, unread ones after 180.
 
+## Crafting tab
+
+The **Crafting** tab ranks recipes by profit for the selected realm: what the materials cost at the auction house, what the product sells for, the profit after the 5% cut, the margin, and profit per day (an upper bound: profit per item x the product's region sales per day). Select a row to see each material with its count, unit price and line total. The search box finds a recipe by recipe, product or material name, or by item id.
+
+The recipes come from wago.tools for your game build: open **Settings** and use **Download...** under *Crafting Recipes File Path* (it asks first, shows what is fetched and where it is saved, and only sends your build number). The result is a small `recipes.csv` in `%APPDATA%\TsmViewer`. Until you download it, the tab says so.
+
+*Materials at* chooses whether materials are priced at the minimum buyout (default, what you would pay now) or the market value. The product is valued at its market value, falling back to the region value. A recipe with a material that has no auction house price is **incomplete**: it is hidden by default (and its profit is never shown), because a missing price must not look cheap. Items that only vendors sell have no auction price, so such recipes show up as incomplete. Filters work like the Analysis tab (minimum region sales per day, only profitable, hide flagged, profession). Not covered: cooldowns, skill levels, recipes you know, and crafting a material yourself.
+
 ## Analysis views
 
 A **view** is a named setup of the Analysis tab: the filters (min sold/day, min market value, only profitable, hide flagged, class), the sort and which columns are shown. Pick one from the **View** dropdown to apply all of it at once; "(modified)" appears when you have changed something since, and **Reset** puts the view back as saved. **Save as...** stores the current setup under a name (saving over one of your own views asks first), **Delete** removes one of yours (after asking), and **Columns** shows or hides columns (the Name column is always shown). Built-in examples: *Default*, *Quick flips*, *High volume* and *Dips*; they cannot be changed or deleted. Your views and the last one used are kept in `%APPDATA%\TsmViewer\settings.json`; search text and the realm are not part of a view.

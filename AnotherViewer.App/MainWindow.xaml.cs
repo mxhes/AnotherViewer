@@ -51,7 +51,7 @@ namespace AnotherViewer.App
             {
                 RedrawPlot();
                 // cells computed their colours (quality, up/down) from the old theme: rebuild them
-                foreach (var grid in new[] { ItemsDataGrid, AnalysisGrid, WatchlistGrid, AlertsGrid })
+                foreach (var grid in new[] { ItemsDataGrid, AnalysisGrid, CraftingGrid, WatchlistGrid, AlertsGrid })
                     grid.Items.Refresh();
             };
             _vm.Analysis.PropertyChanged += (_, e) =>
@@ -60,6 +60,14 @@ namespace AnotherViewer.App
                     foreach (var column in AnalysisGrid.Columns)
                         column.SortDirection = column.SortMemberPath == _vm.Analysis.SortPath
                             ? (_vm.Analysis.SortDescending ? ListSortDirection.Descending : ListSortDirection.Ascending)
+                            : null;
+            };
+            _vm.Crafting.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(CraftingViewModel.Rows) or nameof(CraftingViewModel.SortPath) or nameof(CraftingViewModel.SortDescending))
+                    foreach (var column in CraftingGrid.Columns)
+                        column.SortDirection = column.SortMemberPath == _vm.Crafting.SortPath
+                            ? (_vm.Crafting.SortDescending ? ListSortDirection.Descending : ListSortDirection.Ascending)
                             : null;
             };
             PreviewKeyDown += (_, e) =>
@@ -171,6 +179,13 @@ namespace AnotherViewer.App
         private void AnalysisGrid_Sorting(object sender, DataGridSortingEventArgs e)
         {
             if (!_vm.Analysis.SortBy(e.Column.SortMemberPath))
+                return;
+            e.Handled = true;
+        }
+
+        private void CraftingGrid_Sorting(object sender, DataGridSortingEventArgs e)
+        {
+            if (!_vm.Crafting.SortBy(e.Column.SortMemberPath))
                 return;
             e.Handled = true;
         }

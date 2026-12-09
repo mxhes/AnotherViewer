@@ -87,6 +87,11 @@ namespace AnotherViewer.Core
         public string ItemMetaCsvPath { get; set; } = string.Empty;
 
         /// <summary>
+        /// Gets or sets the path to the crafting recipe file (recipes.csv); empty = none (the Crafting tab then asks for the download)
+        /// </summary>
+        public string RecipesCsvPath { get; set; } = string.Empty;
+
+        /// <summary>
         /// Gets or sets whether item names are also read from the WoW client's cache (read-only)
         /// </summary>
         public bool UseWowClientCache { get; set; } = true;

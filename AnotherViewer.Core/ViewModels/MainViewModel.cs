@@ -66,6 +66,7 @@ namespace AnotherViewer.Core.ViewModels
             _logger = logger;
             Detail = new ItemDetailViewModel(store, dialogs, logger);
             Analysis = new AnalysisViewModel(store, logger, viewStore: analysisViewStore, dialogs: dialogs);
+            Crafting = new CraftingViewModel(_settings, store, logger);
             Watchlist = new WatchlistViewModel(store, logger);
             Alerts = new AlertsViewModel(store, logger);
             CopyItemNameCommand = new RelayCommand<ItemRow>(
@@ -91,6 +92,7 @@ namespace AnotherViewer.Core.ViewModels
 
         public ItemDetailViewModel Detail { get; }
         public AnalysisViewModel Analysis { get; }
+        public CraftingViewModel Crafting { get; }
         public WatchlistViewModel Watchlist { get; }
         public AlertsViewModel Alerts { get; }
         public IRelayCommand<ItemRow> CopyItemNameCommand { get; }
@@ -364,6 +366,7 @@ namespace AnotherViewer.Core.ViewModels
                 ? _all
                 : _all.Where(i => i.Scope == _selectedRealm).ToList();
             _ = Analysis.UpdateAsync(realmItems, _selectedRealm);
+            _ = Crafting.UpdateAsync(realmItems, _selectedRealm);
         }
 
         /// <summary>Opens the item an alert is about in the detail view (says so in the status bar if it is gone).</summary>
@@ -512,6 +515,7 @@ namespace AnotherViewer.Core.ViewModels
             _searchDebounce.Dispose();
             _watchDebounce.Dispose();
             Analysis.Dispose();
+            Crafting.Dispose();
         }
     }
 }
