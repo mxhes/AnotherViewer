@@ -19,7 +19,7 @@
         <Menu Grid.Row="0" Background="White">
             <MenuItem Header="_File">
                 <MenuItem Header="_Open" Click="OpenMenuItem_Click"/>
-                <MenuItem Header="_Export CSV" Click="ExportHistory_Click"/>
+                <MenuItem Header="_Export CSV" Click="ExportItems_Click"/>
                 <Separator/>
                 <MenuItem Header="_Settings" Click="SettingsButton_Click"/>
                 <Separator/>
@@ -128,30 +128,38 @@
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="*"/>
                                     </Grid.RowDefinitions>
 
-                                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="10,10,10,0">
-                                        <TextBlock Text="Field:" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                        <ComboBox x:Name="HistoryFieldComboBox" Width="220"
-                                                  SelectionChanged="HistoryFieldComboBox_SelectionChanged"/>
-                                        <TextBlock Text="Timeframe:" VerticalAlignment="Center" Margin="20,0,5,0"/>
-                                        <ComboBox x:Name="HistoryTimeframeComboBox" Width="120" SelectedIndex="2"
+                                    <WrapPanel Grid.Row="0" Margin="10,10,10,0">
+                                        <TextBlock Text="Timeframe:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                        <ComboBox x:Name="HistoryTimeframeComboBox" Width="120" SelectedIndex="4"
                                                   SelectionChanged="HistoryTimeframeComboBox_SelectionChanged">
-                                            <ComboBoxItem Content="7 days"/>
-                                            <ComboBoxItem Content="30 days"/>
-                                            <ComboBoxItem Content="All"/>
+                                            <ComboBoxItem Content="Last 24 hours" Tag="Last24Hours"/>
+                                            <ComboBoxItem Content="Last 7 days" Tag="Last7Days"/>
+                                            <ComboBoxItem Content="Last 30 days" Tag="Last30Days"/>
+                                            <ComboBoxItem Content="Last 90 days" Tag="Last90Days"/>
+                                            <ComboBoxItem Content="All" Tag="All"/>
                                         </ComboBox>
+                                        <CheckBox x:Name="HistoryNormalizeCheckBox" Content="Index to 100 (compare different scales)"
+                                                  VerticalAlignment="Center" Margin="20,0,0,0"
+                                                  Checked="HistoryOptionChanged" Unchecked="HistoryOptionChanged"/>
                                         <TextBlock x:Name="HistoryMessageTextBlock" VerticalAlignment="Center"
                                                    Margin="20,0,0,0" Foreground="Orange" FontWeight="Bold"/>
+                                    </WrapPanel>
+
+                                    <StackPanel Grid.Row="1" Margin="10,8,10,0">
+                                        <TextBlock Text="Overlay fields (solid = realm, dashed = region):" FontWeight="SemiBold"/>
+                                        <WrapPanel x:Name="HistoryFieldsPanel" Margin="0,4,0,0"/>
                                     </StackPanel>
 
-                                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="10,5,10,0">
-                                        <Button Content="Export History" Width="100" Height="30" Click="ExportHistory_Click"/>
+                                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="10,5,10,0">
+                                        <Button Content="Export History CSV" Width="130" Height="30" Click="ExportHistory_Click"/>
                                         <Button Content="Clear History" Width="100" Height="30" Margin="10,0,0,0" Click="ClearHistory_Click"/>
                                     </StackPanel>
 
-                                    <oxy:PlotView x:Name="HistoryPlot" Grid.Row="2" Margin="10"/>
+                                    <oxy:PlotView x:Name="HistoryPlot" Grid.Row="3" Margin="10"/>
                                 </Grid>
                             </TabItem>
                             <TabItem Header="Raw">

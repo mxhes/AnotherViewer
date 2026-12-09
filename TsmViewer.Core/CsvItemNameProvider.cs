@@ -31,10 +31,8 @@ namespace TsmViewer.Core
 
                 int idCol = 0, nameCol = 1;
                 bool first = true;
-                string? line;
-                while ((line = reader.ReadLine()) != null)
+                foreach (var fields in CsvRecordReader.Read(reader))
                 {
-                    var fields = SplitCsvLine(line);
                     if (first)
                     {
                         first = false;
@@ -74,33 +72,6 @@ namespace TsmViewer.Core
                         return i;
             }
             return -1;
-        }
-
-        /// <summary>Splits one CSV line, honouring double-quoted fields and "" escapes.</summary>
-        internal static List<string> SplitCsvLine(string line)
-        {
-            var result = new List<string>();
-            var sb = new StringBuilder();
-            bool inQuotes = false;
-
-            for (int i = 0; i < line.Length; i++)
-            {
-                char c = line[i];
-                if (inQuotes)
-                {
-                    if (c == '"')
-                    {
-                        if (i + 1 < line.Length && line[i + 1] == '"') { sb.Append('"'); i++; }
-                        else inQuotes = false;
-                    }
-                    else sb.Append(c);
-                }
-                else if (c == '"') inQuotes = true;
-                else if (c == ',') { result.Add(sb.ToString()); sb.Clear(); }
-                else sb.Append(c);
-            }
-            result.Add(sb.ToString());
-            return result;
         }
 
         public bool TryGetName(string itemKey, out string name)

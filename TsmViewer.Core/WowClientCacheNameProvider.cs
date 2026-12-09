@@ -51,10 +51,7 @@ namespace TsmViewer.Core
             if (string.IsNullOrEmpty(appDataPath))
                 return null;
 
-            var dir = new FileInfo(appDataPath).Directory;
-            for (int i = 0; i < 3 && dir != null; i++)   // AppHelper -> AddOns -> Interface -> <flavour>
-                dir = dir.Parent;
-            var flavour = dir;
+            var flavour = WowPaths.FlavourDirectory(appDataPath);
             if (flavour == null)
                 return null;
 

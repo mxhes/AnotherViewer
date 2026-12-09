@@ -1,7 +1,7 @@
 <Window x:Class="TsmViewer.App.SettingsDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Settings" Height="300" Width="500" WindowStartupLocation="CenterOwner">
+        Title="Settings" Height="330" Width="500" WindowStartupLocation="CenterOwner">
     <Grid Margin="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -31,10 +31,14 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <TextBox x:Name="ItemNamesPathTextBox" Grid.Column="0" Text="{Binding ItemNamesCsvPath}" Margin="0,0,5,0"/>
-                <Button Grid.Column="1" Content="Browse..." Click="BrowseItemNamesPath_Click" Width="80"/>
+                <Button Grid.Column="1" Content="Browse..." Click="BrowseItemNamesPath_Click" Width="80" Margin="0,0,5,0"/>
+                <Button x:Name="DownloadNamesButton" Grid.Column="2" Content="Download..." Click="DownloadNames_Click" Width="90"
+                        ToolTip="Download item names from wago.tools for your game build"/>
             </Grid>
+            <TextBlock x:Name="DownloadStatusTextBlock" Margin="0,5,0,0" TextWrapping="Wrap" Foreground="Gray"/>
         </StackPanel>
 
         <StackPanel Grid.Row="4" HorizontalAlignment="Right" Orientation="Horizontal">

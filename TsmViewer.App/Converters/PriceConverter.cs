@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Windows.Data;
+using TsmViewer.Core;
 
 namespace TsmViewer.App.Converters
 {
@@ -8,41 +9,13 @@ namespace TsmViewer.App.Converters
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
-            // Null renders as an empty cell (plan §7.2)
-            if (value == null)
-                return string.Empty;
-
-            if (value is long price)
+            return value switch
             {
-                // Convert copper to gold/silver/copper format
-                long gold = price / 10000;
-                long silver = (price % 10000) / 100;
-                long copper = price % 100;
-
-                if (gold > 0)
-                    return $"{gold}g {silver}s {copper}c";
-                else if (silver > 0)
-                    return $"{silver}s {copper}c";
-                else
-                    return $"{copper}c";
-            }
-
-            if (value is int priceInt)
-            {
-                // Convert copper to gold/silver/copper format
-                long gold = priceInt / 10000;
-                long silver = (priceInt % 10000) / 100;
-                long copper = priceInt % 100;
-
-                if (gold > 0)
-                    return $"{gold}g {silver}s {copper}c";
-                else if (silver > 0)
-                    return $"{silver}s {copper}c";
-                else
-                    return $"{copper}c";
-            }
-
-            return "0c";
+                null => string.Empty,                       // null renders as an empty cell (plan §7.2)
+                long price => PriceFormatter.Format(price),
+                int price => PriceFormatter.Format(price),
+                _ => string.Empty
+            };
         }
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)

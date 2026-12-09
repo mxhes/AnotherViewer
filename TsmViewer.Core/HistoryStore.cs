@@ -28,7 +28,10 @@ namespace TsmViewer.Core
         /// Gets the default history database path (%APPDATA%\TsmViewer\history.db), shared by the
         /// viewer and the background collector.
         /// </summary>
-        public static string DefaultDatabasePath => Path.Combine(
+        public static string DefaultDatabasePath =>
+            Environment.GetEnvironmentVariable("TSMVIEWER_HISTORY_DB") is { Length: > 0 } custom   // development/testing override
+                ? custom
+                : Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TsmViewer", "history.db");
 
         /// <summary>

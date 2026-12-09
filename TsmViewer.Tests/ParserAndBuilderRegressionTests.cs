@@ -63,6 +63,8 @@ namespace TsmViewer.Tests
             Assert.Equal("Normal-Horde", row.Scope);
             Assert.Equal(100, row.MinBuyout);
             Assert.Equal(900, row.RegionMarketValue);
+            Assert.Equal("Normal-Horde", row.FieldScopes["minBuyout"]);
+            Assert.Equal("Forever-EU", row.FieldScopes["regionMarketValue"]);
         }
     }
 }

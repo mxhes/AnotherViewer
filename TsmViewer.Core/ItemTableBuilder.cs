@@ -75,6 +75,7 @@ namespace TsmViewer.Core
         {
             public Dictionary<string, long?> Values { get; } = new();
             public Dictionary<string, long> Sources { get; } = new();
+            public Dictionary<string, string> FieldScopes { get; } = new();
         }
 
         private static List<ItemRow> BuildScope(string scope, List<Dataset> primary, List<Dataset> region)
@@ -101,7 +102,10 @@ namespace TsmViewer.Core
                     {
                         var fieldName = dataset.Fields[i];
                         if (overrideExisting || !builder.Values.ContainsKey(fieldName))
+                        {
                             builder.Values[fieldName] = row.Values[i];
+                            builder.FieldScopes[fieldName] = dataset.Scope;
+                        }
                     }
 
                     builder.Sources[dataset.Tag] = dataset.DownloadTime;
@@ -120,6 +124,8 @@ namespace TsmViewer.Core
                 var itemRow = new ItemRow(key, builder.Values) { Scope = scope };
                 foreach (var source in builder.Sources)
                     itemRow.SourceDatasets[source.Key] = source.Value;
+                foreach (var fieldScope in builder.FieldScopes)
+                    itemRow.FieldScopes[fieldScope.Key] = fieldScope.Value;
                 itemRow.SetItemNameProvider(_itemNameProvider);
                 result.Add(itemRow);
             }

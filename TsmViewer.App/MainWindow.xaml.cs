@@ -12,6 +12,7 @@ using Microsoft.Win32;
 using Microsoft.Extensions.Logging;
 using OxyPlot;
 using OxyPlot.Axes;
+using OxyPlot.Legends;
 using OxyPlot.Series;
 using TsmViewer.Core;
 using TsmViewer.Core.Models;
@@ -32,33 +33,18 @@ namespace TsmViewer.App
         private DispatcherTimer _searchDebounceTimer;
         private List<Dataset> _lastDatasets = new List<Dataset>();
         private int _lastSkippedRowCount;
-        private static readonly HashSet<string> PriceFields = new(StringComparer.Ordinal)
-        {
-            "minBuyout", "marketValueRecent", "marketValue", "historical",
-            "regionMarketValue", "regionHistorical", "regionSale"
-        };
+        // Fields the user has ticked for the history overlay; kept across items
+        private readonly HashSet<string> _chartFields = new(FieldCatalog.DefaultChartFields, StringComparer.Ordinal);
+        private bool _buildingChartFields;
 
         private FileSystemWatcher? _watcher;
         private DispatcherTimer? _watcherDebounceTimer;
         private bool _isLoading;
+        private bool _reloadRequested;
         private bool _suppressRealmEvent;
         private string? _selectedRealm;
         private string _sortPath;
         private ListSortDirection _sortDirection;
-
-        // Numeric columns that sort with nulls always last (plan §7.2)
-        private static readonly Dictionary<string, Func<ItemRow, long?>> NumericSortKeys =
-            new Dictionary<string, Func<ItemRow, long?>>
-            {
-                ["MinBuyout"] = i => i.MinBuyout,
-                ["NumAuctions"] = i => i.NumAuctions,
-                ["MarketValueRecent"] = i => i.MarketValueRecent,
-                ["MarketValue"] = i => i.MarketValue,
-                ["Historical"] = i => i.Historical,
-                ["RegionMarketValue"] = i => i.RegionMarketValue,
-                ["RegionSoldPerDay"] = i => i.RegionSoldPerDay,
-                ["RegionSalePercent"] = i => i.RegionSalePercent,
-            };
 
         public MainWindow()
         {
@@ -151,7 +137,7 @@ namespace TsmViewer.App
                     _watcherDebounceTimer.Tick += (_, _) =>
                     {
                         _watcherDebounceTimer!.Stop();
-                        _ = LoadDataFromFileAsync(_currentFilePath);
+                        _ = LoadDataFromFileAsync(_currentFilePath, interactive: false);
                     };
                 }
 
@@ -192,7 +178,7 @@ namespace TsmViewer.App
                         break;
                     case Key.E:
                         // Ctrl+E - Export data
-                        ExportHistory_Click(null, null);
+                        ExportItems_Click(null, null);
                         e.Handled = true;
                         break;
                 }
@@ -246,8 +232,15 @@ namespace TsmViewer.App
                     item.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase));
             }
 
-            _filteredItems = source.ToList();
+            _filteredItems = ItemSort.CanSort(_sortPath)
+                ? ItemSort.Sort(source, _sortPath, _sortDirection == ListSortDirection.Descending)
+                : source.ToList();
             ItemsDataGrid.ItemsSource = _filteredItems;
+
+            // The grid re-binds on every filter; keep the sort arrow in step with the active sort
+            foreach (var column in ItemsDataGrid.Columns)
+                column.SortDirection = column.SortMemberPath == _sortPath ? _sortDirection : null;
+
             UpdateStatus();
         }
 
@@ -272,8 +265,11 @@ namespace TsmViewer.App
             BottomStatusTextBlock.Text = string.Join("  |  ", parts);
 
             // Yellow "data older than 24h" notice when the newest dataset is stale
+            // Judged on the selected realm's own datasets (not region data, APP_INFO or other realms)
             var newest = _lastDatasets
-                .Where(d => d.DownloadTime > 0)
+                .Where(d => d.DownloadTime > 0 && d.Tag != "APP_INFO"
+                            && !d.Tag.StartsWith("AUCTIONDB_REGION_", StringComparison.Ordinal)
+                            && (string.IsNullOrEmpty(_selectedRealm) || d.Scope == _selectedRealm))
                 .Select(d => d.DownloadTime)
                 .DefaultIfEmpty(0)
                 .Max();
@@ -365,10 +361,14 @@ namespace TsmViewer.App
         /// Parses, snapshots and builds the table off the UI thread (plan §7.3), then swaps the
         /// results in while keeping the search text, realm and selected item.
         /// </summary>
-        private async Task LoadDataFromFileAsync(string filePath)
+        private async Task LoadDataFromFileAsync(string filePath, bool interactive = true)
         {
             if (_isLoading)
+            {
+                // Remember the request instead of dropping it: the file may have changed mid-load
+                _reloadRequested = true;
                 return;
+            }
             _isLoading = true;
 
             try
@@ -414,7 +414,6 @@ namespace TsmViewer.App
                 _allItems = result.Items;
                 _lastDatasets = result.Parse.Datasets;
                 _lastSkippedRowCount = result.Parse.SkippedRowCount;
-                _sortPath = null;
                 _currentFilePath = filePath;
 
                 PopulateRealms(result.Items);
@@ -446,11 +445,18 @@ namespace TsmViewer.App
                     _ => $"Error loading data: {ex.Message}"
                 };
                 BottomStatusTextBlock.Text = message.Replace("\n", " ");
-                MessageBox.Show(message, "TSM Viewer", MessageBoxButton.OK, MessageBoxImage.Warning);
+                // Automatic refreshes often hit a half-written file; only interrupt for user-triggered loads
+                if (interactive)
+                    MessageBox.Show(message, "TSM Viewer", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             finally
             {
                 _isLoading = false;
+                if (_reloadRequested)
+                {
+                    _reloadRequested = false;
+                    _ = LoadDataFromFileAsync(_currentFilePath ?? filePath, interactive: false);
+                }
             }
         }
 
@@ -493,14 +499,15 @@ namespace TsmViewer.App
             Application.Current.Shutdown();
         }
 
-        private void ExportHistory_Click(object sender, RoutedEventArgs e)
+        private void ExportItems_Click(object? sender, RoutedEventArgs? e)
         {
             try
             {
                 var saveDialog = new SaveFileDialog
                 {
                     Filter = "CSV files (*.csv)|*.csv|All files (*.*)|*.*",
-                    DefaultExt = ".csv"
+                    DefaultExt = ".csv",
+                    FileName = "tsm_items.csv"
                 };
 
                 if (saveDialog.ShowDialog() == true)
@@ -575,6 +582,40 @@ namespace TsmViewer.App
             {
                 _logger?.LogError(ex, "Error exporting to CSV");
                 throw;
+            }
+        }
+
+        /// <summary>Exports the selected item's stored history (all fields, raw values) as CSV.</summary>
+        private void ExportHistory_Click(object sender, RoutedEventArgs e)
+        {
+            if (_selectedItem == null || _historyStore == null)
+            {
+                MessageBox.Show("Select an item first.", "Export History", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            try
+            {
+                var saveDialog = new SaveFileDialog
+                {
+                    Filter = "CSV files (*.csv)|*.csv|All files (*.*)|*.*",
+                    DefaultExt = ".csv",
+                    FileName = $"history_{_selectedItem.ItemKey.Replace(':', '_')}.csv"
+                };
+                if (saveDialog.ShowDialog() != true)
+                    return;
+
+                int count;
+                using (var writer = new StreamWriter(saveDialog.FileName, false, new System.Text.UTF8Encoding(true)))
+                    count = HistoryCsv.Write(writer, _historyStore, _selectedItem);
+
+                MessageBox.Show($"Exported {count} history points.", "Export History",
+                              MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Error exporting history");
+                MessageBox.Show($"Error exporting history: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -669,14 +710,14 @@ namespace TsmViewer.App
         }
 
         /// <summary>
-        /// Numeric columns sort numerically with nulls always last (plan §7.2 / C22).
-        /// String columns (Name, Item Key) keep the default sort.
+        /// All columns sort through <see cref="ItemSort"/> (numeric, nulls last) so the order survives
+        /// reloads, searches and realm switches.
         /// </summary>
         private void ItemsDataGrid_Sorting(object sender, DataGridSortingEventArgs e)
         {
             var path = e.Column.SortMemberPath;
-            if (string.IsNullOrEmpty(path) || !NumericSortKeys.ContainsKey(path))
-                return; // let the default sort handle string columns
+            if (!ItemSort.CanSort(path))
+                return;
 
             e.Handled = true;
 
@@ -685,28 +726,7 @@ namespace TsmViewer.App
                 : ListSortDirection.Ascending;
             _sortPath = path;
 
-            // Update the sort glyphs manually since the default sort was handled
-            foreach (var column in ItemsDataGrid.Columns)
-            {
-                column.SortDirection = column == e.Column ? _sortDirection : null;
-            }
-
-            var keySelector = NumericSortKeys[path];
-            bool descending = _sortDirection == ListSortDirection.Descending;
-
-            _filteredItems.Sort((a, b) =>
-            {
-                var av = keySelector(a);
-                var bv = keySelector(b);
-                if (av == null && bv == null) return 0;
-                if (av == null) return 1;   // nulls always sort last
-                if (bv == null) return -1;
-
-                var comparison = av.Value.CompareTo(bv.Value);
-                return descending ? -comparison : comparison;
-            });
-
-            ItemsDataGrid.Items.Refresh();
+            FilterItems();
         }
 
         private void UpdateDetailPanel(ItemRow item)
@@ -722,8 +742,8 @@ namespace TsmViewer.App
                     CopperValue = kv.Value?.ToString() ?? string.Empty,
                     // Only price fields are copper; counts and the unverified sold/day and sale %
                     // fields are shown as raw numbers (plan §2.3).
-                    FormattedValue = kv.Value.HasValue && PriceFields.Contains(kv.Key)
-                        ? FormatPrice(kv.Value.Value)
+                    FormattedValue = kv.Value.HasValue && FieldCatalog.IsPrice(kv.Key)
+                        ? PriceFormatter.Format(kv.Value.Value)
                         : string.Empty
                 })
                 .ToList();
@@ -742,32 +762,74 @@ namespace TsmViewer.App
             }
             ItemRawDataTextBox.Text = rawData.ToString();
 
-            // History tab: field dropdown for this row's fields, then refresh the chart
-            var previousField = HistoryFieldComboBox.SelectedItem as string;
-            HistoryFieldComboBox.ItemsSource = item.Values.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
-            HistoryFieldComboBox.SelectedItem =
-                previousField != null && item.Values.ContainsKey(previousField)
-                    ? previousField
-                    : HistoryFieldComboBox.Items.Count > 0 ? HistoryFieldComboBox.Items[0] : null;
-
+            // History tab: one checkbox per field this item has, then redraw the overlay
+            RebuildChartFieldChecks(item);
             UpdateHistoryChart();
         }
 
-        private void HistoryFieldComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void RebuildChartFieldChecks(ItemRow item)
         {
+            _buildingChartFields = true;
+            try
+            {
+                HistoryFieldsPanel.Children.Clear();
+                foreach (var field in FieldCatalog.Sort(item.Values.Keys))
+                {
+                    var box = new CheckBox
+                    {
+                        Content = FieldCatalog.DisplayName(field),
+                        Tag = field,
+                        IsChecked = _chartFields.Contains(field),
+                        Margin = new Thickness(0, 0, 14, 2)
+                    };
+                    box.Checked += ChartFieldCheckChanged;
+                    box.Unchecked += ChartFieldCheckChanged;
+                    HistoryFieldsPanel.Children.Add(box);
+                }
+            }
+            finally
+            {
+                _buildingChartFields = false;
+            }
+        }
+
+        private void ChartFieldCheckChanged(object sender, RoutedEventArgs e)
+        {
+            if (_buildingChartFields || sender is not CheckBox { Tag: string field } box)
+                return;
+
+            if (box.IsChecked == true) _chartFields.Add(field);
+            else _chartFields.Remove(field);
             UpdateHistoryChart();
         }
+
+        private void HistoryOptionChanged(object sender, RoutedEventArgs e) => UpdateHistoryChart();
 
         private void HistoryTimeframeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             UpdateHistoryChart();
         }
 
+        // Okabe-Ito colour-blind-safe palette (yellow dropped: poor contrast on white)
+        private static readonly OxyColor[] SeriesColors =
+        {
+            OxyColor.FromRgb(0x00, 0x72, 0xB2), OxyColor.FromRgb(0xD5, 0x5E, 0x00), OxyColor.FromRgb(0x00, 0x9E, 0x73),
+            OxyColor.FromRgb(0xCC, 0x79, 0xA7), OxyColor.FromRgb(0xE6, 0x9F, 0x00), OxyColor.FromRgb(0x56, 0xB4, 0xE9),
+            OxyColor.FromRgb(0x33, 0x33, 0x33), OxyColor.FromRgb(0x99, 0x99, 0x99), OxyColor.FromRgb(0x88, 0x33, 0x66),
+            OxyColor.FromRgb(0x44, 0x77, 0x33)
+        };
+
+        private HistoryTimeframe SelectedTimeframe =>
+            HistoryTimeframeComboBox.SelectedItem is ComboBoxItem { Tag: string tag } &&
+            Enum.TryParse<HistoryTimeframe>(tag, out var tf)
+                ? tf
+                : HistoryTimeframe.All;
+
         private void UpdateHistoryChart()
         {
             // SelectionChanged fires during InitializeComponent, before later controls exist
             if (!IsInitialized || HistoryPlot == null || HistoryMessageTextBlock == null ||
-                HistoryFieldComboBox == null || HistoryTimeframeComboBox == null)
+                HistoryTimeframeComboBox == null || HistoryNormalizeCheckBox == null || HistoryFieldsPanel == null)
                 return;
 
             HistoryPlot.Model = null;
@@ -785,24 +847,20 @@ namespace TsmViewer.App
                 return;
             }
 
-            var field = HistoryFieldComboBox.SelectedItem as string;
-            if (string.IsNullOrEmpty(field))
+            var shown = FieldCatalog.Sort(_selectedItem.Values.Keys.Where(_chartFields.Contains)).ToList();
+            if (shown.Count == 0)
             {
-                HistoryMessageTextBlock.Text = "Not enough snapshots yet. History builds each time the data changes.";
+                HistoryMessageTextBlock.Text = "Tick at least one field to draw.";
                 return;
             }
 
-            long fromTime = 0;
-            var timeframe = HistoryTimeframeComboBox.SelectedItem as string;
-            if (timeframe == "7 days")
-                fromTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 7 * 86400;
-            else if (timeframe == "30 days")
-                fromTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 30 * 86400;
-
-            List<(long downloadTime, long value)> points;
+            bool normalize = HistoryNormalizeCheckBox.IsChecked == true;
+            List<ChartSeries> series;
             try
             {
-                points = _historyStore.QueryHistory(_selectedItem.Scope, _selectedItem.ItemKey, field, fromTime);
+                series = HistoryChartData.Build(_historyStore, _selectedItem.Scope, _selectedItem.ItemKey, shown,
+                    HistoryTimeframes.FromTime(SelectedTimeframe, DateTimeOffset.UtcNow), normalize,
+                    _selectedItem.FieldScopes);
             }
             catch (Exception ex)
             {
@@ -811,53 +869,78 @@ namespace TsmViewer.App
                 return;
             }
 
-            if (points.Count < 2)
+            if (series.Count == 0)
             {
-                HistoryMessageTextBlock.Text = "Not enough snapshots yet. History builds each time the data changes.";
+                HistoryMessageTextBlock.Text = "No stored history for the selected fields in this timeframe yet.";
                 return;
             }
 
-            var series = new LineSeries
-            {
-                Title = field,
-                ItemsSource = points.Select(p => new DataPoint(
-                    DateTimeAxis.ToDouble(DateTimeOffset.FromUnixTimeSeconds(p.downloadTime).LocalDateTime),
-                    p.value)).ToList()
-            };
+            int maxPoints = series.Max(s => s.Points.Count);
+            if (maxPoints < 2)
+                HistoryMessageTextBlock.Text = "Only one snapshot so far. History builds each time the data changes.";
 
-            HistoryPlot.Model = new PlotModel
+            var model = new PlotModel
             {
-                Title = $"{_selectedItem.Name} — {field}",
-                Series = { series },
-                Axes =
+                Title = _selectedItem.Name
+            };
+            model.Legends.Add(new Legend
+            {
+                LegendPosition = LegendPosition.TopLeft,
+                LegendPlacement = LegendPlacement.Outside
+            });
+            model.Axes.Add(new DateTimeAxis
+            {
+                Position = AxisPosition.Bottom,
+                // null lets OxyPlot pick day or time labels to match the visible range
+                StringFormat = SelectedTimeframe == HistoryTimeframe.Last24Hours ? "HH:mm" : null,
+                Title = "Snapshot time"
+            });
+
+            bool hasGold = series.Any(s => s.Axis == ChartAxis.Gold);
+            bool hasCount = series.Any(s => s.Axis == ChartAxis.Count);
+            bool hasIndex = series.Any(s => s.Axis == ChartAxis.Index);
+
+            if (hasGold || hasIndex)
+                model.Axes.Add(new LinearAxis
                 {
-                    new DateTimeAxis
-                    {
-                        Position = AxisPosition.Bottom,
-                        StringFormat = "MM-dd HH:mm",
-                        Title = "Snapshot time"
-                    },
-                    new LinearAxis
-                    {
-                        Position = AxisPosition.Left,
-                        Title = "Value (copper)"
-                    }
-                }
-            };
-        }
+                    Key = "primary",
+                    Position = AxisPosition.Left,
+                    Title = hasIndex ? "Index (first point = 100)" : "Gold",
+                    StringFormat = hasIndex ? "0" : "0.####",
+                    MajorGridlineStyle = LineStyle.Solid,
+                    MajorGridlineColor = OxyColor.FromAColor(40, OxyColors.Black)
+                });
+            if (hasCount)
+                model.Axes.Add(new LinearAxis
+                {
+                    // Counts share the left axis only if there is no gold axis to compete with
+                    Key = "secondary",
+                    Position = hasGold ? AxisPosition.Right : AxisPosition.Left,
+                    Title = "Count / raw value",
+                    StringFormat = "0"
+                });
 
-        private string FormatPrice(long? price)
-        {
-            if (!price.HasValue) return "N/A";
+            for (int i = 0; i < series.Count; i++)
+            {
+                var s = series[i];
+                var line = new LineSeries
+                {
+                    Title = s.Title + (s.Axis == ChartAxis.Count && hasGold ? " (right axis)" : string.Empty),
+                    Color = SeriesColors[i % SeriesColors.Length],
+                    StrokeThickness = 2,
+                    LineStyle = s.Field.StartsWith("region", StringComparison.Ordinal) ? LineStyle.Dash : LineStyle.Solid,
+                    MarkerType = s.Points.Count <= 40 ? MarkerType.Circle : MarkerType.None,
+                    MarkerSize = 3,
+                    MarkerFill = SeriesColors[i % SeriesColors.Length],
+                    YAxisKey = s.Axis == ChartAxis.Count ? "secondary" : "primary",
+                    TrackerFormatString = "{0}\n{2:MM-dd HH:mm}\n{4:0.####}"
+                };
+                line.Points.AddRange(s.Points.Select(p => new DataPoint(
+                    DateTimeAxis.ToDouble(DateTimeOffset.FromUnixTimeSeconds((long)p.UnixSeconds).LocalDateTime), p.Value)));
+                model.Series.Add(line);
+            }
 
-            // Convert to gold/silver/copper format
-            var copper = price.Value;
-            var gold = copper / 10000;
-            copper %= 10000;
-            var silver = copper / 100;
-            copper %= 100;
-
-            return $"{gold}g {silver}s {copper}c";
+            HistoryPlot.Model = model;
         }
 
         private void AboutMenuItem_Click(object sender, RoutedEventArgs e)

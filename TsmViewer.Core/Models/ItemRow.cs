@@ -30,16 +30,6 @@ namespace TsmViewer.Core.Models
         public string Name => GetItemName(ItemKey);
 
         /// <summary>
-        /// Gets the formatted price for display
-        /// </summary>
-        public string PriceFormatted => FormatPrice(GetValue("price"));
-
-        /// <summary>
-        /// Gets the quantity value for display
-        /// </summary>
-        public long? Quantity => GetValue("quantity");
-
-        /// <summary>
         /// Gets or sets the realm scope this row belongs to (e.g. "Normal-Horde")
         /// </summary>
         public string Scope { get; set; } = string.Empty;
@@ -48,6 +38,12 @@ namespace TsmViewer.Core.Models
         /// Maps the dataset tags (and their download times) that contributed to this row
         /// </summary>
         public Dictionary<string, long> SourceDatasets { get; } = new Dictionary<string, long>();
+
+        /// <summary>
+        /// Maps each field to the scope of the dataset it came from (region fields come from the region
+        /// scope, e.g. "Forever-EU"). History is stored under that scope, so charts must query with it.
+        /// </summary>
+        public Dictionary<string, string> FieldScopes { get; } = new Dictionary<string, string>();
 
         /// <summary>
         /// Minimum buyout price in copper
@@ -155,20 +151,6 @@ namespace TsmViewer.Core.Models
             }
 
             return itemKey;
-        }
-
-        private string FormatPrice(long? price)
-        {
-            if (!price.HasValue) return "N/A";
-
-            // Convert to gold/silver/copper format
-            var copper = price.Value;
-            var gold = copper / 10000;
-            copper %= 10000;
-            var silver = copper / 100;
-            copper %= 100;
-
-            return $"{gold}g {silver}s {copper}c";
         }
     }
 }
