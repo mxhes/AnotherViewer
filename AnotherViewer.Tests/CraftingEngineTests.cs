@@ -217,5 +217,18 @@ namespace AnotherViewer.Tests
             Assert.StartsWith("Unpriced materials", r.NoteText);
             Assert.Contains("ThinMarket", r.NoteText);
         }
+
+        [Fact]
+        public void Compute_CarriesTheQualityOfTheProductAndEachMaterial()
+        {
+            var rows = Standard();
+            rows.Single(r => r.ItemKey == "2840").Meta = new ItemMeta(4, 2, 0, 5);   // epic product
+            rows.Single(r => r.ItemKey == "2770").Meta = new ItemMeta(2, 7, 0, 5);   // uncommon material
+            var r = Run(R(), rows).Results.Single();
+
+            Assert.Equal(4, r.Quality);
+            Assert.Equal(2, r.Materials.Single(m => m.ItemId == 2770).Quality);
+            Assert.Null(r.Materials.Single(m => m.ItemId == 2771).Quality);   // no item data: no colour
+        }
     }
 }

@@ -10,7 +10,7 @@ namespace AnotherViewer.Core.Crafting
     public enum MaterialPriceBasis { MinBuyout, MarketValue }
 
     /// <summary>One material line of a recipe at the current prices; a null price means the item has no usable price.</summary>
-    public sealed record MaterialCost(int ItemId, string Name, int Count, long? UnitPrice, long? LineTotal);
+    public sealed record MaterialCost(int ItemId, string Name, int Count, long? UnitPrice, long? LineTotal, int? Quality = null);
 
     /// <summary>
     /// A recipe worked out at the current prices. When a material has no price the recipe is <see cref="Incomplete"/>
@@ -28,7 +28,8 @@ namespace AnotherViewer.Core.Crafting
         double? SoldPerDay,
         double? ProfitPerDay,
         AnalysisFlags Flags,
-        bool Incomplete)
+        bool Incomplete,
+        int? Quality = null)
     {
         /// <summary>True when a flag marks the product's numbers as untrustworthy (see <see cref="AnalysisFlags"/>).</summary>
         public bool IsHidden => (Flags & AnalysisFlags.Untrusted) != 0;
@@ -93,7 +94,7 @@ namespace AnotherViewer.Core.Crafting
                     long? unit = row == null ? null : PositiveOrNull(basis == MaterialPriceBasis.MinBuyout ? row.MinBuyout : row.MarketValue);
                     long? line = unit.HasValue ? unit.Value * m.Count : null;
                     if (line == null) incomplete = true; else cost += line.Value;
-                    materials.Add(new MaterialCost(m.ItemId, row?.Name ?? $"Item {m.ItemId}", m.Count, unit, line));
+                    materials.Add(new MaterialCost(m.ItemId, row?.Name ?? $"Item {m.ItemId}", m.Count, unit, line, row?.Quality));
                 }
 
                 long revenue = (long)Math.Round(recipe.ProductCount * value * (1 - AnalysisEngine.AuctionHouseCut));
@@ -104,7 +105,7 @@ namespace AnotherViewer.Core.Crafting
                 double? perDay = profit.HasValue && a?.SoldPerDay is double sold ? profit.Value * sold : null;
 
                 results.Add(new CraftResult(recipe, product.Name, materials, totalCost, value, revenue, profit, margin,
-                    a?.SoldPerDay, perDay, a?.Flags ?? AnalysisFlags.None, incomplete));
+                    a?.SoldPerDay, perDay, a?.Flags ?? AnalysisFlags.None, incomplete, product.Quality));
             }
             return new CraftingRun(results, without);
         }

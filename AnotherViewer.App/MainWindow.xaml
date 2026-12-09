@@ -412,7 +412,13 @@
                                       SelectionMode="Single" CanUserSortColumns="True" Sorting="CraftingGrid_Sorting"
                                       EnableRowVirtualization="True">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="*" MinWidth="220" SortMemberPath="Name"/>
+                                    <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="*" MinWidth="220" SortMemberPath="Name">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{Binding Quality, Converter={StaticResource QualityBrush}}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
                                     <DataGridTextColumn Header="Profession" Binding="{Binding ProfessionName}" Width="110" MinWidth="96" SortMemberPath="Profession"/>
                                     <local:PriceColumn Header="Cost" Binding="{Binding Cost}" Width="105" MinWidth="92" SortMemberPath="Cost"/>
                                     <local:PriceColumn Header="Value" Binding="{Binding ProductValue}" Width="105" MinWidth="92" SortMemberPath="ProductValue"/>
@@ -446,7 +452,7 @@
                                         <Run Text=" - makes " Foreground="{DynamicResource MutedTextBrush}"/>
                                         <Run Text="{Binding Crafting.SelectedRecipe.Recipe.ProductCount, Mode=OneWay}"/>
                                         <Run Text=" x " Foreground="{DynamicResource MutedTextBrush}"/>
-                                        <Run Text="{Binding Crafting.SelectedRecipe.ProductName, Mode=OneWay}"/>
+                                        <Run Text="{Binding Crafting.SelectedRecipe.ProductName, Mode=OneWay}" Foreground="{Binding Crafting.SelectedRecipe.Quality, Converter={StaticResource QualityBrush}, Mode=OneWay}"/>
                                         <Run Text=" (" Foreground="{DynamicResource MutedTextBrush}"/>
                                         <Run Text="{Binding Crafting.SelectedRecipe.ProfessionName, Mode=OneWay}" Foreground="{DynamicResource MutedTextBrush}"/>
                                         <Run Text=")" Foreground="{DynamicResource MutedTextBrush}"/>
@@ -454,7 +460,13 @@
                                     <DataGrid ItemsSource="{Binding Crafting.SelectedRecipe.Materials}" AutoGenerateColumns="False" IsReadOnly="True"
                                               MaxHeight="150" Margin="0,6,0,6" HeadersVisibility="Column" SelectionMode="Single">
                                         <DataGrid.Columns>
-                                            <DataGridTextColumn Header="Material" Binding="{Binding Name}" Width="*" MinWidth="200"/>
+                                            <DataGridTextColumn Header="Material" Binding="{Binding Name}" Width="*" MinWidth="200">
+                                                <DataGridTextColumn.ElementStyle>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{Binding Quality, Converter={StaticResource QualityBrush}}"/>
+                                                    </Style>
+                                                </DataGridTextColumn.ElementStyle>
+                                            </DataGridTextColumn>
                                             <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Count" Binding="{Binding Count}" Width="70" MinWidth="60"/>
                                             <local:PriceColumn Header="Unit price" Binding="{Binding UnitPrice}" Width="110" MinWidth="95"/>
                                             <local:PriceColumn Header="Line total" Binding="{Binding LineTotal}" Width="110" MinWidth="95"/>
