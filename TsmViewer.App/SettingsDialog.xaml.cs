@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using Microsoft.Win32;
 using TsmViewer.Core;
 
@@ -23,9 +24,18 @@ namespace TsmViewer.App
                 TsmAppDataPath = SettingsManager.CurrentSettings.TsmAppDataPath,
                 ItemNamesCsvPath = SettingsManager.CurrentSettings.ItemNamesCsvPath,
                 ItemMetaCsvPath = SettingsManager.CurrentSettings.ItemMetaCsvPath,
-                ToastsEnabled = SettingsManager.CurrentSettings.ToastsEnabled
+                ToastsEnabled = SettingsManager.CurrentSettings.ToastsEnabled,
+                Theme = SettingsManager.CurrentSettings.Theme
             };
+            ThemeManager.Attach(this);
             DataContext = SettingsManager.CurrentSettings;
+        }
+
+        private void ThemeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            // preview straight away; Cancel puts the old theme back
+            if (IsLoaded && ThemeComboBox.SelectedValue is string tag)
+                ThemeManager.Apply(ThemeChoices.Parse(tag));
         }
 
         private void BrowseTsmPath_Click(object sender, RoutedEventArgs e)
@@ -124,6 +134,8 @@ namespace TsmViewer.App
             SettingsManager.CurrentSettings.ItemNamesCsvPath = _originalSettings.ItemNamesCsvPath;
             SettingsManager.CurrentSettings.ItemMetaCsvPath = _originalSettings.ItemMetaCsvPath;
             SettingsManager.CurrentSettings.ToastsEnabled = _originalSettings.ToastsEnabled;
+            SettingsManager.CurrentSettings.Theme = _originalSettings.Theme;
+            ThemeManager.Apply(ThemeChoices.Parse(_originalSettings.Theme));   // undo the live preview
             DialogResult = false;
             Close();
         }

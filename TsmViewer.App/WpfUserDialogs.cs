@@ -55,6 +55,7 @@ namespace TsmViewer.App
             ok.Click += (_, _) => dialog.DialogResult = true;
             list.MouseDoubleClick += (_, _) => dialog.DialogResult = true;
 
+            ThemeManager.Attach(dialog);
             return dialog.ShowDialog() == true ? list.SelectedItem as string : null;
         }
 
@@ -85,6 +86,7 @@ namespace TsmViewer.App
             ok.Click += (_, _) => dialog.DialogResult = true;
             dialog.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
 
+            ThemeManager.Attach(dialog);
             return dialog.ShowDialog() == true ? box.Text : null;
         }
 

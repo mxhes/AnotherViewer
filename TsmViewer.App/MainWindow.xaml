@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:TsmViewer.App"
         xmlns:oxy="clr-namespace:OxyPlot.Wpf;assembly=OxyPlot.Wpf"
         mc:Ignorable="d"
         Title="TSM Auction Data Viewer" Height="800" Width="1200" MinHeight="500" MinWidth="900"
@@ -21,7 +22,7 @@
         </Grid.RowDefinitions>
 
         <!-- Menu Bar -->
-        <Menu Grid.Row="0" Background="White" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,0,0,1">
+        <Menu Grid.Row="0" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1">
             <MenuItem Header="_File">
                 <MenuItem Header="_Open" Command="{Binding OpenCommand}"/>
                 <MenuItem Header="_Export CSV" Command="{Binding ExportItemsCommand}" InputGestureText="Ctrl+E"/>
@@ -44,13 +45,13 @@
             </Grid.ColumnDefinitions>
 
             <!-- Left Panel - Search and Filters -->
-            <Border Grid.Column="0" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,0,1,0" Background="{StaticResource PanelBrush}">
+            <Border Grid.Column="0" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,1,0" Background="{DynamicResource PanelBrush}">
                 <StackPanel Margin="10">
                     <TextBlock Text="Search Items" FontWeight="Bold" Margin="0,0,0,5"/>
                     <TextBox x:Name="SearchTextBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                              Height="26" Margin="0,0,0,2" VerticalContentAlignment="Center"
                              ToolTip="Name or item ID (Ctrl+F)"/>
-                    <TextBlock Text="Name or item ID  (Ctrl+F)" Foreground="{StaticResource MutedTextBrush}"
+                    <TextBlock Text="Name or item ID  (Ctrl+F)" Foreground="{DynamicResource MutedTextBrush}"
                                FontSize="11" Margin="0,0,0,12"/>
 
                     <Button x:Name="RefreshButton" Content="Refresh Data" Command="{Binding RefreshCommand}" 
@@ -69,18 +70,18 @@
                 </Grid.RowDefinitions>
 
                 <!-- Status Bar -->
-                <Border Grid.Row="0" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0" Background="{StaticResource PanelBrush}">
+                <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,1,0,0" Background="{DynamicResource PanelBrush}">
                     <StackPanel Orientation="Horizontal" Margin="10,5,10,5">
                         <TextBlock x:Name="StatusTextBlock" Text="{Binding StatusText}" VerticalAlignment="Center"/>
                         <Border x:Name="DataAgeBadge" CornerRadius="9" Padding="8,1" Margin="12,0,0,0" VerticalAlignment="Center"
-                                BorderThickness="1" Background="#EEF0F2" BorderBrush="#C4C9CE" ToolTip="Age of the selected realm's newest data"
+                                BorderThickness="1" Background="{DynamicResource NeutralBgBrush}" BorderBrush="{DynamicResource NeutralBorderBrush}" ToolTip="Age of the selected realm's newest data"
                                 Visibility="{Binding DataAgeText, Converter={StaticResource StringToVisibility}}">
                             <Border.Style>
                                 <Style TargetType="Border">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsStale}" Value="True">
-                                            <Setter Property="Background" Value="#FFF3D6"/>
-                                            <Setter Property="BorderBrush" Value="#E8B64C"/>
+                                            <Setter Property="Background" Value="{DynamicResource WarnBgBrush}"/>
+                                            <Setter Property="BorderBrush" Value="{DynamicResource WarnBorderBrush}"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -88,10 +89,10 @@
                             <TextBlock Text="{Binding DataAgeText}" FontWeight="SemiBold" FontSize="12">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="#4A5560"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource NeutralTextBrush}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsStale}" Value="True">
-                                                <Setter Property="Foreground" Value="#8A5A00"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource WarnTextBrush}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -102,12 +103,12 @@
                                 ToolTip="Alerts and automatic history only update while the collector runs (see README, Background collection)">
                             <Border.Style>
                                 <Style TargetType="Border">
-                                    <Setter Property="Background" Value="#FBE4E4"/>
-                                    <Setter Property="BorderBrush" Value="#D98C8C"/>
+                                    <Setter Property="Background" Value="{DynamicResource BadBgBrush}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource BadBorderBrush}"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding CollectorRunning}" Value="True">
-                                            <Setter Property="Background" Value="#E3F4E5"/>
-                                            <Setter Property="BorderBrush" Value="#86C28E"/>
+                                            <Setter Property="Background" Value="{DynamicResource OkBgBrush}"/>
+                                            <Setter Property="BorderBrush" Value="{DynamicResource OkBorderBrush}"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -115,19 +116,19 @@
                             <TextBlock Text="{Binding CollectorText}" FontWeight="SemiBold" FontSize="12">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="#8A2E2E"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource BadTextBrush}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding CollectorRunning}" Value="True">
-                                                <Setter Property="Foreground" Value="#2B6B34"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource OkTextBrush}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
                         </Border>
-                        <Border Background="#E6F0FF" BorderBrush="#7BA7E6" BorderThickness="1" CornerRadius="9" Padding="8,1" Margin="12,0,0,0"
+                        <Border Background="{DynamicResource InfoBgBrush}" BorderBrush="{DynamicResource InfoBorderBrush}" BorderThickness="1" CornerRadius="9" Padding="8,1" Margin="12,0,0,0"
                                 VerticalAlignment="Center" Visibility="{Binding Alerts.HasUnread, Converter={StaticResource BoolToVisibility}}">
-                            <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="#1D4F91">
+                            <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource InfoTextBrush}">
                                 <Hyperlink Click="AlertsBanner_Click"><Run Text="{Binding Alerts.BannerText, Mode=OneWay}"/></Hyperlink>
                             </TextBlock>
                         </Border>
@@ -144,7 +145,7 @@
                             </Grid.RowDefinitions>
 
                             <!-- Realm Dropdown -->
-                            <Border Grid.Row="0" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,0,0,1" Background="{StaticResource PanelBrush}">
+                            <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" Background="{DynamicResource PanelBrush}">
                                 <StackPanel Orientation="Horizontal" Margin="10,5,10,5">
                                     <TextBlock Text="Realm:" VerticalAlignment="Center" Margin="0,0,5,0"/>
                                     <ComboBox x:Name="RealmComboBox" Width="200" Height="25"
@@ -186,15 +187,15 @@
                                             </Style>
                                         </DataGridTextColumn.ElementStyle>
                                     </DataGridTextColumn>
-                                    <DataGridTextColumn Header="Item Key" Binding="{Binding ItemKey}" Width="120" SortMemberPath="ItemKey"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Min Buyout" Binding="{Binding MinBuyout, Converter={StaticResource PriceConverter}}" Width="110" SortMemberPath="MinBuyout"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Num Auctions" Binding="{Binding NumAuctions}" Width="90" SortMemberPath="NumAuctions"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Market Value (recent)" Binding="{Binding MarketValueRecent, Converter={StaticResource PriceConverter}}" Width="140" SortMemberPath="MarketValueRecent"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Market Value" Binding="{Binding MarketValue, Converter={StaticResource PriceConverter}}" Width="110" SortMemberPath="MarketValue"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Historical" Binding="{Binding Historical, Converter={StaticResource PriceConverter}}" Width="110" SortMemberPath="Historical"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Region Market Value" Binding="{Binding RegionMarketValue, Converter={StaticResource PriceConverter}}" Width="140" SortMemberPath="RegionMarketValue"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Region Sold/Day" Binding="{Binding RegionSoldPerDayText}" Width="110" SortMemberPath="RegionSoldPerDay"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Region Sale Rate" Binding="{Binding RegionSaleRateText}" Width="100" SortMemberPath="RegionSalePercent"/>
+                                    <DataGridTextColumn Header="Item Key" Binding="{Binding ItemKey}" Width="120" MinWidth="105" SortMemberPath="ItemKey"/>
+                                    <local:PriceColumn Header="Min Buyout" Binding="{Binding MinBuyout}" Width="110" MinWidth="96" SortMemberPath="MinBuyout"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Num Auctions" Binding="{Binding NumAuctions}" Width="90" MinWidth="79" SortMemberPath="NumAuctions"/>
+                                    <local:PriceColumn Header="Market Value (recent)" Binding="{Binding MarketValueRecent}" Width="140" MinWidth="123" SortMemberPath="MarketValueRecent"/>
+                                    <local:PriceColumn Header="Market Value" Binding="{Binding MarketValue}" Width="110" MinWidth="96" SortMemberPath="MarketValue"/>
+                                    <local:PriceColumn Header="Historical" Binding="{Binding Historical}" Width="110" MinWidth="96" SortMemberPath="Historical"/>
+                                    <local:PriceColumn Header="Region Market Value" Binding="{Binding RegionMarketValue}" Width="140" MinWidth="123" SortMemberPath="RegionMarketValue"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Region Sold/Day" Binding="{Binding RegionSoldPerDayText}" Width="110" MinWidth="96" SortMemberPath="RegionSoldPerDay"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Region Sale Rate" Binding="{Binding RegionSaleRateText}" Width="100" MinWidth="88" SortMemberPath="RegionSalePercent"/>
                                 </DataGrid.Columns>
                             </DataGrid>
                         </Grid>
@@ -209,12 +210,12 @@
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
 
-                            <Border Grid.Row="0" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,0,0,1" Background="{StaticResource PanelBrush}">
+                            <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" Background="{DynamicResource PanelBrush}">
                                 <WrapPanel Margin="10,6,10,6">
                                     <TextBlock Text="View:" VerticalAlignment="Center" Margin="0,0,5,0"/>
                                     <ComboBox Width="150" Height="25" ToolTip="Applies the filters, sort and columns of a saved view"
                                               ItemsSource="{Binding Analysis.Views}" DisplayMemberPath="Name" SelectedItem="{Binding Analysis.SelectedView}"/>
-                                    <TextBlock Text="(modified)" VerticalAlignment="Center" Margin="6,0,0,0" Foreground="#8A5A00" FontWeight="SemiBold"
+                                    <TextBlock Text="(modified)" VerticalAlignment="Center" Margin="6,0,0,0" Foreground="{DynamicResource WarnTextBrush}" FontWeight="SemiBold"
                                                ToolTip="The filters, sort or columns differ from the selected view"
                                                Visibility="{Binding Analysis.IsModified, Converter={StaticResource BoolToVisibility}}"/>
                                     <Button Content="Save as..." Width="75" Height="25" Margin="8,0,0,0" Command="{Binding Analysis.SaveViewAsCommand}"
@@ -254,8 +255,8 @@
                             </Border>
 
                             <StackPanel Grid.Row="1" Margin="10,6,10,4">
-                                <TextBlock Text="{Binding Analysis.Status}" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap"/>
-                                <TextBlock Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                <TextBlock Text="{Binding Analysis.Status}" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"/>
+                                <TextBlock Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,2,0,0"
                                            Text="Deal % = how far the minimum buyout is below market value. Flip profit = market value after the 5% auction house cut minus the minimum buyout. Profit/day = flip profit x region sales per day (an upper bound: region volume, not this realm's). Flags warn about thin markets, price spikes and inflated market values. z-score = current price against its 7-day average (negative = cheap compared with recent history). These are indicators from past data, not predictions. Double-click a row for details."/>
                             </StackPanel>
 
@@ -288,22 +289,52 @@
                                             </Style>
                                         </DataGridTextColumn.ElementStyle>
                                     </DataGridTextColumn>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Min Buyout" Binding="{Binding MinBuyout, Converter={StaticResource PriceConverter}}" Width="100" SortMemberPath="MinBuyout"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Market Value" Binding="{Binding MarketValue, Converter={StaticResource PriceConverter}}" Width="100" SortMemberPath="MarketValue"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Deal %" Binding="{Binding DealPercent, StringFormat='{}{0:0.0}%', TargetNullValue=''}" Width="70" SortMemberPath="DealPercent"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Flip Profit" Binding="{Binding FlipProfit, Converter={StaticResource PriceConverter}}" Width="100" SortMemberPath="FlipProfit"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Profit/day" Binding="{Binding ProfitPerDayCopper, Converter={StaticResource PriceConverter}}" Width="100" SortMemberPath="ProfitPerDay"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Margin %" Binding="{Binding FlipMarginPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="75" SortMemberPath="FlipMarginPercent"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Vs Region %" Binding="{Binding RegionGapPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="85" SortMemberPath="RegionGapPercent"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Auctions" Binding="{Binding NumAuctions}" Width="70" SortMemberPath="NumAuctions"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Sold/Day" Binding="{Binding SoldPerDay, StringFormat='{}{0:0.#}', TargetNullValue=''}" Width="75" SortMemberPath="SoldPerDay"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Sale Rate" Binding="{Binding SaleRate, StringFormat='{}{0:0.00}', TargetNullValue=''}" Width="75" SortMemberPath="SaleRate"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="24h %" Binding="{Binding Stats.Change24hPercent, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue='', FallbackValue=''}" Width="65" SortMemberPath="Change24h"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="7d %" Binding="{Binding Stats.Change7dPercent, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue='', FallbackValue=''}" Width="65" SortMemberPath="Change7d"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Volatility" Binding="{Binding Stats.VolatilityPercent, StringFormat='{}{0:0.0}%', TargetNullValue='', FallbackValue=''}" Width="70" SortMemberPath="Volatility"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="z-score" Binding="{Binding Stats.ZScore, StringFormat='{}{0:+0.0;-0.0;0.0}', TargetNullValue='', FallbackValue=''}" Width="65" SortMemberPath="ZScore"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Trend/day" Binding="{Binding Stats.TrendPercentPerDay, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue='', FallbackValue=''}" Width="75" SortMemberPath="Trend"/>
-                                    <DataGridTextColumn Header="Flags" Binding="{Binding FlagsText}" Width="170"/>
+                                    <local:PriceColumn Header="Min Buyout" Binding="{Binding MinBuyout}" Width="105" MinWidth="92" SortMemberPath="MinBuyout"/>
+                                    <local:PriceColumn Header="Market Value" Binding="{Binding MarketValue}" Width="105" MinWidth="92" SortMemberPath="MarketValue"/>
+                                    <DataGridTextColumn Header="Deal %" Binding="{Binding DealPercent, StringFormat='{}{0:0.0}%', TargetNullValue=''}" Width="70" MinWidth="61" SortMemberPath="DealPercent">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource NumberCell}">
+                                                <Setter Property="Foreground" Value="{Binding DealPercent, Converter={StaticResource SignBrush}}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                    <local:PriceColumn Header="Flip Profit" Binding="{Binding FlipProfit}" Width="105" MinWidth="92" SortMemberPath="FlipProfit"/>
+                                    <local:PriceColumn Header="Profit/day" Binding="{Binding ProfitPerDayCopper}" Width="105" MinWidth="92" SortMemberPath="ProfitPerDay"/>
+                                    <DataGridTextColumn Header="Margin %" Binding="{Binding FlipMarginPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="75" MinWidth="66" SortMemberPath="FlipMarginPercent">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource NumberCell}">
+                                                <Setter Property="Foreground" Value="{Binding FlipMarginPercent, Converter={StaticResource SignBrush}}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Vs Region %" Binding="{Binding RegionGapPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="85" MinWidth="74" SortMemberPath="RegionGapPercent"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Auctions" Binding="{Binding NumAuctions}" Width="70" MinWidth="61" SortMemberPath="NumAuctions"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Sold/Day" Binding="{Binding SoldPerDay, StringFormat='{}{0:0.#}', TargetNullValue=''}" Width="75" MinWidth="66" SortMemberPath="SoldPerDay"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Sale Rate" Binding="{Binding SaleRate, StringFormat='{}{0:0.00}', TargetNullValue=''}" Width="75" MinWidth="66" SortMemberPath="SaleRate"/>
+                                    <DataGridTextColumn Header="24h %" Binding="{Binding Stats.Change24hPercent, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue='', FallbackValue=''}" Width="65" MinWidth="57" SortMemberPath="Change24h">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource NumberCell}">
+                                                <Setter Property="Foreground" Value="{Binding Stats.Change24hPercent, Converter={StaticResource SignBrush}}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                    <DataGridTextColumn Header="7d %" Binding="{Binding Stats.Change7dPercent, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue='', FallbackValue=''}" Width="65" MinWidth="57" SortMemberPath="Change7d">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource NumberCell}">
+                                                <Setter Property="Foreground" Value="{Binding Stats.Change7dPercent, Converter={StaticResource SignBrush}}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Volatility" Binding="{Binding Stats.VolatilityPercent, StringFormat='{}{0:0.0}%', TargetNullValue='', FallbackValue=''}" Width="70" MinWidth="61" SortMemberPath="Volatility"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="z-score" Binding="{Binding Stats.ZScore, StringFormat='{}{0:+0.0;-0.0;0.0}', TargetNullValue='', FallbackValue=''}" Width="65" MinWidth="57" SortMemberPath="ZScore"/>
+                                    <DataGridTextColumn Header="Trend/day" Binding="{Binding Stats.TrendPercentPerDay, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue='', FallbackValue=''}" Width="75" MinWidth="66" SortMemberPath="Trend">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource NumberCell}">
+                                                <Setter Property="Foreground" Value="{Binding Stats.TrendPercentPerDay, Converter={StaticResource SignBrush}}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                    <DataGridTextColumn Header="Flags" Binding="{Binding FlagsText}" Width="170" MinWidth="149"/>
                                 </DataGrid.Columns>
                             </DataGrid>
                         </Grid>
@@ -316,16 +347,16 @@
                                 <RowDefinition Height="*"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" Margin="10,8,10,4" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}"
+                            <TextBlock Grid.Row="0" Margin="10,8,10,4" TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}"
                                        Text="Add items with right-click > Add to watchlist (Items or Analysis tab) or the button in the item's details. An alert is recorded once when the minimum buyout goes below / above your price, and again only after it has crossed back. The collector must be running (see README)."/>
                             <DataGrid x:Name="WatchlistGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False"
                                       ItemsSource="{Binding Watchlist.Rows}" SelectionMode="Single" CanUserDeleteRows="False" RowHeight="30">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="200" IsReadOnly="True"/>
-                                    <DataGridTextColumn Header="Scope" Binding="{Binding Scope}" Width="130" IsReadOnly="True"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Alert below (gold)" Binding="{Binding BelowGold, UpdateSourceTrigger=LostFocus, TargetNullValue=''}" Width="130"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Alert above (gold)" Binding="{Binding AboveGold, UpdateSourceTrigger=LostFocus, TargetNullValue=''}" Width="130"/>
-                                    <DataGridCheckBoxColumn Header="Enabled" Binding="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                                    <DataGridTextColumn Header="Scope" Binding="{Binding Scope}" Width="130" MinWidth="114" IsReadOnly="True"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Alert below (gold)" Binding="{Binding BelowGold, UpdateSourceTrigger=LostFocus, TargetNullValue=''}" Width="130" MinWidth="114"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Alert above (gold)" Binding="{Binding AboveGold, UpdateSourceTrigger=LostFocus, TargetNullValue=''}" Width="130" MinWidth="114"/>
+                                    <DataGridCheckBoxColumn Header="Enabled" Binding="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}" Width="70" MinWidth="61"/>
                                     <DataGridTemplateColumn Header="" Width="80">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
@@ -337,14 +368,14 @@
                                     </DataGridTemplateColumn>
                                 </DataGrid.Columns>
                             </DataGrid>
-                            <Border Grid.Row="2" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0" Background="{StaticResource PanelBrush}">
+                            <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,1,0,0" Background="{DynamicResource PanelBrush}">
                                 <WrapPanel Margin="10,8,10,8">
                                     <CheckBox Content="Scan all items for deals" VerticalAlignment="Center" IsChecked="{Binding Watchlist.ScanEnabled}"/>
                                     <TextBlock Text="Min deal %:" VerticalAlignment="Center" Margin="20,0,5,0"/>
                                     <TextBox Width="60" Height="25" Text="{Binding Watchlist.ScanMinDealPercent, UpdateSourceTrigger=LostFocus}"/>
                                     <TextBlock Text="Min region sold/day:" VerticalAlignment="Center" Margin="20,0,5,0"/>
                                     <TextBox Width="60" Height="25" Text="{Binding Watchlist.ScanMinSoldPerDay, UpdateSourceTrigger=LostFocus}"/>
-                                    <TextBlock Text="(thin markets are skipped)" VerticalAlignment="Center" Margin="15,0,0,0" Foreground="{StaticResource MutedTextBrush}"/>
+                                    <TextBlock Text="(thin markets are skipped)" VerticalAlignment="Center" Margin="15,0,0,0" Foreground="{DynamicResource MutedTextBrush}"/>
                                 </WrapPanel>
                             </Border>
                         </Grid>
@@ -356,19 +387,19 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
-                            <Border Grid.Row="0" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,0,0,1" Background="{StaticResource PanelBrush}">
+                            <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" Background="{DynamicResource PanelBrush}">
                                 <StackPanel Orientation="Horizontal" Margin="10,6,10,6">
                                     <Button Content="Mark all read" Width="110" Height="26" Command="{Binding Alerts.MarkAllReadCommand}"/>
-                                    <TextBlock Text="Alerts are recorded by the collector while the viewer is closed. Double-click one to open the item." VerticalAlignment="Center" Margin="15,0,0,0" Foreground="{StaticResource MutedTextBrush}"/>
+                                    <TextBlock Text="Alerts are recorded by the collector while the viewer is closed. Double-click one to open the item." VerticalAlignment="Center" Margin="15,0,0,0" Foreground="{DynamicResource MutedTextBrush}"/>
                                 </StackPanel>
                             </Border>
                             <DataGrid x:Name="AlertsGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False"
                                       ItemsSource="{Binding Alerts.Alerts}" SelectionMode="Single" MouseDoubleClick="AlertsGrid_MouseDoubleClick">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Time" Binding="{Binding CreatedUtc, StringFormat='{}{0:g}', Converter={StaticResource LocalTimeConverter}}" Width="140"/>
-                                    <DataGridTextColumn Header="Type" Binding="{Binding Kind}" Width="70"/>
+                                    <DataGridTextColumn Header="Time" Binding="{Binding CreatedUtc, StringFormat='{}{0:g}', Converter={StaticResource LocalTimeConverter}}" Width="140" MinWidth="123"/>
+                                    <DataGridTextColumn Header="Type" Binding="{Binding Kind}" Width="70" MinWidth="61"/>
                                     <DataGridTextColumn Header="Message" Binding="{Binding Message}" Width="*"/>
-                                    <DataGridCheckBoxColumn Header="Read" Binding="{Binding IsRead, Mode=OneWay}" Width="60"/>
+                                    <DataGridCheckBoxColumn Header="Read" Binding="{Binding IsRead, Mode=OneWay}" Width="60" MinWidth="52"/>
                                 </DataGrid.Columns>
                             </DataGrid>
                         </Grid>
@@ -389,8 +420,8 @@
                                     <DataGrid x:Name="OverviewGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" ItemsSource="{Binding Detail.Overview}"
                                               HeadersVisibility="Column" GridLinesVisibility="Horizontal">
                                         <DataGrid.Columns>
-                                            <DataGridTextColumn Header="Field" Binding="{Binding Field}" Width="220"/>
-                                            <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Copper Value" Binding="{Binding CopperValue}" Width="160"/>
+                                            <DataGridTextColumn Header="Field" Binding="{Binding Field}" Width="220" MinWidth="193"/>
+                                            <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Copper Value" Binding="{Binding CopperValue}" Width="160" MinWidth="140"/>
                                             <DataGridTextColumn Header="Formatted" Binding="{Binding FormattedValue}" Width="*"/>
                                         </DataGrid.Columns>
                                     </DataGrid>
@@ -417,7 +448,7 @@
                                                   ToolTip="Dotted lines per series for the lowest, average and highest value of the shown range"
                                                   IsChecked="{Binding Detail.ShowBands}"/>
                                         <TextBlock x:Name="HistoryMessageTextBlock" Text="{Binding Detail.ChartMessage}" VerticalAlignment="Center"
-                                                   Margin="20,0,0,0" Foreground="Orange" FontWeight="Bold"/>
+                                                   Margin="20,0,0,0" Foreground="{DynamicResource WarnTextBrush}" FontWeight="Bold"/>
                                     </WrapPanel>
 
                                     <StackPanel Grid.Row="1" Margin="10,8,10,0">
@@ -439,7 +470,7 @@
                                         <Button Content="Clear History" Width="100" Height="30" Margin="10,0,0,0" Command="{Binding Detail.ClearHistoryCommand}"/>
                                     </StackPanel>
 
-                                    <oxy:PlotView x:Name="HistoryPlot" Grid.Row="3" Margin="10"/>
+                                    <oxy:PlotView x:Name="HistoryPlot" Grid.Row="3" Margin="10" Background="{DynamicResource PanelBrush}"/>
                                 </Grid>
                             </TabItem>
                             <TabItem Header="Raw">
@@ -453,7 +484,7 @@
         </Grid>
 
         <!-- Status Bar -->
-        <StatusBar Grid.Row="2" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0">
+        <StatusBar Grid.Row="2" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,1,0,0">
             <StatusBarItem>
                 <TextBlock x:Name="BottomStatusTextBlock" Text="{Binding BottomStatusText}" ToolTip="{Binding StatusToolTip}"/>
             </StatusBarItem>
