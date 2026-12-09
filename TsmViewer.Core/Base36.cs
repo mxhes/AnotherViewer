@@ -43,20 +43,21 @@ namespace TsmViewer.Core
                 return 0;
 
             long result = 0;
-            foreach (char c in input.ToUpperInvariant())
+            foreach (char c in input)
             {
-                int index = Characters.IndexOf(c);
+                int index = c switch
+                {
+                    >= '0' and <= '9' => c - '0',
+                    >= 'A' and <= 'Z' => c - 'A' + 10,
+                    >= 'a' and <= 'z' => c - 'a' + 10,
+                    _ => -1
+                };
                 if (index < 0)
                     throw new FormatException($"Invalid base-36 character '{c}' in \"{input}\".");
 
-                try
-                {
-                    result = checked(result * 36 + index);
-                }
-                catch (OverflowException)
-                {
+                if (result > (long.MaxValue - index) / 36)
                     throw new OverflowException($"Base-36 value \"{input}\" overflows a 64-bit integer.");
-                }
+                result = result * 36 + index;
             }
             return result;
         }
