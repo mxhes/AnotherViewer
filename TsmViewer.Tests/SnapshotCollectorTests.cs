@@ -3,6 +3,7 @@ using System.Data.SQLite;
 using System.IO;
 using Xunit;
 using TsmViewer.Core;
+using TsmViewer.Core.Alerts;
 
 namespace TsmViewer.Tests
 {
@@ -85,6 +86,77 @@ namespace TsmViewer.Tests
             Assert.True(a.CollectIfChanged());
             Assert.True(b.CollectIfChanged());              // duplicate rows are ignored, not an error
             Assert.Equal(2, CountPoints());
+        }
+
+        private sealed class RecordingNotifier : IAlertNotifier
+        {
+            public System.Collections.Generic.List<IReadOnlyList<NewAlert>> Calls { get; } = new();
+            public bool Throw { get; set; }
+            public void Notify(IReadOnlyList<NewAlert> alerts)
+            {
+                Calls.Add(alerts);
+                if (Throw) throw new InvalidOperationException("toast failed");
+            }
+        }
+
+        private SnapshotCollector NewCollector(RecordingNotifier? notifier = null) =>
+            new(_file, _store, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance) { Notifier = notifier };
+
+        [Fact]
+        public void Collector_WithWatchRule_StoresAlertOnce()
+        {
+            _store.UpsertWatch(new WatchRule("Normal-Horde", "15510", 1000, null, true));
+            var collector = NewCollector();
+
+            File.WriteAllText(_file, Lua(1000, "D4"));      // 472 copper, below the 1000 threshold
+            Assert.True(collector.CollectIfChanged());
+            File.WriteAllText(_file, Lua(2000, "D5"));      // still below: no second alert
+            Assert.True(collector.CollectIfChanged());
+
+            var alert = Assert.Single(_store.GetAlerts(10, false));
+            Assert.Equal("15510", alert.ItemKey);
+            Assert.Equal(AlertKind.Below, alert.Kind);
+            Assert.Equal(472, alert.Value);
+        }
+
+        [Fact]
+        public void Collector_NotifierGetsNewAlertsOnly()
+        {
+            _store.UpsertWatch(new WatchRule("Normal-Horde", "15510", 1000, null, true));
+            var notifier = new RecordingNotifier();
+            var collector = NewCollector(notifier);
+
+            File.WriteAllText(_file, Lua(1000, "D4"));
+            collector.CollectIfChanged();
+            File.WriteAllText(_file, Lua(2000, "D5"));
+            collector.CollectIfChanged();
+
+            var call = Assert.Single(notifier.Calls);
+            Assert.Equal("15510", Assert.Single(call).ItemKey);
+        }
+
+        [Fact]
+        public void Collector_NotifierThrows_SnapshotStillStored_ReturnsTrue()
+        {
+            _store.UpsertWatch(new WatchRule("Normal-Horde", "15510", 1000, null, true));
+            var collector = NewCollector(new RecordingNotifier { Throw = true });
+
+            File.WriteAllText(_file, Lua(1000, "D4"));
+            Assert.True(collector.CollectIfChanged());
+            Assert.Equal(2, CountPoints());
+            Assert.Single(_store.GetAlerts(10, false));
+        }
+
+        [Fact]
+        public void Collector_NoRules_NoAlertsNoNotifierCall()
+        {
+            var notifier = new RecordingNotifier();
+            var collector = NewCollector(notifier);
+
+            File.WriteAllText(_file, Lua(1000, "D4"));
+            Assert.True(collector.CollectIfChanged());
+            Assert.Empty(_store.GetAlerts(10, false));
+            Assert.Empty(notifier.Calls);
         }
     }
 }

@@ -54,6 +54,9 @@ namespace TsmViewer.Collector
                     retention = new RetentionPolicy();
                 }
 
+                // Names make alert messages readable (the viewer's richer name sources are not needed here)
+                ItemTableBuilder.SetItemNameProvider(new CsvItemNameProvider(SettingsManager.CurrentSettings.ItemNamesCsvPath));
+
                 var collector = new SnapshotCollector(file, store, logger) { Retention = retention };
                 collector.CollectIfChanged();
                 collector.ThinIfDue();
