@@ -76,6 +76,13 @@ namespace TsmViewer.Tests
         }
 
         [Fact]
+        public void Median_OddAndEvenCounts()
+        {
+            Assert.Equal(2, PriceStats.Compute(Series(1, 3, 2))!.Median);
+            Assert.Equal(2.5, PriceStats.Compute(Series(1, 2, 3, 4))!.Median);
+        }
+
+        [Fact]
         public void ZeroOldValue_GivesNoChange()
         {
             var pts = new List<(long, long)> { (0, 0), (30 * Hour, 100) };
@@ -212,5 +219,77 @@ namespace TsmViewer.Tests
         }
 
         private static ItemRow ItemKeyed(string key) => Item(key, 1, 1);
+
+        private static ItemRow ItemWithAuctions(string key, long? buyout, long? market, long? region, long? sold, long? auctions)
+        {
+            var row = Item(key, buyout, market, region, sold);
+            row.SetValue("numAuctions", auctions);
+            return row;
+        }
+
+        private static PriceStats StatsWith(int count, double median, double? z) =>
+            new(count, 24, 1000, 1000, 900, 1100, null, null, 5, z, 0, median);
+
+        [Fact]
+        public void ProfitPerDay_IsFlipProfitTimesSoldPerDay()
+        {
+            var a = AnalysisEngine.Analyze(Item("1", 800000, 1000000, null, 5000), null);
+            Assert.Equal(150000, a.FlipProfit);
+            Assert.Equal(750000, a.ProfitPerDay!.Value, 6);
+            Assert.Null(AnalysisEngine.Analyze(Item("2", 800000, 1000000), null).ProfitPerDay);
+        }
+
+        [Fact]
+        public void ThinMarket_FlaggedForFewAuctionsOrLowSales()
+        {
+            Assert.True(AnalysisEngine.Analyze(ItemWithAuctions("1", 8000, 10000, null, 5000, 2), null).Flags.HasFlag(AnalysisFlags.ThinMarket));
+            Assert.True(AnalysisEngine.Analyze(ItemWithAuctions("2", 8000, 10000, null, 500, 10), null).Flags.HasFlag(AnalysisFlags.ThinMarket));
+            Assert.False(AnalysisEngine.Analyze(ItemWithAuctions("3", 8000, 10000, null, 5000, 10), null).Flags.HasFlag(AnalysisFlags.ThinMarket));
+        }
+
+        [Fact]
+        public void RegionFallback_UsesRegionValueWhenMarketMissing()
+        {
+            var fallback = AnalysisEngine.Analyze(Item("1", 800000, null, 1000000), null);
+            Assert.Equal(20.0, fallback.DealPercent!.Value, 6);
+            Assert.True(fallback.Flags.HasFlag(AnalysisFlags.RegionFallback));
+
+            var normal = AnalysisEngine.Analyze(Item("2", 800000, 1000000, 1000000), null);
+            Assert.False(normal.Flags.HasFlag(AnalysisFlags.RegionFallback));
+        }
+
+        [Fact]
+        public void SpikeAndDip_FromZScore()
+        {
+            Assert.True(AnalysisEngine.Analyze(Item("1", 1, 1), StatsWith(10, 1, 2.5)).Flags.HasFlag(AnalysisFlags.Spike));
+            Assert.True(AnalysisEngine.Analyze(Item("2", 1, 1), StatsWith(10, 1, -2.5)).Flags.HasFlag(AnalysisFlags.Dip));
+            var calm = AnalysisEngine.Analyze(Item("3", 1, 1), StatsWith(10, 1, 1.9)).Flags;
+            Assert.False(calm.HasFlag(AnalysisFlags.Spike) || calm.HasFlag(AnalysisFlags.Dip));
+        }
+
+        [Fact]
+        public void InflatedValue_WhenMarketAboveOnePointFiveTimesMedian()
+        {
+            Assert.True(AnalysisEngine.Analyze(Item("1", 900, 1600), StatsWith(8, 1000, 0)).Flags.HasFlag(AnalysisFlags.InflatedValue));
+            Assert.False(AnalysisEngine.Analyze(Item("2", 900, 1400), StatsWith(8, 1000, 0)).Flags.HasFlag(AnalysisFlags.InflatedValue));
+            Assert.False(AnalysisEngine.Analyze(Item("3", 900, 1600), StatsWith(5, 1000, 0)).Flags.HasFlag(AnalysisFlags.InflatedValue));   // below MinSamples
+        }
+
+        [Fact]
+        public void IsHidden_IgnoresDipAndRegionFallback_AndHideFlaggedFiltersRows()
+        {
+            var dip = AnalysisEngine.Analyze(Item("1", 800000, 1000000, null, 5000), StatsWith(10, 800000, -3));
+            var fallback = AnalysisEngine.Analyze(Item("2", 800000, null, 1000000, 5000), null);
+            var spike = AnalysisEngine.Analyze(Item("3", 800000, 1000000, null, 5000), StatsWith(10, 800000, 3));
+            Assert.False(dip.IsHidden);
+            Assert.False(fallback.IsHidden);
+            Assert.True(spike.IsHidden);
+
+            var rows = new[] { dip, fallback, spike };
+            Assert.Equal(new[] { "1", "2" }, new AnalysisFilter(HideFlagged: true).Apply(rows).Select(r => r.ItemKey));
+            Assert.Equal(3, new AnalysisFilter().Apply(rows).Count());
+            Assert.Contains("Spike", spike.FlagsText);
+            Assert.Equal(string.Empty, AnalysisEngine.Analyze(Item("4", 800000, 1000000, null, 5000), null).FlagsText);
+        }
     }
 }
