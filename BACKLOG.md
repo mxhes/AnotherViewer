@@ -30,7 +30,4 @@ Agreed 2026-12-09. Not scheduled; pulled in when wanted.
 
 ## Repo hygiene
 
-- Update README (Features list lacks Analysis/History/Collector; `TsmViewerpp` install-path typo; confirm `net11.0`)
-- Move plan docs (`TSM_Auction_Data_Viewer_Plan_v2.md`, `Fixedplan.md`) to `docs/`
-- GitHub Actions workflow running `dotnet test` on Windows
-- Clean leftover `obj/*_wpftmp*` artifacts locally
+_Done 2026-12-09._
