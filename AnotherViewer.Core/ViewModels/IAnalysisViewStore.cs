@@ -20,7 +20,8 @@ namespace AnotherViewer.Core.ViewModels
         private readonly Settings _settings;
         private readonly Action _persist;
 
-        public SettingsAnalysisViewStore() : this(SettingsManager.CurrentSettings, SettingsManager.SaveSettings) { }
+        /// <summary>Uses the manager's settings as they are now, so call it after <see cref="SettingsManager.Load"/>.</summary>
+        public SettingsAnalysisViewStore(SettingsManager settings) : this(settings.Current, settings.Save) { }
 
         public SettingsAnalysisViewStore(Settings settings, Action persist)
         {

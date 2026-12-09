@@ -6,32 +6,19 @@ using AnotherViewer.Core.Models;
 
 namespace AnotherViewer.Tests
 {
-    public class ItemTableBuilderTests : IDisposable
+    public class ItemTableBuilderTests
     {
-        public ItemTableBuilderTests()
-        {
-            // Reset the static provider/logger before each test
-            Core.ItemTableBuilder.SetItemNameProvider(null!);
-            Core.ItemTableBuilder.SetLogger(null);
-        }
-
-        public void Dispose()
-        {
-            Core.ItemTableBuilder.SetItemNameProvider(null!);
-            Core.ItemTableBuilder.SetLogger(null);
-        }
-
         [Fact]
         public void BuildItemTable_EmptyList_ReturnsEmpty()
         {
-            var rows = Core.ItemTableBuilder.BuildItemTable(new List<Dataset>());
+            var rows = new Core.ItemTableBuilder().BuildItemTable(new List<Dataset>());
             Assert.Empty(rows);
         }
 
         [Fact]
         public void BuildItemTable_NullList_ReturnsEmpty()
         {
-            var rows = Core.ItemTableBuilder.BuildItemTable(null!);
+            var rows = new Core.ItemTableBuilder().BuildItemTable(null!);
             Assert.Empty(rows);
         }
 
@@ -49,7 +36,7 @@ namespace AnotherViewer.Tests
                     })
             };
 
-            var rows = Core.ItemTableBuilder.BuildItemTable(datasets);
+            var rows = new Core.ItemTableBuilder().BuildItemTable(datasets);
             Assert.Equal(2, rows.Count);
             Assert.Contains(rows, r => r.ItemKey == "15510");
             Assert.Contains(rows, r => r.ItemKey == "285282");
@@ -74,7 +61,7 @@ namespace AnotherViewer.Tests
                     })
             };
 
-            var rows = Core.ItemTableBuilder.BuildItemTable(datasets);
+            var rows = new Core.ItemTableBuilder().BuildItemTable(datasets);
             Assert.Single(rows);
             var row = rows[0];
             Assert.Equal(100, row.GetValue("minBuyout"));
@@ -100,7 +87,7 @@ namespace AnotherViewer.Tests
                     })
             };
 
-            var rows = Core.ItemTableBuilder.BuildItemTable(datasets);
+            var rows = new Core.ItemTableBuilder().BuildItemTable(datasets);
             Assert.Single(rows);
             // Region dataset should override the base value
             Assert.Equal(999, rows[0].GetValue("marketValue"));
@@ -119,7 +106,7 @@ namespace AnotherViewer.Tests
                     })
             };
 
-            var rows = Core.ItemTableBuilder.BuildItemTable(datasets);
+            var rows = new Core.ItemTableBuilder().BuildItemTable(datasets);
             Assert.Single(rows);
             Assert.Equal("Normal-Horde", rows[0].Scope);
         }
@@ -137,7 +124,7 @@ namespace AnotherViewer.Tests
                     })
             };
 
-            var rows = Core.ItemTableBuilder.BuildItemTable(datasets);
+            var rows = new Core.ItemTableBuilder().BuildItemTable(datasets);
             Assert.Single(rows);
             Assert.True(rows[0].SourceDatasets.ContainsKey("AUCTIONDB_NON_COMMODITY_DATA"));
             Assert.Equal(1796746705, rows[0].SourceDatasets["AUCTIONDB_NON_COMMODITY_DATA"]);
@@ -162,7 +149,7 @@ namespace AnotherViewer.Tests
                     })
             };
 
-            var rows = Core.ItemTableBuilder.BuildItemTable(datasets);
+            var rows = new Core.ItemTableBuilder().BuildItemTable(datasets);
             Assert.Equal(2, rows.Count);
             Assert.Contains(rows, r => r.Scope == "Normal-Horde" && r.GetValue("minBuyout") == 100);
             Assert.Contains(rows, r => r.Scope == "Normal-Alliance" && r.GetValue("minBuyout") == 200);

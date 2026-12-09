@@ -61,10 +61,8 @@ namespace AnotherViewer.Tests
         public void ItemTableBuilder_FillsMetaOnRows()
         {
             var p = Provider("id,quality,class,subclass,sellprice\n15510,4,2,7,999\n");
-            ItemTableBuilder.SetItemMetaProvider(p);
-            try
             {
-                var rows = ItemTableBuilder.BuildItemTable(new List<Dataset>
+                var rows = new ItemTableBuilder(itemMetaProvider: p).BuildItemTable(new List<Dataset>
                 {
                     new("AUCTIONDB_NON_COMMODITY_DATA", "Realm-A", 1000, new[] { "itemString", "minBuyout" },
                         new List<DatasetRow> { new("15510", new long[] { 500 }), new("99999", new long[] { 600 }) })
@@ -77,7 +75,6 @@ namespace AnotherViewer.Tests
                 Assert.Null(unknown.Meta);
                 Assert.Null(unknown.ClassId);
             }
-            finally { ItemTableBuilder.SetItemMetaProvider(null); }
         }
 
         [Fact]

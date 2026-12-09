@@ -22,18 +22,20 @@ namespace AnotherViewer.Core
     {
         private readonly HistoryStore? _store;
         private readonly ILogger? _logger;
+        private readonly SettingsManager _settings;
 
-        public ItemDataLoader(HistoryStore? store, ILogger? logger)
+        public ItemDataLoader(HistoryStore? store, ILogger? logger, SettingsManager settings)
         {
             _store = store;
             _logger = logger;
+            _settings = settings;
         }
 
         public Task<LoadResult> LoadAsync(string filePath)
         {
-            var csvPath = SettingsManager.CurrentSettings.ItemNamesCsvPath;
-            var useClientCache = SettingsManager.CurrentSettings.UseWowClientCache;
-            var metaPath = SettingsManager.CurrentSettings.ItemMetaCsvPath;
+            var csvPath = _settings.Current.ItemNamesCsvPath;
+            var useClientCache = _settings.Current.UseWowClientCache;
+            var metaPath = _settings.Current.ItemMetaCsvPath;
 
             return Task.Run(() =>
             {
@@ -47,9 +49,11 @@ namespace AnotherViewer.Core
                     providers.Add(new WowClientCacheNameProvider(WowClientCacheNameProvider.FindCacheFile(filePath), _logger));
                 if (!string.IsNullOrEmpty(csvPath))
                     providers.Add(new CsvItemNameProvider(csvPath));
-                ItemTableBuilder.SetItemNameProvider(new CompositeItemNameProvider(providers));
-                ItemTableBuilder.SetItemMetaProvider(string.IsNullOrEmpty(metaPath) ? null : new CsvItemMetaProvider(metaPath));
-                var items = ItemTableBuilder.BuildItemTable(parse.Datasets);
+                var builder = new ItemTableBuilder(
+                    new CompositeItemNameProvider(providers),
+                    string.IsNullOrEmpty(metaPath) ? null : new CsvItemMetaProvider(metaPath),
+                    _logger);
+                var items = builder.BuildItemTable(parse.Datasets);
 
                 // A failure to save the snapshot must not prevent the table from showing
                 try

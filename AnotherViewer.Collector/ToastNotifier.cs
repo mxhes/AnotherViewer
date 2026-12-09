@@ -13,13 +13,14 @@ namespace AnotherViewer.Collector
     internal sealed class ToastNotifier : IAlertNotifier
     {
         private readonly ILogger _logger;
+        private readonly SettingsManager _settings;
 
-        public ToastNotifier(ILogger logger) { _logger = logger; }
+        public ToastNotifier(ILogger logger, SettingsManager settings) { _logger = logger; _settings = settings; }
 
         public void Notify(IReadOnlyList<NewAlert> alerts)
         {
-            SettingsManager.LoadSettings();
-            if (!SettingsManager.CurrentSettings.ToastsEnabled)
+            _settings.Load();
+            if (!_settings.Current.ToastsEnabled)
                 return;
 
             foreach (var toast in ToastPlanner.Plan(alerts))
