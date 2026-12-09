@@ -8,10 +8,6 @@ Agreed 2026-12-09. Not scheduled; pulled in when wanted.
 - **Per-weekday / hour-of-day price patterns.** Needs weeks of collected history first.
 - ~~Cross-realm comparison~~ dropped: Forever has no realms.
 
-## UI
-
-- Sparklines in the Analysis grid
-
 ## Optimizations and code quality
 
 - _Deferred, not worth it unless the database grows:_ store changes only (skip unchanged values in `InsertDatasetValues`). The real database is ~11 MB; it would bias the 7-day stats and the "6 snapshots" rule, and need step-forward fill in queries and thinning.

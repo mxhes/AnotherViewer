@@ -121,7 +121,7 @@ namespace AnotherViewer.Tests
         [Fact]
         public void ColumnCatalog_MatchesTheGrid_AndExcludesName()
         {
-            Assert.Equal(16, AnalysisColumns.All.Count);
+            Assert.Equal(17, AnalysisColumns.All.Count);
             Assert.DoesNotContain(AnalysisColumns.All, c => c.Id == "Name");
             Assert.True(AnalysisColumns.IsKnown("Flags"));
             Assert.False(AnalysisColumns.IsKnown("Name"));

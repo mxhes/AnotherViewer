@@ -19,7 +19,8 @@ namespace AnotherViewer.Core.Analysis
         double? VolatilityPercent,
         double? ZScore,
         double? TrendPercentPerDay,
-        double Median = 0)
+        double Median = 0,
+        IReadOnlyList<long>? Spark = null)
     {
         /// <summary>Fewest snapshots before volatility, z-score and trend are reported.</summary>
         public const int MinSamples = 6;
@@ -71,7 +72,7 @@ namespace AnotherViewer.Core.Analysis
             Array.Sort(sorted);
             double median = n % 2 == 1 ? sorted[n / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2.0;
 
-            return new PriceStats(n, spanHours, last.value, mean, min, max, change24, change7d, volatility, z, trend, median);
+            return new PriceStats(n, spanHours, last.value, mean, min, max, change24, change7d, volatility, z, trend, median, SparklineData.Downsample(points));
         }
 
         /// <summary>
