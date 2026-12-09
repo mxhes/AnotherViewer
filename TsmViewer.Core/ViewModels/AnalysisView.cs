@@ -59,6 +59,10 @@ namespace TsmViewer.Core.ViewModels
         };
 
         public static bool IsKnown(string id) => All.Any(c => string.Equals(c.Id, id, StringComparison.Ordinal));
+
+        /// <summary>The column id for a grid column header ("Flags" has no sort path of its own); null for Name and unknown headers.</summary>
+        public static string? IdForHeader(string? header) =>
+            All.FirstOrDefault(c => string.Equals(c.Header, header, StringComparison.Ordinal))?.Id;
     }
 
     /// <summary>The built-in views and the rules for names and for cleaning up views read from disk.</summary>

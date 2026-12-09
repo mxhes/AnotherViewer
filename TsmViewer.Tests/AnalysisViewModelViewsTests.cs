@@ -209,6 +209,18 @@ namespace TsmViewer.Tests
         }
 
         [Fact]
+        public async Task ViewClassAbsentFromTheData_ThenTheUserPicksAClass_IsModified()
+        {
+            var vm = Vm(new AnalysisViewState(new[] { Mine("Gone", cls: 99) }, "Gone"));
+            await vm.UpdateAsync(new[] { Item("a", 4) }, "Realm-A");
+            Assert.False(vm.IsModified);
+
+            vm.SelectedClass = vm.ClassChoices.Single(c => c.Id == 4);
+
+            Assert.True(vm.IsModified);                       // a real change must not be hidden by the dropped class
+        }
+
+        [Fact]
         public async Task SelectingAViewWithAMissingClass_WhenDataIsLoaded_UsesAll()
         {
             var vm = Vm(new AnalysisViewState(new[] { Mine("Gone", cls: 99) }, null));

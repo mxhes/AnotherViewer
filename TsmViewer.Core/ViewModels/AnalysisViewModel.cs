@@ -158,9 +158,10 @@ namespace TsmViewer.Core.ViewModels
             var view = _selectedView;
             var current = CurrentSetup(view.Name);
             var viewClass = view.ClassId;
-            // A class the loaded data does not contain was dropped on purpose: that is not a change by the user
+            // A class the loaded data does not contain was dropped on purpose (the view fell back to "all classes"):
+            // that is not a change by the user, but picking some other class afterwards is
             if (viewClass != null && _all.Count > 0 && !_classChoices.Any(c => c.Id == viewClass))
-                viewClass = current.ClassId;
+                viewClass = ClassChoice.All.Id;
             return !current.SameSetup(view with { ClassId = viewClass });
         }
 

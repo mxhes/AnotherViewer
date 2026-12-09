@@ -75,6 +75,21 @@ namespace TsmViewer.Tests
             Assert.Equal("Good", state.LastView);
         }
 
+        [Theory]
+        [InlineData("{\"TsmAppDataPath\":\"x\",\"AnalysisViews\":{}}")]
+        [InlineData("{\"TsmAppDataPath\":\"x\",\"AnalysisViews\":\"nope\"}")]
+        [InlineData("{\"TsmAppDataPath\":\"x\",\"AnalysisViews\":5,\"LastAnalysisView\":5}")]
+        [InlineData("{\"TsmAppDataPath\":\"x\",\"LastAnalysisView\":{\"a\":[1,2]}}")]
+        [InlineData("{\"TsmAppDataPath\":\"x\",\"LastAnalysisView\":null,\"AnalysisViews\":null}")]
+        public void WrongTypesInTheNewFields_NeverResetTheOtherSettings(string json)
+        {
+            var settings = JsonSerializer.Deserialize<Settings>(json)!;
+            Assert.Equal("x", settings.TsmAppDataPath);
+            var state = new SettingsAnalysisViewStore(settings, () => { }).Load();
+            Assert.Empty(state.UserViews);
+            Assert.Null(state.LastView);
+        }
+
         [Fact]
         public void Load_BlankLastView_IsNull()
         {

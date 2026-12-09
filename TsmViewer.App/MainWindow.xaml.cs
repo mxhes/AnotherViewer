@@ -73,9 +73,9 @@ namespace TsmViewer.App
         {
             foreach (var column in AnalysisGrid.Columns)
             {
-                var id = !string.IsNullOrEmpty(column.SortMemberPath) ? column.SortMemberPath
-                       : string.Equals(column.Header as string, "Flags", StringComparison.Ordinal) ? "Flags" : null;
-                column.Visibility = id != null && _vm.Analysis.HiddenColumns.Contains(id) && id != "Name"
+                // By header, not SortMemberPath: WPF fills that in from the binding for columns that declare none (Flags)
+                var id = AnalysisColumns.IdForHeader(column.Header as string);
+                column.Visibility = id != null && _vm.Analysis.HiddenColumns.Contains(id)
                     ? Visibility.Collapsed
                     : Visibility.Visible;
             }

@@ -127,5 +127,32 @@ namespace TsmViewer.Tests
             Assert.False(AnalysisColumns.IsKnown("Name"));
             Assert.Equal("Profit/day", AnalysisColumns.All.Single(c => c.Id == "ProfitPerDay").Header);
         }
+
+        [Fact]
+        public void IdForHeader_MapsEveryCatalogHeader_AndNotName()
+        {
+            foreach (var column in AnalysisColumns.All)
+                Assert.Equal(column.Id, AnalysisColumns.IdForHeader(column.Header));
+            Assert.Equal("Flags", AnalysisColumns.IdForHeader("Flags"));   // the grid's Flags column has no sort path of its own
+            Assert.Null(AnalysisColumns.IdForHeader("Name"));
+            Assert.Null(AnalysisColumns.IdForHeader(null));
+            Assert.Null(AnalysisColumns.IdForHeader("Something else"));
+        }
+
+        [Fact]
+        public void TheAnalysisGridInXaml_HasExactlyTheCatalogColumnsPlusName()
+        {
+            var dir = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);
+            while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "TsmViewer.sln")))
+                dir = dir.Parent;
+            Assert.NotNull(dir);
+
+            var doc = System.Xml.Linq.XDocument.Load(System.IO.Path.Combine(dir!.FullName, "TsmViewer.App", "MainWindow.xaml"));
+            System.Xml.Linq.XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+            var grid = doc.Descendants().Single(e => (string?)e.Attribute(x + "Name") == "AnalysisGrid");
+            var headers = grid.Descendants().Where(e => e.Name.LocalName.EndsWith("Column")).Select(e => (string?)e.Attribute("Header")).ToList();
+
+            Assert.Equal(new[] { "Name" }.Concat(AnalysisColumns.All.Select(c => c.Header)), headers);
+        }
     }
 }
