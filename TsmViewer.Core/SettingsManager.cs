@@ -76,5 +76,10 @@ namespace TsmViewer.Core
         /// Gets or sets the path to the item names CSV file
         /// </summary>
         public string ItemNamesCsvPath { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Gets or sets whether item names are also read from the WoW client's cache (read-only)
+        /// </summary>
+        public bool UseWowClientCache { get; set; } = true;
     }
 }

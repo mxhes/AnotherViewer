@@ -155,7 +155,7 @@ CREATE INDEX IF NOT EXISTS ix_points_item ON points (item_key, field, download_t
 ### 7.5 Item names
 - The file has IDs only. Define `IItemNameProvider.TryGetName(string itemKey, out string name)`.
 - v1 implementation `CsvItemNameProvider`: loads an optional `id,name` CSV configured in Settings. Missing file or missing id falls back to `Item <id>`. The app must work fully without it.
-- **Open decision for the user, not for Qwen:** where the names come from. Do not scrape websites. Do not invent a source.
+- **Decided:** names come from the WoW client's own cache (`Cache\ADB\<locale>\DBCache.bin`, read-only, partial coverage) first, then an optional user-downloaded CSV (`CompositeItemNameProvider`). No scraping and no network access in the app.
 
 ## 8. Build order (each step must pass its check before the next)
 

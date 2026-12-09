@@ -376,6 +376,7 @@ namespace TsmViewer.App
                 BottomStatusTextBlock.Text = "Loading data...";
 
                 var csvPath = SettingsManager.CurrentSettings.ItemNamesCsvPath;
+                var useClientCache = SettingsManager.CurrentSettings.UseWowClientCache;
                 var store = _historyStore;
                 var logger = _logger;
 
@@ -385,8 +386,13 @@ namespace TsmViewer.App
                     if (parse.Datasets.Count == 0)
                         throw new InvalidDataException("No TSM datasets were found in this file.");
 
-                    IItemNameProvider? provider = string.IsNullOrEmpty(csvPath) ? null : new CsvItemNameProvider(csvPath);
-                    ItemTableBuilder.SetItemNameProvider(provider!);
+                    // Names: WoW client cache first (offline, partial), then the optional CSV
+                    var providers = new List<IItemNameProvider?>();
+                    if (useClientCache)
+                        providers.Add(new WowClientCacheNameProvider(WowClientCacheNameProvider.FindCacheFile(filePath), logger));
+                    if (!string.IsNullOrEmpty(csvPath))
+                        providers.Add(new CsvItemNameProvider(csvPath));
+                    ItemTableBuilder.SetItemNameProvider(new CompositeItemNameProvider(providers));
                     var items = ItemTableBuilder.BuildItemTable(parse.Datasets);
 
                     // Snapshot into the app's own history database (plan §6). A failure here must
