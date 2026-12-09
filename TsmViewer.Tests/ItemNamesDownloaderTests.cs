@@ -122,6 +122,89 @@ namespace TsmViewer.Tests
                 ItemNamesDownloader.ConvertToCompactCsv(new StringReader(""), new StringWriter()));
         }
 
+        // ---- metadata ----
+
+        private const string SparseWithMeta =
+            "ID,OverallQualityID,SellPrice,Display_lang\n" +
+            "15510,4,999,Grunt's Belt\n" +
+            "17,1,0,Plain Sword\n" +
+            "17,5,5,Duplicate Ignored\n" +
+            "abc,1,1,Not An Id\n";
+
+        private const string ItemTable =
+            "ID,ClassID,SubclassID,Material\n" +
+            "15510,2,7,1\n" +
+            "18,4,1,1\n";
+
+        [Fact]
+        public void ReadClassTable_ParsesRows()
+        {
+            var table = ItemNamesDownloader.ReadClassTable(new StringReader(ItemTable));
+            Assert.Equal(2, table.Count);
+            Assert.Equal((2, 7), table[15510]);
+            Assert.Equal((4, 1), table[18]);
+        }
+
+        [Fact]
+        public void ReadClassTable_MissingClassColumn_Throws()
+        {
+            Assert.Throws<InvalidDataException>(() =>
+                ItemNamesDownloader.ReadClassTable(new StringReader("ID,Foo\n1,2\n")));
+        }
+
+        [Fact]
+        public void ConvertToMetaCsv_WritesQualityClassSubclassSellPrice()
+        {
+            var classes = ItemNamesDownloader.ReadClassTable(new StringReader(ItemTable));
+            using var output = new StringWriter();
+            int n = ItemNamesDownloader.ConvertToMetaCsv(new StringReader(SparseWithMeta), classes, output);
+
+            Assert.Equal(2, n);
+            Assert.Equal("id,quality,class,subclass,sellprice\n15510,4,2,7,999\n17,1,-1,-1,0\n", output.ToString());
+        }
+
+        [Fact]
+        public void ConvertToMetaCsv_MissingSellPriceColumn_WritesZero()
+        {
+            using var output = new StringWriter();
+            int n = ItemNamesDownloader.ConvertToMetaCsv(new StringReader("ID,OverallQualityID\n5,3\n"),
+                new System.Collections.Generic.Dictionary<int, (int, int)>(), output);
+            Assert.Equal(1, n);
+            Assert.Equal("id,quality,class,subclass,sellprice\n5,3,-1,-1,0\n", output.ToString());
+        }
+
+        [Fact]
+        public async Task Download_WritesBothFiles()
+        {
+            var handler = new FakeHandler(r => r.RequestUri!.AbsolutePath.Contains("/Item/") ? Csv(ItemTable) : Csv(SparseWithMeta));
+            var dest = Path.Combine(_dir, "out", "item_names.csv");
+
+            var result = await new ItemNamesDownloader(new HttpClient(handler)).DownloadAsync("1.60.1.71346", dest);
+
+            Assert.Equal(2, result.NameCount);
+            Assert.Equal(2, result.MetaCount);
+            var metaPath = Path.Combine(_dir, "out", "item_meta.csv");
+            Assert.Equal(metaPath, result.MetaPath);
+            Assert.Equal("id,quality,class,subclass,sellprice\n15510,4,2,7,999\n17,1,-1,-1,0\n", File.ReadAllText(metaPath));
+            Assert.StartsWith("id,name\n15510,Grunt's Belt", File.ReadAllText(dest));
+            Assert.False(File.Exists(metaPath + ".tmp"));
+        }
+
+        [Fact]
+        public async Task Download_MetaFailure_StillSavesNames()
+        {
+            var handler = new FakeHandler(r => r.RequestUri!.AbsolutePath.Contains("/Item/")
+                ? new HttpResponseMessage(HttpStatusCode.InternalServerError) : Csv(SparseWithMeta));
+            var dest = Path.Combine(_dir, "item_names.csv");
+
+            var result = await new ItemNamesDownloader(new HttpClient(handler)).DownloadAsync(null, dest);
+
+            Assert.Equal(2, result.NameCount);
+            Assert.Equal(0, result.MetaCount);
+            Assert.True(File.Exists(dest));
+            Assert.False(File.Exists(Path.Combine(_dir, "item_meta.csv")));
+        }
+
         // ---- download ----
 
         [Fact]

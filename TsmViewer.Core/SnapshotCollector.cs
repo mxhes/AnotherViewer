@@ -2,7 +2,10 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Collections.Generic;
 using Microsoft.Extensions.Logging;
+using TsmViewer.Core.Alerts;
+using TsmViewer.Core.Models;
 
 namespace TsmViewer.Core
 {
@@ -17,6 +20,9 @@ namespace TsmViewer.Core
 
         /// <summary>Retention policy applied by <see cref="ThinIfDue"/>; null disables thinning.</summary>
         public RetentionPolicy? Retention { get; set; }
+
+        /// <summary>Told about new alerts after a snapshot is stored (e.g. Windows toasts); null = alerts are only stored.</summary>
+        public IAlertNotifier? Notifier { get; set; }
 
         public SnapshotCollector(string file, HistoryStore store, ILogger logger)
         {
@@ -66,6 +72,7 @@ namespace TsmViewer.Core
 
                 _store.InsertDatasetValues(datasets);
                 _lastSignature = signature;
+                EvaluateRules(datasets);
                 _logger.LogInformation("Snapshot collected: {Count} datasets, {Skipped} skipped rows",
                     datasets.Count, parse.SkippedRowCount);
                 return true;
@@ -75,6 +82,43 @@ namespace TsmViewer.Core
                 // Locked/partial files are normal while TSM writes; try again on the next trigger
                 _logger.LogWarning(ex, "Collection attempt failed");
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// Checks the watchlist and scan rule against the snapshot just stored, records new alerts and notifies.
+        /// Never throws: a failure here must not turn a stored snapshot into a failed collection.
+        /// </summary>
+        private void EvaluateRules(List<Dataset> datasets)
+        {
+            try
+            {
+                var watches = _store.GetWatches();
+                var scan = _store.GetScanRule();
+                var active = _store.GetActiveRuleKeys();
+                if (watches.Count == 0 && !scan.Enabled)
+                {
+                    if (active.Count > 0)
+                        _store.SaveEvaluation(Array.Empty<NewAlert>(), new HashSet<string>(), DateTimeOffset.UtcNow);
+                    return;
+                }
+
+                var rows = ItemTableBuilder.BuildItemTable(datasets);
+                var result = AlertEvaluator.Evaluate(rows, watches, scan, active);
+                _store.SaveEvaluation(result.Alerts, result.ActiveKeys, DateTimeOffset.UtcNow);
+
+                foreach (var alert in result.Alerts)
+                    _logger.LogInformation("Alert ({Kind}) {Scope} {Item}: {Message}", alert.Kind, alert.Scope, alert.ItemKey, alert.Message);
+
+                if (result.Alerts.Count > 0 && Notifier != null)
+                {
+                    try { Notifier.Notify(result.Alerts); }
+                    catch (Exception ex) { _logger.LogWarning(ex, "Alert notification failed"); }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Evaluating alert rules failed");
             }
         }
 

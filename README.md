@@ -55,3 +55,16 @@ Then start **TSM Viewer** from the Start Menu (or Desktop). Re-run the script af
 
 Shows, for the selected realm: **Deal %** (how far the minimum buyout is below market value), **Flip Profit** (market value after the 5% auction house cut minus the minimum buyout), margin, gap to the region value, region sold/day and sale rate. Once the collector has gathered at least 6 snapshots of an item it also shows 24h/7d change, volatility, a z-score against the 7-day average and the trend per day. Filters hide illiquid, very cheap and unprofitable items. Everything is an indicator computed from past data, not a prediction. Double-click a row to open the item's details and price history.
 
+## Item data (quality, class, vendor price)
+
+In Settings, **Download...** fetches the item names and, from the same wago.tools source, quality, class and vendor price for your game build (`item_names.csv` and `item_meta.csv` in `%APPDATA%\TsmViewer`). It only runs when you click it and sends nothing but the build number. With the data loaded, item names are coloured by quality, the Items and Analysis tabs get a class filter and the item details show the vendor price.
+
+## Analysis: profit/day and flags
+
+**Profit/day** is flip profit x region sales per day (an upper bound: it uses region volume). **Flags** warn when numbers may mislead: *ThinMarket* (fewer than 3 auctions or under 1 sale per day), *Spike* / *Dip* (price far above / below its 7-day average), *InflatedValue* (market value over 1.5x the 7-day median buyout) and *RegionFallback* (market value missing, region value used). "Hide flagged" (on by default) hides thin, spiking and inflated items.
+
+## Watchlist and alerts
+
+Add items from the right-click menu on the Items or Analysis grid, or the **Add to watchlist** button in an item's details, then set a price below and/or above (in gold) on the **Watchlist** tab. Optionally enable the **scan rule** to be told about any item whose deal % and region sales per day pass your minimums (thin markets are skipped).
+
+The collector checks the rules after every snapshot, so it must be running (see *Background collection*; re-run `scripts\Install-Collector.ps1` after updating to deploy the new version). An alert fires once when a condition becomes true and again only after it has gone back to false. Alerts appear in the **Alerts** tab with an unread banner, and - unless you turn off *Windows notifications for alerts* in Settings - as Windows toasts (at most 5 at a time plus a summary). `TsmViewer.Collector.exe --test-toast` shows a test toast. Read alerts are removed after 30 days, unread ones after 180.

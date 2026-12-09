@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data.SQLite;
 using System.IO;
 using Microsoft.Extensions.Logging;
+using TsmViewer.Core.Alerts;
 using TsmViewer.Core.Models;
 
 namespace TsmViewer.Core
@@ -83,6 +84,40 @@ namespace TsmViewer.Core
                           value         INTEGER NOT NULL,
                           PRIMARY KEY (series_id, download_time)
                         ) WITHOUT ROWID;");
+                    // Watchlist, scan rule, alerts and the "already fired" state. Not touched by ClearAll or thinning (except old alerts).
+                    Execute(connection, transaction, @"
+                        CREATE TABLE IF NOT EXISTS watch (
+                          scope        TEXT NOT NULL,
+                          item_key     TEXT NOT NULL,
+                          below_copper INTEGER,
+                          above_copper INTEGER,
+                          enabled      INTEGER NOT NULL DEFAULT 1,
+                          PRIMARY KEY (scope, item_key)
+                        );");
+                    Execute(connection, transaction, @"
+                        CREATE TABLE IF NOT EXISTS scan_rule (
+                          id               INTEGER PRIMARY KEY CHECK (id = 1),
+                          enabled          INTEGER NOT NULL,
+                          min_deal_percent REAL NOT NULL,
+                          min_sold_per_day REAL NOT NULL
+                        );");
+                    Execute(connection, transaction, @"
+                        CREATE TABLE IF NOT EXISTS alert (
+                          id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                          created_utc INTEGER NOT NULL,
+                          scope       TEXT NOT NULL,
+                          item_key    TEXT NOT NULL,
+                          kind        TEXT NOT NULL,
+                          message     TEXT NOT NULL,
+                          value       INTEGER NOT NULL,
+                          is_read     INTEGER NOT NULL DEFAULT 0
+                        );");
+                    Execute(connection, transaction, @"
+                        CREATE TABLE IF NOT EXISTS rule_state (
+                          rule_key TEXT PRIMARY KEY,
+                          active   INTEGER NOT NULL
+                        );");
+
                     // No separate time index: it would add ~40% to the file, and only the rare thinning pass filters by time
                     Execute(connection, transaction, "DROP INDEX IF EXISTS ix_samples_time;");
 
@@ -366,6 +401,9 @@ namespace TsmViewer.Core
             long fullCutoff = policy.FullResolutionCutoff(time);
             long dailyCutoff = policy.DailyCutoff(time);
 
+            try { PurgeAlerts(time); }
+            catch (Exception ex) { _logger?.LogWarning(ex, "Purging old alerts failed"); }
+
             long weekly = ThinZone(long.MinValue, dailyCutoff, RetentionPolicy.SecondsPerWeek, windowBuckets: 8);
             long daily = ThinZone(dailyCutoff, fullCutoff, RetentionPolicy.SecondsPerDay, windowBuckets: 7);
 
@@ -445,6 +483,177 @@ namespace TsmViewer.Core
             }
 
             return deleted;
+        }
+
+        // ---------- watchlist, alerts and rule state ----------
+
+        /// <summary>All watched items.</summary>
+        public IReadOnlyList<WatchRule> GetWatches()
+        {
+            var list = new List<WatchRule>();
+            using var connection = Open();
+            using var command = new SQLiteCommand(
+                "SELECT scope, item_key, below_copper, above_copper, enabled FROM watch ORDER BY scope, item_key", connection);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+                list.Add(new WatchRule(reader.GetString(0), reader.GetString(1),
+                    reader.IsDBNull(2) ? null : reader.GetInt64(2),
+                    reader.IsDBNull(3) ? null : reader.GetInt64(3),
+                    reader.GetInt64(4) != 0));
+            return list;
+        }
+
+        /// <summary>Adds a watch rule or replaces the one for the same (scope, item key).</summary>
+        public void UpsertWatch(WatchRule rule)
+        {
+            using var connection = Open();
+            using var command = new SQLiteCommand(@"
+                INSERT INTO watch (scope, item_key, below_copper, above_copper, enabled)
+                VALUES (@scope, @key, @below, @above, @enabled)
+                ON CONFLICT(scope, item_key) DO UPDATE SET
+                    below_copper = excluded.below_copper, above_copper = excluded.above_copper, enabled = excluded.enabled", connection);
+            command.Parameters.AddWithValue("@scope", rule.Scope);
+            command.Parameters.AddWithValue("@key", rule.ItemKey);
+            command.Parameters.AddWithValue("@below", (object?)rule.BelowCopper ?? DBNull.Value);
+            command.Parameters.AddWithValue("@above", (object?)rule.AboveCopper ?? DBNull.Value);
+            command.Parameters.AddWithValue("@enabled", rule.Enabled ? 1 : 0);
+            command.ExecuteNonQuery();
+        }
+
+        public void RemoveWatch(string scope, string itemKey)
+        {
+            using var connection = Open();
+            using var command = new SQLiteCommand("DELETE FROM watch WHERE scope = @scope AND item_key = @key", connection);
+            command.Parameters.AddWithValue("@scope", scope);
+            command.Parameters.AddWithValue("@key", itemKey);
+            command.ExecuteNonQuery();
+        }
+
+        /// <summary>The global scan rule (disabled defaults when none was saved).</summary>
+        public ScanRule GetScanRule()
+        {
+            using var connection = Open();
+            using var command = new SQLiteCommand("SELECT enabled, min_deal_percent, min_sold_per_day FROM scan_rule WHERE id = 1", connection);
+            using var reader = command.ExecuteReader();
+            return reader.Read()
+                ? new ScanRule(reader.GetInt64(0) != 0, reader.GetDouble(1), reader.GetDouble(2))
+                : ScanRule.Default;
+        }
+
+        public void SaveScanRule(ScanRule rule)
+        {
+            using var connection = Open();
+            using var command = new SQLiteCommand(@"
+                INSERT INTO scan_rule (id, enabled, min_deal_percent, min_sold_per_day) VALUES (1, @enabled, @deal, @sold)
+                ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled,
+                    min_deal_percent = excluded.min_deal_percent, min_sold_per_day = excluded.min_sold_per_day", connection);
+            command.Parameters.AddWithValue("@enabled", rule.Enabled ? 1 : 0);
+            command.Parameters.AddWithValue("@deal", rule.MinDealPercent);
+            command.Parameters.AddWithValue("@sold", rule.MinSoldPerDay);
+            command.ExecuteNonQuery();
+        }
+
+        /// <summary>Rule keys whose condition is currently true (they do not alert again until they clear).</summary>
+        public HashSet<string> GetActiveRuleKeys()
+        {
+            var keys = new HashSet<string>(StringComparer.Ordinal);
+            using var connection = Open();
+            using var command = new SQLiteCommand("SELECT rule_key FROM rule_state WHERE active = 1", connection);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+                keys.Add(reader.GetString(0));
+            return keys;
+        }
+
+        /// <summary>Stores new alerts and replaces the active rule keys, all in one transaction.</summary>
+        public void SaveEvaluation(IReadOnlyList<NewAlert> alerts, IReadOnlySet<string> activeKeys, DateTimeOffset now)
+        {
+            using var connection = Open();
+            using var transaction = connection.BeginTransaction();
+
+            using (var insert = new SQLiteCommand(@"
+                INSERT INTO alert (created_utc, scope, item_key, kind, message, value, is_read)
+                VALUES (@time, @scope, @key, @kind, @message, @value, 0)", connection, transaction))
+            {
+                var pTime = insert.Parameters.Add("@time", System.Data.DbType.Int64);
+                var pScope = insert.Parameters.Add("@scope", System.Data.DbType.String);
+                var pKey = insert.Parameters.Add("@key", System.Data.DbType.String);
+                var pKind = insert.Parameters.Add("@kind", System.Data.DbType.String);
+                var pMessage = insert.Parameters.Add("@message", System.Data.DbType.String);
+                var pValue = insert.Parameters.Add("@value", System.Data.DbType.Int64);
+                pTime.Value = now.ToUnixTimeSeconds();
+                foreach (var a in alerts)
+                {
+                    pScope.Value = a.Scope; pKey.Value = a.ItemKey; pKind.Value = a.Kind.ToString();
+                    pMessage.Value = a.Message; pValue.Value = a.Value;
+                    insert.ExecuteNonQuery();
+                }
+            }
+
+            Execute(connection, transaction, "DELETE FROM rule_state;");
+            using (var state = new SQLiteCommand("INSERT OR IGNORE INTO rule_state (rule_key, active) VALUES (@key, 1)", connection, transaction))
+            {
+                var pKey = state.Parameters.Add("@key", System.Data.DbType.String);
+                foreach (var key in activeKeys)
+                {
+                    pKey.Value = key;
+                    state.ExecuteNonQuery();
+                }
+            }
+
+            transaction.Commit();
+        }
+
+        /// <summary>Newest alerts first.</summary>
+        public IReadOnlyList<AlertRecord> GetAlerts(int limit, bool unreadOnly)
+        {
+            var list = new List<AlertRecord>();
+            using var connection = Open();
+            using var command = new SQLiteCommand($@"
+                SELECT id, created_utc, scope, item_key, kind, message, value, is_read FROM alert
+                {(unreadOnly ? "WHERE is_read = 0" : string.Empty)}
+                ORDER BY created_utc DESC, id DESC LIMIT @limit", connection);
+            command.Parameters.AddWithValue("@limit", limit);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                Enum.TryParse<AlertKind>(reader.GetString(4), out var kind);
+                list.Add(new AlertRecord(reader.GetInt64(0), DateTimeOffset.FromUnixTimeSeconds(reader.GetInt64(1)),
+                    reader.GetString(2), reader.GetString(3), kind, reader.GetString(5), reader.GetInt64(6), reader.GetInt64(7) != 0));
+            }
+            return list;
+        }
+
+        public int CountUnreadAlerts()
+        {
+            using var connection = Open();
+            using var command = new SQLiteCommand("SELECT COUNT(*) FROM alert WHERE is_read = 0", connection);
+            return Convert.ToInt32(command.ExecuteScalar());
+        }
+
+        public void MarkAllAlertsRead()
+        {
+            using var connection = Open();
+            using var command = new SQLiteCommand("UPDATE alert SET is_read = 1 WHERE is_read = 0", connection);
+            command.ExecuteNonQuery();
+        }
+
+        /// <summary>Deletes read alerts older than 30 days and unread alerts older than 180 days. Returns the number removed.</summary>
+        public int PurgeAlerts(DateTimeOffset now)
+        {
+            using var connection = Open();
+            using var command = new SQLiteCommand(
+                "DELETE FROM alert WHERE (is_read = 1 AND created_utc < @read) OR (is_read = 0 AND created_utc < @unread)", connection);
+            command.Parameters.AddWithValue("@read", now.AddDays(-30).ToUnixTimeSeconds());
+            command.Parameters.AddWithValue("@unread", now.AddDays(-180).ToUnixTimeSeconds());
+            return command.ExecuteNonQuery();
+        }
+
+        private SQLiteConnection Open()
+        {
+            var connection = new SQLiteConnection(_connectionString);
+            connection.Open();
+            return connection;
         }
 
         /// <summary>

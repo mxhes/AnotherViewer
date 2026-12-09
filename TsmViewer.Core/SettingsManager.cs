@@ -78,9 +78,19 @@ namespace TsmViewer.Core
         public string ItemNamesCsvPath { get; set; } = string.Empty;
 
         /// <summary>
+        /// Gets or sets the path to the item metadata CSV (quality, class, vendor price); empty = none
+        /// </summary>
+        public string ItemMetaCsvPath { get; set; } = string.Empty;
+
+        /// <summary>
         /// Gets or sets whether item names are also read from the WoW client's cache (read-only)
         /// </summary>
         public bool UseWowClientCache { get; set; } = true;
+
+        /// <summary>
+        /// Gets or sets whether the collector shows a Windows toast for new alerts (alerts are always stored)
+        /// </summary>
+        public bool ToastsEnabled { get; set; } = true;
 
         /// <summary>
         /// Days of history kept at full resolution (older points are thinned to one per day)

@@ -92,6 +92,18 @@ namespace TsmViewer.Core.Models
             return v.HasValue ? (v.Value / FieldCatalog.Divisor(field)).ToString(format) : string.Empty;
         }
 
+        /// <summary>Quality/class/vendor price from the item data download; null when unknown.</summary>
+        public ItemMeta? Meta { get; set; }
+
+        /// <summary>Item quality 0 (poor) to 8, or null when unknown.</summary>
+        public int? Quality => Meta?.Quality;
+
+        /// <summary>Item class id (see <see cref="TsmViewer.Core.ItemClasses"/>), or null when unknown.</summary>
+        public int? ClassId => Meta == null || Meta.ClassId < 0 ? null : Meta.ClassId;
+
+        /// <summary>Vendor sell price in copper, or null when unknown.</summary>
+        public long? VendorSellPrice => Meta?.SellPrice;
+
         private IItemNameProvider? _itemNameProvider;
 
         /// <summary>

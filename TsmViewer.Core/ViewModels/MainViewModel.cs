@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using TsmViewer.Core.Alerts;
 using TsmViewer.Core.Models;
 
 namespace TsmViewer.Core.ViewModels
@@ -36,6 +37,8 @@ namespace TsmViewer.Core.ViewModels
         private IReadOnlyList<ItemRow> _filteredItems = Array.Empty<ItemRow>();
         private IReadOnlyList<string> _realms = Array.Empty<string>();
         private string? _selectedRealm;
+        private IReadOnlyList<ClassChoice> _classChoices = new[] { ClassChoice.All };
+        private ClassChoice _selectedClass = ClassChoice.All;
         private string _searchText = string.Empty;
         private ItemRow? _selectedItem;
         private string _statusText = "Ready";
@@ -53,6 +56,9 @@ namespace TsmViewer.Core.ViewModels
             _logger = logger;
             Detail = new ItemDetailViewModel(store, dialogs, logger);
             Analysis = new AnalysisViewModel(store, logger);
+            Watchlist = new WatchlistViewModel(store, logger);
+            Alerts = new AlertsViewModel(store, logger);
+            AddToWatchlistCommand = new RelayCommand<ItemRow>(item => Watchlist.Add(item ?? _selectedItem!), item => (item ?? _selectedItem) != null);
 
             _searchDebounce = new Debouncer(searchDelay ?? TimeSpan.FromMilliseconds(250), ApplyFilter);
             _watchDebounce = new Debouncer(watchDelay ?? TimeSpan.FromSeconds(1), () => _ = LoadAsync(_currentFilePath, interactive: false));
@@ -65,6 +71,11 @@ namespace TsmViewer.Core.ViewModels
 
         public ItemDetailViewModel Detail { get; }
         public AnalysisViewModel Analysis { get; }
+        public WatchlistViewModel Watchlist { get; }
+        public AlertsViewModel Alerts { get; }
+
+        /// <summary>Watches the given item (or the selected one when no parameter is passed).</summary>
+        public IRelayCommand<ItemRow> AddToWatchlistCommand { get; }
 
         public IAsyncRelayCommand RefreshCommand { get; }
         public IAsyncRelayCommand OpenCommand { get; }
@@ -90,6 +101,21 @@ namespace TsmViewer.Core.ViewModels
             }
         }
 
+        /// <summary>True when any loaded item has quality/class data (the class filter is only useful then).</summary>
+        public bool HasMeta => _classChoices.Count > 1;
+
+        public IReadOnlyList<ClassChoice> ClassChoices { get => _classChoices; private set { if (SetProperty(ref _classChoices, value)) OnPropertyChanged(nameof(HasMeta)); } }
+
+        public ClassChoice? SelectedClass
+        {
+            get => _selectedClass;
+            set
+            {
+                if (value == null || !SetProperty(ref _selectedClass, value)) return;   // the combo box clears its selection while the list is replaced
+                ApplyFilter();
+            }
+        }
+
         public string SearchText
         {
             get => _searchText;
@@ -104,6 +130,7 @@ namespace TsmViewer.Core.ViewModels
                 // The grid clears its selection whenever the list is replaced; keep the last item (and its details) then
                 if (value == null || !SetProperty(ref _selectedItem, value)) return;
                 Detail.Show(value);
+                AddToWatchlistCommand.NotifyCanExecuteChanged();
             }
         }
 
@@ -219,8 +246,11 @@ namespace TsmViewer.Core.ViewModels
                 _currentFilePath = filePath;
 
                 PopulateRealms(result.Items);
+                RefreshClassChoices(result.Items);
                 ApplyFilter();
                 RefreshAnalysis();
+                Watchlist.Reload((scope, key) => _all.FirstOrDefault(i => i.Scope == scope && i.ItemKey == key)?.Name);
+                Alerts.Refresh();
 
                 if (previous.ItemKey != null)
                 {
@@ -263,6 +293,16 @@ namespace TsmViewer.Core.ViewModels
             }
         }
 
+        /// <summary>Rebuilds the class drop-down from the loaded items and keeps the selected class if it still exists.</summary>
+        private void RefreshClassChoices(List<ItemRow> items)
+        {
+            var choices = ClassChoice.Build(items.Select(i => i.ClassId));
+            var keep = choices.FirstOrDefault(c => c.Id == _selectedClass.Id) ?? ClassChoice.All;
+            ClassChoices = choices;
+            _selectedClass = keep;
+            OnPropertyChanged(nameof(SelectedClass));   // always: the combo box clears its selection when the list is replaced
+        }
+
         private void PopulateRealms(List<ItemRow> items)
         {
             var realms = items.Select(i => i.Scope).Distinct().OrderBy(r => r, StringComparer.Ordinal).ToList();
@@ -289,6 +329,18 @@ namespace TsmViewer.Core.ViewModels
             _ = Analysis.UpdateAsync(realmItems, _selectedRealm);
         }
 
+        /// <summary>Opens the item an alert is about in the detail view (says so in the status bar if it is gone).</summary>
+        public void OpenAlert(AlertRecord alert)
+        {
+            var item = _all.FirstOrDefault(i => i.Scope == alert.Scope && i.ItemKey == alert.ItemKey);
+            if (item == null)
+            {
+                BottomStatusText = "That item is no longer in the loaded data.";
+                return;
+            }
+            SelectedItem = item;
+        }
+
         /// <summary>Opens an item from the analysis table in the detail view.</summary>
         public void ShowItem(ItemRow item) => SelectedItem = item;
 
@@ -298,6 +350,9 @@ namespace TsmViewer.Core.ViewModels
 
             if (!string.IsNullOrEmpty(_selectedRealm))
                 source = source.Where(i => i.Scope == _selectedRealm);
+
+            if (_selectedClass.Id is int classId)
+                source = source.Where(i => i.ClassId == classId);
 
             var text = _searchText.Trim();
             if (text.Length > 0)

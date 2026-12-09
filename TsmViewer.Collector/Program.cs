@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using TsmViewer.Core;
+using TsmViewer.Core.Alerts;
 
 namespace TsmViewer.Collector
 {
@@ -7,7 +8,8 @@ namespace TsmViewer.Collector
     /// Headless history collector. Watches TSM's AppData.lua and saves every new snapshot into the
     /// shared history database (%APPDATA%\TsmViewer\history.db) while the viewer is closed.
     ///
-    /// Usage: TsmViewer.Collector [--file &lt;AppData.lua&gt;] [--db &lt;history.db&gt;] [--once] [--poll-minutes N]
+    /// Usage: TsmViewer.Collector [--file &lt;AppData.lua&gt;] [--db &lt;history.db&gt;] [--once] [--poll-minutes N] [--test-toast]
+    /// --test-toast shows one Windows toast and exits (to check that notifications work).
     /// Read-only on the WoW folder. No network access.
     /// </summary>
     internal static class Program
@@ -23,6 +25,13 @@ namespace TsmViewer.Collector
                 .SetMinimumLevel(LogLevel.Information)
                 .AddProvider(new FileLoggerProvider(logDir, "collector")));
             var logger = factory.CreateLogger("Collector");
+
+            if (options.TestToast)
+            {
+                new ToastNotifier(logger).Show(new ToastMessage("TSM Viewer", "Test notification from the collector"));
+                Thread.Sleep(3000);   // give the toast time to reach the shell before the process exits
+                return 0;
+            }
 
             // One collector at a time
             using var mutex = new Mutex(true, @"Local\TsmViewer.Collector", out bool isFirst);
@@ -54,7 +63,10 @@ namespace TsmViewer.Collector
                     retention = new RetentionPolicy();
                 }
 
-                var collector = new SnapshotCollector(file, store, logger) { Retention = retention };
+                // Names make alert messages readable (the viewer's richer name sources are not needed here)
+                ItemTableBuilder.SetItemNameProvider(new CsvItemNameProvider(SettingsManager.CurrentSettings.ItemNamesCsvPath));
+
+                var collector = new SnapshotCollector(file, store, logger) { Retention = retention, Notifier = new ToastNotifier(logger) };
                 collector.CollectIfChanged();
                 collector.ThinIfDue();
 
@@ -84,12 +96,12 @@ namespace TsmViewer.Collector
         }
     }
 
-    internal sealed record Options(string? File, string? Database, bool Once, double PollMinutes)
+    internal sealed record Options(string? File, string? Database, bool Once, double PollMinutes, bool TestToast = false)
     {
         public static Options Parse(string[] args)
         {
             string? file = null, db = null;
-            bool once = false;
+            bool once = false, testToast = false;
             double poll = 5;
 
             for (int i = 0; i < args.Length; i++)
@@ -99,12 +111,13 @@ namespace TsmViewer.Collector
                     case "--file" when i + 1 < args.Length: file = args[++i]; break;
                     case "--db" when i + 1 < args.Length: db = args[++i]; break;
                     case "--once": once = true; break;
+                    case "--test-toast": testToast = true; break;
                     case "--poll-minutes" when i + 1 < args.Length && double.TryParse(args[i + 1], out var m) && m > 0:
                         poll = m; i++; break;
                 }
             }
 
-            return new Options(file, db, once, poll);
+            return new Options(file, db, once, poll, testToast);
         }
     }
 }

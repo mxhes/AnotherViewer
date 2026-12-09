@@ -76,6 +76,13 @@ namespace TsmViewer.Tests
         }
 
         [Fact]
+        public void Median_OddAndEvenCounts()
+        {
+            Assert.Equal(2, PriceStats.Compute(Series(1, 3, 2))!.Median);
+            Assert.Equal(2.5, PriceStats.Compute(Series(1, 2, 3, 4))!.Median);
+        }
+
+        [Fact]
         public void ZeroOldValue_GivesNoChange()
         {
             var pts = new List<(long, long)> { (0, 0), (30 * Hour, 100) };
@@ -211,6 +218,163 @@ namespace TsmViewer.Tests
             Assert.False(vm.IsBusy);
         }
 
+        private static ItemRow ItemWithClass(string key, int cls)
+        {
+            var row = ItemWithAuctions(key, 8000, 100000, null, 50000, 20);
+            row.Meta = new ItemMeta(3, cls, 0, 5);
+            return row;
+        }
+
+        [Fact]
+        public void AnalysisFilter_ClassId_FiltersRows()
+        {
+            var rows = new[]
+            {
+                AnalysisEngine.Analyze(ItemWithClass("a", 2), null),
+                AnalysisEngine.Analyze(ItemWithClass("b", 7), null),
+                AnalysisEngine.Analyze(Item("c", 8000, 100000, null, 50000), null),   // no metadata
+            };
+            Assert.Equal(new[] { "b" }, new AnalysisFilter(ClassId: 7).Apply(rows).Select(r => r.ItemKey));
+            Assert.Equal(3, new AnalysisFilter().Apply(rows).Count());
+            Assert.Equal(3, rows[0].Quality);
+        }
+
+        [Fact]
+        public async Task ViewModel_ClassChoicesAndSelectedClass_FilterRows()
+        {
+            var vm = NewVm();
+            await vm.UpdateAsync(new[] { ItemWithClass("a", 2), ItemWithClass("b", 7) }, "Realm-A");
+
+            Assert.True(vm.HasMeta);
+            Assert.Equal(new int?[] { null, 2, 7 }, vm.ClassChoices.Select(c => c.Id));
+            vm.SelectedClass = vm.ClassChoices.First(c => c.Id == 2);
+            Assert.Equal(new[] { "a" }, vm.Rows.Select(r => r.ItemKey));
+
+            await vm.UpdateAsync(new[] { ItemWithClass("a", 2), ItemWithClass("b", 7) }, "Realm-A");   // refresh keeps the choice
+            Assert.Equal(2, vm.SelectedClass!.Id);
+            Assert.Equal(new[] { "a" }, vm.Rows.Select(r => r.ItemKey));
+
+            await vm.UpdateAsync(new[] { ItemWithClass("b", 7) }, "Realm-A");                         // class vanished: back to All
+            Assert.Null(vm.SelectedClass!.Id);
+        }
+
         private static ItemRow ItemKeyed(string key) => Item(key, 1, 1);
+
+        private static AnalysisViewModel NewVm()
+        {
+            var vm = new AnalysisViewModel(null);
+            vm.OnlyProfitable = false; vm.MinSoldPerDay = 0; vm.MinMarketGold = 0;
+            return vm;
+        }
+
+        [Fact]
+        public async Task HideFlagged_DefaultTrue_HidesThinMarketRows_AndFalseShowsThem()
+        {
+            var items = new[] { ItemWithAuctions("good", 8000, 100000, null, 50000, 20), ItemWithAuctions("thin", 8000, 100000, null, 50000, 1) };
+            var vm = NewVm();
+            await vm.UpdateAsync(items, "Realm-A");
+
+            Assert.True(vm.HideFlagged);
+            Assert.Equal(new[] { "good" }, vm.Rows.Select(r => r.ItemKey));
+            vm.HideFlagged = false;
+            Assert.Equal(2, vm.Rows.Count);
+        }
+
+        [Fact]
+        public async Task SortBy_ProfitPerDay_DescendingFirst_NullsLast()
+        {
+            var items = new[]
+            {
+                ItemWithAuctions("low", 90000, 100000, null, 10000, 20),
+                ItemWithAuctions("high", 50000, 100000, null, 50000, 20),
+                ItemWithAuctions("none", 50000, 100000, null, null, 20),
+            };
+            var vm = NewVm();
+            await vm.UpdateAsync(items, "Realm-A");
+
+            Assert.True(vm.SortBy("ProfitPerDay"));
+            Assert.Equal(new[] { "high", "low", "none" }, vm.Rows.Select(r => r.ItemKey));
+        }
+
+        private static ItemRow ItemWithAuctions(string key, long? buyout, long? market, long? region, long? sold, long? auctions)
+        {
+            var row = Item(key, buyout, market, region, sold);
+            row.SetValue("numAuctions", auctions);
+            return row;
+        }
+
+        private static PriceStats StatsWith(int count, double median, double? z) =>
+            new(count, 24, 1000, 1000, 900, 1100, null, null, 5, z, 0, median);
+
+        [Fact]
+        public void ProfitPerDay_IsFlipProfitTimesSoldPerDay()
+        {
+            var a = AnalysisEngine.Analyze(Item("1", 800000, 1000000, null, 5000), null);
+            Assert.Equal(150000, a.FlipProfit);
+            Assert.Equal(750000, a.ProfitPerDay!.Value, 6);
+            Assert.Null(AnalysisEngine.Analyze(Item("2", 800000, 1000000), null).ProfitPerDay);
+        }
+
+        [Fact]
+        public void ProfitPerDayCopper_IsWholeCopperForDisplay_NullWhenUnknown()
+        {
+            var a = AnalysisEngine.Analyze(Item("1", 800000, 1000000, null, 5500), null);   // 5.5/day
+            Assert.Equal(150000 * 5.5, a.ProfitPerDay!.Value, 6);
+            Assert.Equal(825000L, a.ProfitPerDayCopper);
+            Assert.Null(AnalysisEngine.Analyze(Item("2", 800000, 1000000), null).ProfitPerDayCopper);
+        }
+
+        [Fact]
+        public void ThinMarket_FlaggedForFewAuctionsOrLowSales()
+        {
+            Assert.True(AnalysisEngine.Analyze(ItemWithAuctions("1", 8000, 10000, null, 5000, 2), null).Flags.HasFlag(AnalysisFlags.ThinMarket));
+            Assert.True(AnalysisEngine.Analyze(ItemWithAuctions("2", 8000, 10000, null, 500, 10), null).Flags.HasFlag(AnalysisFlags.ThinMarket));
+            Assert.False(AnalysisEngine.Analyze(ItemWithAuctions("3", 8000, 10000, null, 5000, 10), null).Flags.HasFlag(AnalysisFlags.ThinMarket));
+        }
+
+        [Fact]
+        public void RegionFallback_UsesRegionValueWhenMarketMissing()
+        {
+            var fallback = AnalysisEngine.Analyze(Item("1", 800000, null, 1000000), null);
+            Assert.Equal(20.0, fallback.DealPercent!.Value, 6);
+            Assert.True(fallback.Flags.HasFlag(AnalysisFlags.RegionFallback));
+
+            var normal = AnalysisEngine.Analyze(Item("2", 800000, 1000000, 1000000), null);
+            Assert.False(normal.Flags.HasFlag(AnalysisFlags.RegionFallback));
+        }
+
+        [Fact]
+        public void SpikeAndDip_FromZScore()
+        {
+            Assert.True(AnalysisEngine.Analyze(Item("1", 1, 1), StatsWith(10, 1, 2.5)).Flags.HasFlag(AnalysisFlags.Spike));
+            Assert.True(AnalysisEngine.Analyze(Item("2", 1, 1), StatsWith(10, 1, -2.5)).Flags.HasFlag(AnalysisFlags.Dip));
+            var calm = AnalysisEngine.Analyze(Item("3", 1, 1), StatsWith(10, 1, 1.9)).Flags;
+            Assert.False(calm.HasFlag(AnalysisFlags.Spike) || calm.HasFlag(AnalysisFlags.Dip));
+        }
+
+        [Fact]
+        public void InflatedValue_WhenMarketAboveOnePointFiveTimesMedian()
+        {
+            Assert.True(AnalysisEngine.Analyze(Item("1", 900, 1600), StatsWith(8, 1000, 0)).Flags.HasFlag(AnalysisFlags.InflatedValue));
+            Assert.False(AnalysisEngine.Analyze(Item("2", 900, 1400), StatsWith(8, 1000, 0)).Flags.HasFlag(AnalysisFlags.InflatedValue));
+            Assert.False(AnalysisEngine.Analyze(Item("3", 900, 1600), StatsWith(5, 1000, 0)).Flags.HasFlag(AnalysisFlags.InflatedValue));   // below MinSamples
+        }
+
+        [Fact]
+        public void IsHidden_IgnoresDipAndRegionFallback_AndHideFlaggedFiltersRows()
+        {
+            var dip = AnalysisEngine.Analyze(Item("1", 800000, 1000000, null, 5000), StatsWith(10, 800000, -3));
+            var fallback = AnalysisEngine.Analyze(Item("2", 800000, null, 1000000, 5000), null);
+            var spike = AnalysisEngine.Analyze(Item("3", 800000, 1000000, null, 5000), StatsWith(10, 800000, 3));
+            Assert.False(dip.IsHidden);
+            Assert.False(fallback.IsHidden);
+            Assert.True(spike.IsHidden);
+
+            var rows = new[] { dip, fallback, spike };
+            Assert.Equal(new[] { "1", "2" }, new AnalysisFilter(HideFlagged: true).Apply(rows).Select(r => r.ItemKey));
+            Assert.Equal(3, new AnalysisFilter().Apply(rows).Count());
+            Assert.Contains("Spike", spike.FlagsText);
+            Assert.Equal(string.Empty, AnalysisEngine.Analyze(Item("4", 800000, 1000000, null, 5000), null).FlagsText);
+        }
     }
 }

@@ -58,8 +58,24 @@ namespace TsmViewer.App
                     e.Handled = true;
                 }
             };
-            Closed += (_, _) => _vm.Dispose();
+            // The collector records alerts while the viewer is open too
+            var alertTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+            alertTimer.Tick += (_, _) => _vm.Alerts.Refresh();
+            alertTimer.Start();
+            Closed += (_, _) => { alertTimer.Stop(); _vm.Dispose(); };
             Loaded += async (_, _) => await _vm.InitializeAsync();
+        }
+
+        private void AlertsBanner_Click(object sender, RoutedEventArgs e) => AlertsTab.IsSelected = true;
+
+        private void AlertsGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (AlertsGrid.SelectedItem is TsmViewer.Core.Alerts.AlertRecord alert)
+            {
+                _vm.OpenAlert(alert);
+                if (_vm.SelectedItem != null)
+                    DetailsTab.IsSelected = true;
+            }
         }
 
         private void SetupLogging()
