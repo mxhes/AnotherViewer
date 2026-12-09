@@ -42,3 +42,11 @@ History only builds while something records snapshots. `TsmViewer.Collector` doe
 It logs to `%APPDATA%\TsmViewer\logs\collector-*.log`.
 
 History is thinned automatically (once a day, by the collector): the last 7 days stay at full resolution, up to 90 days keep one point per day, and older data keeps one point per week. Change the day counts with `HistoryFullResolutionDays` / `HistoryDailyDays` in `%APPDATA%\TsmViewer\settings.json`.
+
+## Starting the app without Visual Studio
+
+```powershell
+.\scripts\Install-App.ps1 -Desktop   # publishes to %USERPROFILE%\TsmViewerpp and adds shortcuts
+```
+
+Then start **TSM Viewer** from the Start Menu (or Desktop). Re-run the script after updating the code; `-Remove` uninstalls (settings and history are kept).
