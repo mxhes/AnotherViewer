@@ -36,7 +36,7 @@ namespace TsmViewer.Tests
         {
             using var c = new SQLiteConnection($"Data Source={_db}");
             c.Open();
-            using var cmd = new SQLiteCommand("SELECT COUNT(*) FROM points", c);
+            using var cmd = new SQLiteCommand("SELECT COUNT(*) FROM samples", c);
             return (long)cmd.ExecuteScalar()!;
         }
 

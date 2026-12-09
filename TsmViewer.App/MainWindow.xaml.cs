@@ -253,14 +253,21 @@ namespace TsmViewer.App
                 $"Skipped rows: {_lastSkippedRowCount}"
             };
 
-            foreach (var dataset in _lastDatasets)
+            // Two short entries instead of one per dataset tag (the full list is in the tooltip)
+            string Newest(IEnumerable<Dataset> sets)
             {
-                if (dataset.DownloadTime > 0)
-                {
-                    var local = DateTimeOffset.FromUnixTimeSeconds(dataset.DownloadTime).LocalDateTime;
-                    parts.Add($"{dataset.Tag}: {local:g}");
-                }
+                var t = sets.Where(d => d.DownloadTime > 0).Select(d => d.DownloadTime).DefaultIfEmpty(0).Max();
+                return t > 0 ? DateTimeOffset.FromUnixTimeSeconds(t).LocalDateTime.ToString("g") : "-";
             }
+
+            var priced = _lastDatasets.Where(d => d.Tag != "APP_INFO").ToList();
+            bool IsRegion(Dataset d) => d.Tag.StartsWith("AUCTIONDB_REGION_", StringComparison.Ordinal);
+            parts.Add($"Realm data: {Newest(priced.Where(d => !IsRegion(d) && (string.IsNullOrEmpty(_selectedRealm) || d.Scope == _selectedRealm)))}");
+            parts.Add($"Region data: {Newest(priced.Where(IsRegion))}");
+
+            BottomStatusTextBlock.ToolTip = string.Join(Environment.NewLine, _lastDatasets
+                .Where(d => d.DownloadTime > 0)
+                .Select(d => $"{d.Tag} ({d.Scope}): {DateTimeOffset.FromUnixTimeSeconds(d.DownloadTime).LocalDateTime:g}"));
 
             BottomStatusTextBlock.Text = string.Join("  |  ", parts);
 

@@ -1,6 +1,6 @@
 # TSM Viewer: Current Status
 
-Replaces the earlier audit. Checked against the code on 2026-12-09. Build is clean, 109 tests pass. The app was launched and checked through UI Automation (load, realm, search, sort, details); it has not been checked visually (layout, resizing).
+Replaces the earlier audit. Checked against the code on 2026-12-09. Build is clean, 110 tests pass. The app was launched and checked through UI Automation (load, realm, search, sort, details); it has not been checked visually (layout, resizing).
 
 Stack (deliberate, see the plan §3): `net11.0`, WPF, `System.Data.SQLite`, OxyPlot, CsvHelper.
 
@@ -31,13 +31,12 @@ Stack (deliberate, see the plan §3): `net11.0`, WPF, `System.Data.SQLite`, OxyP
 
 | # | Item | Notes |
 |---|---|---|
-| 1 | Verify the UI by running it | Scrolling about 8k rows, sorting, realm switch, watcher refresh, chart with real history. Nothing here has been seen on screen. |
-| 2 | Item names: fill the gap | The WoW client cache (read-only) names about 46% of the items (3,659 of 7,959 on this machine); the rest show `Item <id>`. To cover everything, use Settings > Item Names CSV > **Download...** (fetches the ItemSparse table from wago.tools for your game build, after a confirmation, and saves a compact `id,name` CSV to `%APPDATA%\TsmViewer\item_names.csv`), or set the path of your own CSV manually. |
-| 3 | Rate scaling: exact match | `regionSoldPerDay` and `regionSalePercent` are shown as raw / 1000 (as in the TSM tooltip). Checked on 4 items: right magnitude on all, but the game's tooltip is 10-36% lower than the file, probably because the game loaded older data. Re-check after a full game restart. |
-| 4 | MVVM | All logic is in `MainWindow.xaml.cs`. `CommunityToolkit.Mvvm` is referenced but unused. Optional refactor. |
+| 1 | Visual polish | Layout and resizing were only checked through automation and one screenshot. The status bar no longer overflows (two short entries, full list in the tooltip). Anything else that looks off needs your eye. |
+| 2 | Rate scaling: exact match | `regionSoldPerDay` and `regionSalePercent` are shown as raw / 1000 (as in the TSM tooltip). Checked on 4 items: right magnitude on all, but the game's tooltip is 10-36% lower than the file, probably because the game loaded older data. Re-check after a full game restart. |
+| 3 | MVVM | All logic is in `MainWindow.xaml.cs`. `CommunityToolkit.Mvvm` is referenced but unused. Optional refactor. |
 
 ## Not started (your longer-term goals)
 
-- **History size:** about 120 bytes per stored point, so full-resolution days are the expensive part. If TSM updates realm data about hourly (roughly 50k points per update), expect on the order of 100 MB/day before thinning; check the real update rate after a few days and shorten `HistoryFullResolutionDays` or move to a compact schema (integer item/field IDs) if needed.
+- **History size (done):** the database uses a compact schema (`series` + integer `samples`, about 18 bytes per point instead of about 115; old databases migrate automatically on first start). Roughly 29k points per hourly update, so about 13 MB/day at full resolution and about 150 MB at steady state with the default thinning. Re-check after a few weeks.
 - **Analysis:** trends, moving averages, price spreads (for example min buyout vs market value vs region value).
 - **Predictions or machine learning:** out of scope in the plan for v1. It needs weeks or months of snapshots first, and the field scaling in item 3 verified.

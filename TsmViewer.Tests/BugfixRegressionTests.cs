@@ -141,3 +141,51 @@ namespace TsmViewer.Tests
         }
     }
 }
+
+namespace TsmViewer.Tests
+{
+    public class HistoryMigrationTests
+    {
+        [Fact]
+        public void LegacyPointsTable_IsMigrated_WithoutLosingData()
+        {
+            var db = Path.Combine(Path.GetTempPath(), $"TsmMig_{Guid.NewGuid():N}.db");
+            try
+            {
+                using (var c = new SQLiteConnection($"Data Source={db}"))
+                {
+                    c.Open();
+                    foreach (var sql in new[]
+                    {
+                        "CREATE TABLE points (scope TEXT NOT NULL, item_key TEXT NOT NULL, field TEXT NOT NULL, download_time INTEGER NOT NULL, value INTEGER NOT NULL, PRIMARY KEY (scope,item_key,field,download_time)) WITHOUT ROWID;",
+                        "INSERT INTO points VALUES ('Normal-Horde','12207','minBuyout',100,208),('Normal-Horde','12207','minBuyout',200,204),('Forever-EU','12207','regionSale',100,295);"
+                    })
+                        using (var cmd = new SQLiteCommand(sql, c)) cmd.ExecuteNonQuery();
+                }
+
+                using (var store = new HistoryStore(db))
+                {
+                    Assert.Equal(new[] { (100L, 208L), (200L, 204L) },
+                        store.QueryHistory("Normal-Horde", "12207", "minBuyout", 0).ToArray());
+                    Assert.Single(store.QueryHistory("Forever-EU", "12207", "regionSale", 0));
+                    Assert.Equal(3, store.CountPoints());
+                }
+
+                // opening again (e.g. the collector after the viewer) is a no-op
+                using (var again = new HistoryStore(db))
+                    Assert.Equal(3, again.CountPoints());
+
+                SQLiteConnection.ClearAllPools();
+                using var check = new SQLiteConnection($"Data Source={db}");
+                check.Open();
+                using var q = new SQLiteCommand("SELECT COUNT(*) FROM sqlite_master WHERE name='points'", check);
+                Assert.Equal(0L, Convert.ToInt64(q.ExecuteScalar()));
+            }
+            finally
+            {
+                SQLiteConnection.ClearAllPools();
+                foreach (var f in new[] { db, db + "-wal", db + "-shm" }) try { File.Delete(f); } catch { }
+            }
+        }
+    }
+}

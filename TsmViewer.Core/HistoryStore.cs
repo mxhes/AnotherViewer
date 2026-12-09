@@ -54,7 +54,9 @@ namespace TsmViewer.Core
         }
 
         /// <summary>
-        /// Initializes the SQLite database and creates tables if they don't exist
+        /// Creates the compact schema: a <c>series</c> table naming each (scope, item, field) once and a
+        /// <c>samples</c> table of (series id, time, value) integers (about 8x smaller than repeating the
+        /// text keys on every point). A database from the older single-table layout is migrated in place.
         /// </summary>
         private void InitializeDatabase()
         {
@@ -63,27 +65,53 @@ namespace TsmViewer.Core
                 using var connection = new SQLiteConnection(_connectionString);
                 connection.Open();
 
-                // Create points table for history storage
-                var createTableCommand = @"
-                    CREATE TABLE IF NOT EXISTS points (
-                      scope         TEXT    NOT NULL,
-                      item_key      TEXT    NOT NULL,
-                      field         TEXT    NOT NULL,
-                      download_time INTEGER NOT NULL,
-                      value         INTEGER NOT NULL,
-                      PRIMARY KEY (scope, item_key, field, download_time)
-                    ) WITHOUT ROWID;";
+                // IMMEDIATE so that two processes starting together (viewer + collector) migrate one after the other
+                using (var transaction = connection.BeginTransaction(System.Data.IsolationLevel.Serializable))
+                {
+                    Execute(connection, transaction, @"
+                        CREATE TABLE IF NOT EXISTS series (
+                          id       INTEGER PRIMARY KEY,
+                          scope    TEXT NOT NULL,
+                          item_key TEXT NOT NULL,
+                          field    TEXT NOT NULL,
+                          UNIQUE (scope, item_key, field)
+                        );");
+                    Execute(connection, transaction, @"
+                        CREATE TABLE IF NOT EXISTS samples (
+                          series_id     INTEGER NOT NULL,
+                          download_time INTEGER NOT NULL,
+                          value         INTEGER NOT NULL,
+                          PRIMARY KEY (series_id, download_time)
+                        ) WITHOUT ROWID;");
+                    // No separate time index: it would add ~40% to the file, and only the rare thinning pass filters by time
+                    Execute(connection, transaction, "DROP INDEX IF EXISTS ix_samples_time;");
 
-                using var command = new SQLiteCommand(createTableCommand, connection);
-                command.ExecuteNonQuery();
+                    bool legacy;
+                    using (var check = new SQLiteCommand(
+                        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='points'", connection, transaction))
+                        legacy = Convert.ToInt64(check.ExecuteScalar()) > 0;
 
-                // Create index for faster queries
-                var createIndexCommand = @"
-                    CREATE INDEX IF NOT EXISTS ix_points_item 
-                    ON points (item_key, field, download_time);";
+                    if (legacy)
+                    {
+                        Execute(connection, transaction,
+                            "INSERT OR IGNORE INTO series (scope, item_key, field) SELECT DISTINCT scope, item_key, field FROM points;");
+                        Execute(connection, transaction, @"
+                            INSERT OR IGNORE INTO samples (series_id, download_time, value)
+                            SELECT s.id, p.download_time, p.value FROM points p
+                            JOIN series s ON s.scope = p.scope AND s.item_key = p.item_key AND s.field = p.field;");
+                        Execute(connection, transaction, "DROP TABLE points;");
+                        _migrated = true;
+                    }
 
-                using var indexCommand = new SQLiteCommand(createIndexCommand, connection);
-                indexCommand.ExecuteNonQuery();
+                    transaction.Commit();
+                }
+
+                if (_migrated)
+                {
+                    using var vacuum = new SQLiteCommand("VACUUM", connection);
+                    vacuum.ExecuteNonQuery();
+                    _logger?.LogInformation("History database migrated to the compact schema");
+                }
 
                 _logger?.LogInformation("History database initialized successfully");
             }
@@ -93,6 +121,23 @@ namespace TsmViewer.Core
                 // Re-throw to let the calling code handle it appropriately
                 throw;
             }
+        }
+
+        private bool _migrated;
+
+        private static void Execute(SQLiteConnection connection, SQLiteTransaction transaction, string sql)
+        {
+            using var command = new SQLiteCommand(sql, connection, transaction);
+            command.ExecuteNonQuery();
+        }
+
+        /// <summary>Total number of stored points (for diagnostics and tests).</summary>
+        public long CountPoints()
+        {
+            using var connection = new SQLiteConnection(_connectionString);
+            connection.Open();
+            using var command = new SQLiteCommand("SELECT COUNT(*) FROM samples", connection);
+            return Convert.ToInt64(command.ExecuteScalar());
         }
 
         /// <summary>
@@ -112,10 +157,19 @@ namespace TsmViewer.Core
                 using var transaction = connection.BeginTransaction();
 
                 // Prepare the insert command
-                var insertCommand = new SQLiteCommand(@"
-                    INSERT OR IGNORE INTO points 
-                    (scope, item_key, field, download_time, value)
-                    VALUES (@scope, @item_key, @field, @download_time, @value)", connection);
+                using var insertCommand = new SQLiteCommand(@"
+                    INSERT OR IGNORE INTO samples (series_id, download_time, value)
+                    VALUES (@series, @download_time, @value)", connection, transaction);
+                var pSeries = insertCommand.Parameters.Add("@series", System.Data.DbType.Int64);
+                var pTime = insertCommand.Parameters.Add("@download_time", System.Data.DbType.Int64);
+                var pValue = insertCommand.Parameters.Add("@value", System.Data.DbType.Int64);
+
+                using var newSeries = new SQLiteCommand(@"
+                    INSERT INTO series (scope, item_key, field) VALUES (@scope, @item_key, @field);
+                    SELECT last_insert_rowid();", connection, transaction);
+                var nScope = newSeries.Parameters.Add("@scope", System.Data.DbType.String);
+                var nKey = newSeries.Parameters.Add("@item_key", System.Data.DbType.String);
+                var nField = newSeries.Parameters.Add("@field", System.Data.DbType.String);
 
                 int totalRowsInserted = 0;
                 int totalRowsSkipped = 0;
@@ -125,21 +179,35 @@ namespace TsmViewer.Core
                     if (dataset.Tag == "APP_INFO")
                         continue; // metadata, not price data
 
+                    // All known series of this scope in one query instead of one lookup per point
+                    var ids = new Dictionary<(string, string), long>();
+                    using (var load = new SQLiteCommand(
+                        "SELECT id, item_key, field FROM series WHERE scope = @scope", connection, transaction))
+                    {
+                        load.Parameters.AddWithValue("@scope", dataset.Scope);
+                        using var reader = load.ExecuteReader();
+                        while (reader.Read())
+                            ids[(reader.GetString(1), reader.GetString(2))] = reader.GetInt64(0);
+                    }
+
+                    pTime.Value = dataset.DownloadTime;
                     foreach (var row in dataset.Rows)
                     {
                         for (int i = 0; i < Math.Min(row.Values.Length, dataset.Fields.Length); i++)
                         {
                             try
                             {
-                                insertCommand.Parameters.Clear();
-                                insertCommand.Parameters.AddWithValue("@scope", dataset.Scope);
-                                insertCommand.Parameters.AddWithValue("@item_key", row.ItemKey);
-                                insertCommand.Parameters.AddWithValue("@field", dataset.Fields[i]);
-                                insertCommand.Parameters.AddWithValue("@download_time", dataset.DownloadTime);
-                                insertCommand.Parameters.AddWithValue("@value", row.Values[i]);
+                                var field = dataset.Fields[i];
+                                if (!ids.TryGetValue((row.ItemKey, field), out var seriesId))
+                                {
+                                    nScope.Value = dataset.Scope; nKey.Value = row.ItemKey; nField.Value = field;
+                                    seriesId = Convert.ToInt64(newSeries.ExecuteScalar());
+                                    ids[(row.ItemKey, field)] = seriesId;
+                                }
 
-                                var rowsAffected = insertCommand.ExecuteNonQuery();
-                                if (rowsAffected > 0)
+                                pSeries.Value = seriesId;
+                                pValue.Value = row.Values[i];
+                                if (insertCommand.ExecuteNonQuery() > 0)
                                     totalRowsInserted++;
                                 else
                                     totalRowsSkipped++;
@@ -196,10 +264,10 @@ namespace TsmViewer.Core
                 connection.Open();
 
                 var queryCommand = new SQLiteCommand(@"
-                    SELECT download_time, value 
-                    FROM points 
-                    WHERE scope=@scope AND item_key=@item_key AND field=@field AND download_time>=@from 
-                    ORDER BY download_time", connection);
+                    SELECT m.download_time, m.value
+                    FROM samples m JOIN series s ON s.id = m.series_id
+                    WHERE s.scope=@scope AND s.item_key=@item_key AND s.field=@field AND m.download_time>=@from
+                    ORDER BY m.download_time", connection);
 
                 queryCommand.Parameters.AddWithValue("@scope", scope);
                 queryCommand.Parameters.AddWithValue("@item_key", itemKey);
@@ -240,7 +308,7 @@ namespace TsmViewer.Core
                 using var connection = new SQLiteConnection(_connectionString);
                 connection.Open();
 
-                using var command = new SQLiteCommand("DELETE FROM points", connection);
+                using var command = new SQLiteCommand("DELETE FROM samples; DELETE FROM series;", connection);
                 int deleted = command.ExecuteNonQuery();
 
                 _logger?.LogInformation($"History database cleared ({deleted} points deleted)");
@@ -313,7 +381,7 @@ namespace TsmViewer.Core
 
             long start;
             using (var minCommand = new SQLiteCommand(
-                "SELECT MIN(download_time) FROM points WHERE download_time >= @from AND download_time < @to", connection))
+                "SELECT MIN(download_time) FROM samples WHERE download_time >= @from AND download_time < @to", connection))
             {
                 minCommand.Parameters.AddWithValue("@from", from);
                 minCommand.Parameters.AddWithValue("@to", to);
@@ -330,13 +398,13 @@ namespace TsmViewer.Core
 
                 using var transaction = connection.BeginTransaction();
                 using var delete = new SQLiteCommand(@"
-                    DELETE FROM points
+                    DELETE FROM samples
                     WHERE download_time >= @start AND download_time < @end
                       AND download_time < (
-                        SELECT MAX(p2.download_time) FROM points p2
-                        WHERE p2.scope = points.scope AND p2.item_key = points.item_key AND p2.field = points.field
-                          AND p2.download_time >= (points.download_time / @bucket) * @bucket
-                          AND p2.download_time <  (points.download_time / @bucket + 1) * @bucket)",
+                        SELECT MAX(p2.download_time) FROM samples p2
+                        WHERE p2.series_id = samples.series_id
+                          AND p2.download_time >= (samples.download_time / @bucket) * @bucket
+                          AND p2.download_time <  (samples.download_time / @bucket + 1) * @bucket)",
                     connection, transaction);
                 delete.Parameters.AddWithValue("@start", windowStart);
                 delete.Parameters.AddWithValue("@end", windowEnd);
