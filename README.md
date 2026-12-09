@@ -1,4 +1,4 @@
-# TSM Auction Data Viewer
+# AnotherViewer
 
 A WPF application for viewing Trade Skill Master auction data.
 
@@ -13,12 +13,12 @@ A WPF application for viewing Trade Skill Master auction data.
 ## Project Structure
 
 ```
-TsmViewer.sln
-├── TsmViewer.Core/    parsing (AppDataParser, Base36), ItemTableBuilder, HistoryStore (SQLite),
+AnotherViewer.sln
+├── AnotherViewer.Core/    parsing (AppDataParser, Base36), ItemTableBuilder, HistoryStore (SQLite),
 │                      PathLocator, SettingsManager, item-name providers
-├── TsmViewer.Collector/ headless background collector (saves snapshots while the viewer is closed)
-├── TsmViewer.App/     WPF UI (MainWindow, SettingsDialog, converters, FileLogger)
-└── TsmViewer.Tests/   xUnit tests (incl. a real-file smoke test that skips without a WoW install)
+├── AnotherViewer.Collector/ headless background collector (saves snapshots while the viewer is closed)
+├── AnotherViewer.App/     WPF UI (MainWindow, SettingsDialog, converters, FileLogger)
+└── AnotherViewer.Tests/   xUnit tests (incl. a real-file smoke test that skips without a WoW install)
 ```
 
 ## Requirements
@@ -37,7 +37,7 @@ The app only ever reads the WoW folder.
 
 ## Background collection
 
-History only builds while something records snapshots. `TsmViewer.Collector` does this without the viewer:
+History only builds while something records snapshots. `AnotherViewer.Collector` does this without the viewer:
 `powershell -File scripts\Install-Collector.ps1` publishes it and starts it at every logon (`-Remove` uninstalls it).
 It logs to `%APPDATA%\TsmViewer\logs\collector-*.log`.
 
@@ -46,10 +46,10 @@ History is thinned automatically (once a day, by the collector): the last 7 days
 ## Starting the app without Visual Studio
 
 ```powershell
-.\scripts\Install-App.ps1 -Desktop   # publishes to %USERPROFILE%\TsmViewerpp and adds shortcuts
+.\scripts\Install-App.ps1 -Desktop   # publishes to %USERPROFILE%\AnotherViewerpp and adds shortcuts
 ```
 
-Then start **TSM Viewer** from the Start Menu (or Desktop). Re-run the script after updating the code; `-Remove` uninstalls (settings and history are kept).
+Then start **AnotherViewer** from the Start Menu (or Desktop). Re-run the script after updating the code; `-Remove` uninstalls (settings and history are kept).
 
 ## Analysis tab
 
@@ -67,7 +67,7 @@ In Settings, **Download...** fetches the item names and, from the same wago.tool
 
 Add items from the right-click menu on the Items or Analysis grid, or the **Add to watchlist** button in an item's details, then set a price below and/or above (in gold) on the **Watchlist** tab. Optionally enable the **scan rule** to be told about any item whose deal % and region sales per day pass your minimums (thin markets are skipped).
 
-The collector checks the rules after every snapshot, so it must be running (see *Background collection*; re-run `scripts\Install-Collector.ps1` after updating to deploy the new version). An alert fires once when a condition becomes true and again only after it has gone back to false. Alerts appear in the **Alerts** tab with an unread banner, and - unless you turn off *Windows notifications for alerts* in Settings - as Windows toasts (at most 5 at a time plus a summary). `TsmViewer.Collector.exe --test-toast` shows a test toast. Read alerts are removed after 30 days, unread ones after 180.
+The collector checks the rules after every snapshot, so it must be running (see *Background collection*; re-run `scripts\Install-Collector.ps1` after updating to deploy the new version). An alert fires once when a condition becomes true and again only after it has gone back to false. Alerts appear in the **Alerts** tab with an unread banner, and - unless you turn off *Windows notifications for alerts* in Settings - as Windows toasts (at most 5 at a time plus a summary). `AnotherViewer.Collector.exe --test-toast` shows a test toast. Read alerts are removed after 30 days, unread ones after 180.
 
 ## Analysis views
 
@@ -75,4 +75,8 @@ A **view** is a named setup of the Analysis tab: the filters (min sold/day, min 
 
 ## Themes and colours
 
-**Settings > Theme** switches between Light, Dark and Follow Windows (the default); the choice previews straight away and Cancel undoes it. Prices are drawn as gold, silver and copper in their own colours, item names keep their quality colour (lightened on the dark theme), and gains and losses in the Analysis grid are green and red. The colours live in `TsmViewer.App/Themes/Light.xaml` and `Dark.xaml`; the control styles in `Controls.xaml` read them, so a new theme is one more dictionary.
+**Settings > Theme** switches between Light, Dark and Follow Windows (the default); the choice previews straight away and Cancel undoes it. Prices are drawn as gold, silver and copper in their own colours, item names keep their quality colour (lightened on the dark theme), and gains and losses in the Analysis grid are green and red. The colours live in `AnotherViewer.App/Themes/Light.xaml` and `Dark.xaml`; the control styles in `Controls.xaml` read them, so a new theme is one more dictionary.
+
+## Renaming note
+
+The project used to be called TsmViewer. Settings, history and logs still live in `%APPDATA%\TsmViewer` so nothing has to be moved. Re-run `scripts\Install-App.ps1` and `scripts\Install-Collector.ps1` once: they replace the old install, the old "TsmViewer Collector" scheduled task and the old shortcuts.

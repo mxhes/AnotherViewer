@@ -14,5 +14,5 @@ jobs:
         with:
           dotnet-version: 11.0.x
           dotnet-quality: preview
-      - run: dotnet build TsmViewer.sln --nologo -v q
-      - run: dotnet test TsmViewer.Tests --nologo -v q
+      - run: dotnet build AnotherViewer.sln --nologo -v q
+      - run: dotnet test AnotherViewer.Tests --nologo -v q

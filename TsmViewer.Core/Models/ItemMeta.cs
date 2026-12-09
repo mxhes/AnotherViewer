@@ -1,5 +1,0 @@
-namespace TsmViewer.Core.Models
-{
-    /// <summary>Static item data from the game tables: quality 0-8, item class/subclass, vendor sell price in copper.</summary>
-    public sealed record ItemMeta(int Quality, int ClassId, int SubclassId, long SellPrice);
-}
