@@ -33,6 +33,7 @@ namespace TsmViewer.Core
         {
             var csvPath = SettingsManager.CurrentSettings.ItemNamesCsvPath;
             var useClientCache = SettingsManager.CurrentSettings.UseWowClientCache;
+            var metaPath = SettingsManager.CurrentSettings.ItemMetaCsvPath;
 
             return Task.Run(() =>
             {
@@ -47,6 +48,7 @@ namespace TsmViewer.Core
                 if (!string.IsNullOrEmpty(csvPath))
                     providers.Add(new CsvItemNameProvider(csvPath));
                 ItemTableBuilder.SetItemNameProvider(new CompositeItemNameProvider(providers));
+                ItemTableBuilder.SetItemMetaProvider(string.IsNullOrEmpty(metaPath) ? null : new CsvItemMetaProvider(metaPath));
                 var items = ItemTableBuilder.BuildItemTable(parse.Datasets);
 
                 // A failure to save the snapshot must not prevent the table from showing

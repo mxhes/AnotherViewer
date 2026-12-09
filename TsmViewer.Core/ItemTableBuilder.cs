@@ -12,7 +12,14 @@ namespace TsmViewer.Core
     public static class ItemTableBuilder
     {
         private static IItemNameProvider? _itemNameProvider;
+        private static IItemMetaProvider? _itemMetaProvider;
         private static ILogger? _logger;
+
+        /// <summary>Sets the provider for quality/class/vendor price (null = no metadata).</summary>
+        public static void SetItemMetaProvider(IItemMetaProvider? provider)
+        {
+            _itemMetaProvider = provider;
+        }
 
         /// <summary>
         /// Sets the item name provider to use for displaying item names
@@ -127,6 +134,8 @@ namespace TsmViewer.Core
                 foreach (var fieldScope in builder.FieldScopes)
                     itemRow.FieldScopes[fieldScope.Key] = fieldScope.Value;
                 itemRow.SetItemNameProvider(_itemNameProvider);
+                if (_itemMetaProvider != null && _itemMetaProvider.TryGetMeta(key, out var meta))
+                    itemRow.Meta = meta;
                 result.Add(itemRow);
             }
 
