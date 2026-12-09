@@ -316,6 +316,15 @@ namespace TsmViewer.Tests
         }
 
         [Fact]
+        public void ProfitPerDayCopper_IsWholeCopperForDisplay_NullWhenUnknown()
+        {
+            var a = AnalysisEngine.Analyze(Item("1", 800000, 1000000, null, 5500), null);   // 5.5/day
+            Assert.Equal(150000 * 5.5, a.ProfitPerDay!.Value, 6);
+            Assert.Equal(825000L, a.ProfitPerDayCopper);
+            Assert.Null(AnalysisEngine.Analyze(Item("2", 800000, 1000000), null).ProfitPerDayCopper);
+        }
+
+        [Fact]
         public void ThinMarket_FlaggedForFewAuctionsOrLowSales()
         {
             Assert.True(AnalysisEngine.Analyze(ItemWithAuctions("1", 8000, 10000, null, 5000, 2), null).Flags.HasFlag(AnalysisFlags.ThinMarket));

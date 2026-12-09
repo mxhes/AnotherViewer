@@ -136,6 +136,22 @@ namespace TsmViewer.Tests
         }
 
         [Fact]
+        public void ScanRule_MissingRegionData_KeepsStateAndDoesNotRefire()
+        {
+            var scan = new ScanRule(true, 20, 5);
+            var full = Item("good", 700000, market: 1000000, sold: 10000);
+            var first = Eval(new[] { full }, new List<WatchRule>(), null, scan);
+            Assert.Single(first.Alerts);
+
+            var partial = Item("good", 700000, market: 1000000, sold: null);      // snapshot without region stats
+            var during = Eval(new[] { partial }, new List<WatchRule>(), first.ActiveKeys, scan);
+            Assert.Empty(during.Alerts);
+            Assert.Equal(first.ActiveKeys, during.ActiveKeys);
+
+            Assert.Empty(Eval(new[] { full }, new List<WatchRule>(), during.ActiveKeys, scan).Alerts);
+        }
+
+        [Fact]
         public void ScanRule_Disabled_DoesNothing_AndClearsItsKeys()
         {
             var stale = new HashSet<string> { AlertEvaluator.RuleKey(AlertKind.Scan, "Realm-A", "good") };

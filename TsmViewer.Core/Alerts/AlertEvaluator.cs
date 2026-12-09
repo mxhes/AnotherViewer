@@ -71,6 +71,8 @@ namespace TsmViewer.Core.Alerts
                     if (row.MinBuyout is not long price || price <= 0)
                         continue;
                     var a = AnalysisEngine.Analyze(row, null);
+                    if (a.DealPercent is null || a.SoldPerDay is null)
+                        continue;                                  // incomplete snapshot data: keep the state, like a missing row
                     bool match = a.DealPercent >= scan.MinDealPercent
                                  && a.SoldPerDay >= scan.MinSoldPerDay
                                  && !a.Flags.HasFlag(AnalysisFlags.ThinMarket);

@@ -210,7 +210,7 @@
                                     <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Market Value" Binding="{Binding MarketValue, Converter={StaticResource PriceConverter}}" Width="100" SortMemberPath="MarketValue"/>
                                     <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Deal %" Binding="{Binding DealPercent, StringFormat='{}{0:0.0}%', TargetNullValue=''}" Width="70" SortMemberPath="DealPercent"/>
                                     <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Flip Profit" Binding="{Binding FlipProfit, Converter={StaticResource PriceConverter}}" Width="100" SortMemberPath="FlipProfit"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Profit/day" Binding="{Binding ProfitPerDay, Converter={StaticResource PriceConverter}}" Width="100" SortMemberPath="ProfitPerDay"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Profit/day" Binding="{Binding ProfitPerDayCopper, Converter={StaticResource PriceConverter}}" Width="100" SortMemberPath="ProfitPerDay"/>
                                     <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Margin %" Binding="{Binding FlipMarginPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="75" SortMemberPath="FlipMarginPercent"/>
                                     <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Vs Region %" Binding="{Binding RegionGapPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="85" SortMemberPath="RegionGapPercent"/>
                                     <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Auctions" Binding="{Binding NumAuctions}" Width="70" SortMemberPath="NumAuctions"/>
@@ -237,7 +237,7 @@
                             <TextBlock Grid.Row="0" Margin="10,8,10,4" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}"
                                        Text="Add items with right-click > Add to watchlist (Items or Analysis tab) or the button in the item's details. An alert is recorded once when the minimum buyout goes below / above your price, and again only after it has crossed back. The collector must be running (see README)."/>
                             <DataGrid x:Name="WatchlistGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False"
-                                      ItemsSource="{Binding Watchlist.Rows}" SelectionMode="Single">
+                                      ItemsSource="{Binding Watchlist.Rows}" SelectionMode="Single" CanUserDeleteRows="False">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" IsReadOnly="True"/>
                                     <DataGridTextColumn Header="Scope" Binding="{Binding Scope}" Width="130" IsReadOnly="True"/>

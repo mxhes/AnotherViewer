@@ -130,6 +130,7 @@ namespace TsmViewer.Core.ViewModels
                 // The grid clears its selection whenever the list is replaced; keep the last item (and its details) then
                 if (value == null || !SetProperty(ref _selectedItem, value)) return;
                 Detail.Show(value);
+                AddToWatchlistCommand.NotifyCanExecuteChanged();
             }
         }
 

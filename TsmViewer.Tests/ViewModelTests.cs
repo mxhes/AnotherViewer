@@ -173,6 +173,23 @@ namespace TsmViewer.Tests
         }
 
         [Fact]
+        public async Task AddToWatchlistCommand_RaisesCanExecuteChanged_WhenSelectionChanges()
+        {
+            using var store = new HistoryStore(Path.Combine(_dir, "c.db"));
+            _loader.Handler = _ => Task.FromResult(Result(Sample()));
+            var vm = Vm(store);
+            await vm.LoadAsync(FakeFile(), true);
+
+            int raised = 0;
+            vm.AddToWatchlistCommand.CanExecuteChanged += (_, _) => raised++;
+            Assert.False(vm.AddToWatchlistCommand.CanExecute(null));
+            vm.SelectedItem = vm.FilteredItems[0];
+
+            Assert.True(raised > 0);
+            Assert.True(vm.AddToWatchlistCommand.CanExecute(null));
+        }
+
+        [Fact]
         public async Task SelectedClass_FiltersItemTable()
         {
             _loader.Handler = _ => Task.FromResult(Result(new[]

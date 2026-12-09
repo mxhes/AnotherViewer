@@ -28,6 +28,8 @@ namespace TsmViewer.Core.Analysis
     {
         public string Name => Item.Name;
         public string ItemKey => Item.ItemKey;
+        /// <summary>Profit/day rounded to whole copper, for display (the price converter formats integers).</summary>
+        public long? ProfitPerDayCopper => ProfitPerDay.HasValue ? (long)Math.Round(ProfitPerDay.Value) : null;
         public int? ClassId => Item.ClassId;
         public int? Quality => Item.Quality;
 
