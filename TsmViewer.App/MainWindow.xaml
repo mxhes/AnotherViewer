@@ -413,6 +413,9 @@
                                         <CheckBox x:Name="HistoryNormalizeCheckBox" Content="Index to 100 (compare different scales)"
                                                   VerticalAlignment="Center" Margin="20,0,0,0"
                                                   IsChecked="{Binding Detail.Normalize}"/>
+                                        <CheckBox Content="Show min / mean / max" VerticalAlignment="Center" Margin="20,0,0,0"
+                                                  ToolTip="Dotted lines per series for the lowest, average and highest value of the shown range"
+                                                  IsChecked="{Binding Detail.ShowBands}"/>
                                         <TextBlock x:Name="HistoryMessageTextBlock" Text="{Binding Detail.ChartMessage}" VerticalAlignment="Center"
                                                    Margin="20,0,0,0" Foreground="Orange" FontWeight="Bold"/>
                                     </WrapPanel>

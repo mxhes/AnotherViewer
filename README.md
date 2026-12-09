@@ -6,7 +6,7 @@ A WPF application for viewing Trade Skill Master auction data.
 
 - View auction item data from TSM's AppData.lua files; search by name or item ID, sort by any column, export to CSV
 - Gold/silver/copper price formatting, item names, quality colours, class filter and vendor price
-- **History:** every load is saved, with a price chart per item; a background collector keeps recording while the viewer is closed
+- **History:** every load is saved, with a price chart per item (optional min / mean / max lines per series); a background collector keeps recording while the viewer is closed
 - **Analysis:** deal %, flip profit, profit/day, trust flags, trend and z-score indicators
 - **Watchlist and alerts:** price rules and a deal scan, recorded by the collector and shown as in-app alerts and Windows toasts
 

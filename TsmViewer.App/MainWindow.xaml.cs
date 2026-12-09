@@ -136,7 +136,7 @@ namespace TsmViewer.App
         private void RedrawPlot()
         {
             var d = _vm.Detail;
-            HistoryPlot.Model = HistoryPlotBuilder.Build(d.ChartSeries, d.ChartTitle, d.SelectedTimeframe);
+            HistoryPlot.Model = HistoryPlotBuilder.Build(d.ChartSeries, d.ChartTitle, d.SelectedTimeframe, d.ShowBands);
         }
 
         // Numeric columns sort through the view model so the order survives reloads and searches
