@@ -130,16 +130,7 @@ namespace TsmViewer.Core
 
             try
             {
-                var dir = Path.GetDirectoryName(_file);
-                if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
-                {
-                    watcher = new FileSystemWatcher(dir, Path.GetFileName(_file))
-                    {
-                        NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size,
-                        EnableRaisingEvents = true
-                    };
-                    watcher.Changed += (_, _) => wake.Set();
-                }
+                watcher = DataFileWatcher.Watch(_file, () => wake.Set());
             }
             catch (Exception ex)
             {
