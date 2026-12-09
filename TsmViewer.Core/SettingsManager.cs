@@ -92,6 +92,10 @@ namespace TsmViewer.Core
         /// </summary>
         public bool ToastsEnabled { get; set; } = true;
 
+        /// <summary>"System" (follow Windows), "Light" or "Dark"; see <see cref="ThemeChoices.Parse"/>.</summary>
+        [System.Text.Json.Serialization.JsonConverter(typeof(LenientStringConverter))]
+        public string Theme { get; set; } = "System";
+
         /// <summary>
         /// The user's saved Analysis views. Kept as raw JSON so that one damaged entry cannot make the whole
         /// settings file fail to load (see <see cref="ViewModels.SettingsAnalysisViewStore"/>).
