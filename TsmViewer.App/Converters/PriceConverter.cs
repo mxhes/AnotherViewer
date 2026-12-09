@@ -1,0 +1,26 @@
+using System;
+using System.Globalization;
+using System.Windows.Data;
+using TsmViewer.Core;
+
+namespace TsmViewer.App.Converters
+{
+    public class PriceConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            return value switch
+            {
+                null => string.Empty,                       // null renders as an empty cell (plan §7.2)
+                long price => PriceFormatter.Format(price),
+                int price => PriceFormatter.Format(price),
+                _ => string.Empty
+            };
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            throw new NotImplementedException();
+        }
+    }
+}

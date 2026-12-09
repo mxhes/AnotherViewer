@@ -1,0 +1,124 @@
+using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using Microsoft.Win32;
+using TsmViewer.Core;
+
+namespace TsmViewer.App
+{
+    /// <summary>
+    /// Interaction logic for SettingsDialog.xaml
+    /// </summary>
+    public partial class SettingsDialog : Window
+    {
+        private readonly Settings _originalSettings;
+
+        public SettingsDialog()
+        {
+            InitializeComponent();
+            _originalSettings = new Settings
+            {
+                TsmAppDataPath = SettingsManager.CurrentSettings.TsmAppDataPath,
+                ItemNamesCsvPath = SettingsManager.CurrentSettings.ItemNamesCsvPath
+            };
+            DataContext = SettingsManager.CurrentSettings;
+        }
+
+        private void BrowseTsmPath_Click(object sender, RoutedEventArgs e)
+        {
+            var openFileDialog = new OpenFileDialog
+            {
+                Filter = "TSM AppData files (*.lua)|*.lua|All files (*.*)|*.*",
+                Multiselect = false
+            };
+
+            if (openFileDialog.ShowDialog() == true)
+            {
+                TsmPathTextBox.Text = openFileDialog.FileName;
+            }
+        }
+
+        private void BrowseItemNamesPath_Click(object sender, RoutedEventArgs e)
+        {
+            var openFileDialog = new OpenFileDialog
+            {
+                Filter = "CSV files (*.csv)|*.csv|All files (*.*)|*.*",
+                Multiselect = false
+            };
+
+            if (openFileDialog.ShowDialog() == true)
+            {
+                ItemNamesPathTextBox.Text = openFileDialog.FileName;
+            }
+        }
+
+        private async void DownloadNames_Click(object sender, RoutedEventArgs e)
+        {
+            var build = ItemNamesDownloader.ResolveBuildVersion(
+                string.IsNullOrWhiteSpace(TsmPathTextBox.Text) ? SettingsManager.CurrentSettings.TsmAppDataPath : TsmPathTextBox.Text);
+            var destination = ItemNamesDownloader.DefaultDestination;
+
+            // Network access only ever happens on an explicit yes
+            var buildLine = build != null
+                ? $"Your game build ({build}) will be requested so the names match your client."
+                : "Your game build could not be detected; the newest published table will be used.";
+            var confirm = MessageBox.Show(this,
+                "This downloads the item table (ItemSparse) from wago.tools and saves the item names to:\n\n" +
+                destination + "\n\n" +
+                buildLine + "\n\nNothing else is sent. Continue?",
+                "Download item names", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes)
+                return;
+
+            DownloadNamesButton.IsEnabled = false;
+            DownloadStatusTextBlock.Foreground = System.Windows.Media.Brushes.Gray;
+            DownloadStatusTextBlock.Text = "Downloading...";
+            try
+            {
+                var progress = new Progress<long>(b => DownloadStatusTextBlock.Text = $"Downloading... {b / 1024 / 1024.0:F1} MB");
+                using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+                var result = await new ItemNamesDownloader().DownloadAsync(build, destination, progress, cts.Token);
+
+                ItemNamesPathTextBox.Text = result.Path;
+                SettingsManager.CurrentSettings.ItemNamesCsvPath = result.Path;   // don't wait for focus loss
+                DownloadStatusTextBlock.Text = $"Saved {result.NameCount:N0} item names" +
+                    (result.BuildVersion != null ? $" (build {result.BuildVersion})" : "") + ". Click OK to apply.";
+            }
+            catch (OperationCanceledException)
+            {
+                DownloadStatusTextBlock.Foreground = System.Windows.Media.Brushes.Firebrick;
+                DownloadStatusTextBlock.Text = "Download timed out.";
+            }
+            catch (Exception ex)
+            {
+                DownloadStatusTextBlock.Foreground = System.Windows.Media.Brushes.Firebrick;
+                DownloadStatusTextBlock.Text = ex is System.Net.Http.HttpRequestException
+                    ? $"Download failed: {ex.Message} Check your internet connection or download the CSV manually."
+                    : $"Download failed: {ex.Message}";
+            }
+            finally
+            {
+                DownloadNamesButton.IsEnabled = true;
+            }
+        }
+
+        private void OkButton_Click(object sender, RoutedEventArgs e)
+        {
+            // Save settings
+            SettingsManager.SaveSettings();
+            DialogResult = true;
+            Close();
+        }
+
+        private void CancelButton_Click(object sender, RoutedEventArgs e)
+        {
+            // Revert to original settings
+            SettingsManager.CurrentSettings.TsmAppDataPath = _originalSettings.TsmAppDataPath;
+            SettingsManager.CurrentSettings.ItemNamesCsvPath = _originalSettings.ItemNamesCsvPath;
+            DialogResult = false;
+            Close();
+        }
+    }
+}

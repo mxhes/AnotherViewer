@@ -1,0 +1,148 @@
+using System;
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using Microsoft.Extensions.Logging;
+using TsmViewer.Core;
+using TsmViewer.Core.ViewModels;
+
+namespace TsmViewer.App
+{
+    /// <summary>
+    /// Window shell: builds the view model, and handles the few things that are purely visual
+    /// (drawing the plot, grid sort arrows, tab switching, focus).
+    /// </summary>
+    public partial class MainWindow : Window
+    {
+        private readonly MainViewModel _vm;
+        private ILogger? _logger;
+
+        public MainWindow()
+        {
+            InitializeComponent();
+
+            SetupLogging();
+            SettingsManager.LoadSettings();
+
+            HistoryStore? store = null;
+            try
+            {
+                store = new HistoryStore(_logger);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Failed to initialize history store");
+                MessageBox.Show($"Warning: Could not initialize history storage: {ex.Message}", "Warning",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+
+            _vm = new MainViewModel(new ItemDataLoader(store, _logger), new WpfUserDialogs(), store, _logger);
+            DataContext = _vm;
+
+            _vm.PropertyChanged += OnViewModelPropertyChanged;
+            _vm.Detail.ChartChanged += (_, _) => RedrawPlot();
+            _vm.Analysis.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(AnalysisViewModel.Rows) or nameof(AnalysisViewModel.SortPath) or nameof(AnalysisViewModel.SortDescending))
+                    foreach (var column in AnalysisGrid.Columns)
+                        column.SortDirection = column.SortMemberPath == _vm.Analysis.SortPath
+                            ? (_vm.Analysis.SortDescending ? ListSortDirection.Descending : ListSortDirection.Ascending)
+                            : null;
+            };
+            PreviewKeyDown += (_, e) =>
+            {
+                if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
+                {
+                    SearchTextBox.Focus();
+                    e.Handled = true;
+                }
+            };
+            Closed += (_, _) => _vm.Dispose();
+            Loaded += async (_, _) => await _vm.InitializeAsync();
+        }
+
+        private void SetupLogging()
+        {
+            try
+            {
+                var logDirectory = System.IO.Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TsmViewer", "logs");
+                var factory = LoggerFactory.Create(b => b
+                    .SetMinimumLevel(LogLevel.Information)
+                    .AddProvider(new FileLoggerProvider(logDirectory)));
+                _logger = factory.CreateLogger("TsmViewer");
+                _logger.LogInformation("TsmViewer started");
+            }
+            catch (Exception ex)
+            {
+                // If we can't set up logging, continue without it
+                MessageBox.Show($"Warning: Could not initialize logging: {ex.Message}", "Warning",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            switch (e.PropertyName)
+            {
+                case nameof(MainViewModel.SortPath):
+                case nameof(MainViewModel.SortDescending):
+                case nameof(MainViewModel.FilteredItems):
+                    // The grid re-binds on every filter; keep the sort arrow in step with the active sort
+                    foreach (var column in ItemsDataGrid.Columns)
+                        column.SortDirection = column.SortMemberPath == _vm.SortPath
+                            ? (_vm.SortDescending ? ListSortDirection.Descending : ListSortDirection.Ascending)
+                            : null;
+                    break;
+                case nameof(MainViewModel.SelectedItem):
+                    if (_vm.SelectedItem != null)
+                        ItemsDataGrid.ScrollIntoView(_vm.SelectedItem);
+                    break;
+            }
+        }
+
+        private void RedrawPlot()
+        {
+            var d = _vm.Detail;
+            HistoryPlot.Model = HistoryPlotBuilder.Build(d.ChartSeries, d.ChartTitle, d.SelectedTimeframe);
+        }
+
+        // Numeric columns sort through the view model so the order survives reloads and searches
+        private void ItemsDataGrid_Sorting(object sender, DataGridSortingEventArgs e)
+        {
+            if (_vm.SortBy(e.Column.SortMemberPath))
+                e.Handled = true;
+        }
+
+        private void ItemsDataGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (ItemsDataGrid.SelectedItem != null)
+                DetailsTab.IsSelected = true;
+        }
+
+        private void AnalysisGrid_Sorting(object sender, DataGridSortingEventArgs e)
+        {
+            if (!_vm.Analysis.SortBy(e.Column.SortMemberPath))
+                return;
+            e.Handled = true;
+        }
+
+        private void AnalysisGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (AnalysisGrid.SelectedItem is TsmViewer.Core.Analysis.ItemAnalysis row)
+            {
+                _vm.ShowItem(row.Item);
+                DetailsTab.IsSelected = true;
+            }
+        }
+
+        private void ExitMenuItem_Click(object sender, RoutedEventArgs e) => Application.Current.Shutdown();
+
+        private void AboutMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            MessageBox.Show("TSM Auction Data Viewer\nVersion 1.0\n\nThis application helps view and analyze TSM auction data.", "About",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+}

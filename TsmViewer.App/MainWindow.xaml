@@ -1,0 +1,253 @@
+<Window x:Class="TsmViewer.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:oxy="clr-namespace:OxyPlot.Wpf;assembly=OxyPlot.Wpf"
+        mc:Ignorable="d"
+        Title="TSM Auction Data Viewer" Height="800" Width="1200" MinHeight="500" MinWidth="900"
+        WindowStartupLocation="CenterScreen">
+
+    <Window.InputBindings>
+        <KeyBinding Key="F5" Command="{Binding RefreshCommand}"/>
+        <KeyBinding Key="E" Modifiers="Control" Command="{Binding ExportItemsCommand}"/>
+    </Window.InputBindings>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Menu Bar -->
+        <Menu Grid.Row="0" Background="White" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,0,0,1">
+            <MenuItem Header="_File">
+                <MenuItem Header="_Open" Command="{Binding OpenCommand}"/>
+                <MenuItem Header="_Export CSV" Command="{Binding ExportItemsCommand}" InputGestureText="Ctrl+E"/>
+                <Separator/>
+                <MenuItem Header="_Settings" Command="{Binding SettingsCommand}"/>
+                <Separator/>
+                <MenuItem Header="_Exit" Click="ExitMenuItem_Click"/>
+            </MenuItem>
+            <MenuItem Header="_Help">
+                <MenuItem Header="_About" Click="AboutMenuItem_Click"/>
+            </MenuItem>
+        </Menu>
+
+        <!-- Main Content Area -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Panel - Search and Filters -->
+            <Border Grid.Column="0" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,0,1,0" Background="{StaticResource PanelBrush}">
+                <StackPanel Margin="10">
+                    <TextBlock Text="Search Items" FontWeight="Bold" Margin="0,0,0,5"/>
+                    <TextBox x:Name="SearchTextBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                             Height="26" Margin="0,0,0,2" VerticalContentAlignment="Center"
+                             ToolTip="Name or item ID (Ctrl+F)"/>
+                    <TextBlock Text="Name or item ID  (Ctrl+F)" Foreground="{StaticResource MutedTextBrush}"
+                               FontSize="11" Margin="0,0,0,12"/>
+
+                    <Button x:Name="RefreshButton" Content="Refresh Data" Command="{Binding RefreshCommand}" 
+                            Height="30" Margin="0,0,0,8"/>
+
+                    <Button x:Name="SettingsButton" Content="Settings" Command="{Binding SettingsCommand}" 
+                            Height="30" Margin="0,0,0,8"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Right Panel - Main Content -->
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Status Bar -->
+                <Border Grid.Row="0" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0" Background="{StaticResource PanelBrush}">
+                    <StackPanel Orientation="Horizontal" Margin="10,5,10,5">
+                        <TextBlock x:Name="StatusTextBlock" Text="{Binding StatusText}" VerticalAlignment="Center"/>
+                        <Border x:Name="StaleDataWarning" Background="#FFF3D6" BorderBrush="#E8B64C" BorderThickness="1"
+                                CornerRadius="9" Padding="8,1" Margin="12,0,0,0" VerticalAlignment="Center"
+                                Visibility="{Binding IsStale, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Data older than 24h" Foreground="#8A5A00" FontWeight="SemiBold" FontSize="12"/>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- Main Content -->
+                <TabControl Name="MainTabControl" Grid.Row="1">
+                    <TabItem Header="Items">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- Realm Dropdown -->
+                            <Border Grid.Row="0" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,0,0,1" Background="{StaticResource PanelBrush}">
+                                <StackPanel Orientation="Horizontal" Margin="10,5,10,5">
+                                    <TextBlock Text="Realm:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                    <ComboBox x:Name="RealmComboBox" Width="200" Height="25"
+                                              ItemsSource="{Binding Realms}" SelectedItem="{Binding SelectedRealm}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- DataGrid -->
+                            <DataGrid x:Name="ItemsDataGrid" Grid.Row="1" AutoGenerateColumns="False"
+                                      ItemsSource="{Binding FilteredItems}" SelectedItem="{Binding SelectedItem, Mode=TwoWay}" IsReadOnly="True"
+                                      CanUserResizeRows="False" CanUserSortColumns="True"
+                                      SelectionMode="Single" SelectionUnit="FullRow"
+                                      MouseDoubleClick="ItemsDataGrid_MouseDoubleClick"
+                                      Sorting="ItemsDataGrid_Sorting">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" SortMemberPath="Name"/>
+                                    <DataGridTextColumn Header="Item Key" Binding="{Binding ItemKey}" Width="120" SortMemberPath="ItemKey"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Min Buyout" Binding="{Binding MinBuyout, Converter={StaticResource PriceConverter}}" Width="110" SortMemberPath="MinBuyout"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Num Auctions" Binding="{Binding NumAuctions}" Width="90" SortMemberPath="NumAuctions"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Market Value (recent)" Binding="{Binding MarketValueRecent, Converter={StaticResource PriceConverter}}" Width="140" SortMemberPath="MarketValueRecent"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Market Value" Binding="{Binding MarketValue, Converter={StaticResource PriceConverter}}" Width="110" SortMemberPath="MarketValue"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Historical" Binding="{Binding Historical, Converter={StaticResource PriceConverter}}" Width="110" SortMemberPath="Historical"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Region Market Value" Binding="{Binding RegionMarketValue, Converter={StaticResource PriceConverter}}" Width="140" SortMemberPath="RegionMarketValue"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Region Sold/Day" Binding="{Binding RegionSoldPerDayText}" Width="110" SortMemberPath="RegionSoldPerDay"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Region Sale Rate" Binding="{Binding RegionSaleRateText}" Width="100" SortMemberPath="RegionSalePercent"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </TabItem>
+
+
+                    <TabItem Header="Analysis">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <Border Grid.Row="0" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,0,0,1" Background="{StaticResource PanelBrush}">
+                                <WrapPanel Margin="10,6,10,6">
+                                    <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                    <TextBox Width="150" Height="25" Text="{Binding Analysis.SearchText, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <TextBlock Text="Min region sold/day:" VerticalAlignment="Center" Margin="20,0,5,0"/>
+                                    <TextBox Width="60" Height="25" Text="{Binding Analysis.MinSoldPerDay, UpdateSourceTrigger=LostFocus}"/>
+                                    <TextBlock Text="Min market value (gold):" VerticalAlignment="Center" Margin="20,0,5,0"/>
+                                    <TextBox Width="60" Height="25" Text="{Binding Analysis.MinMarketGold, UpdateSourceTrigger=LostFocus}"/>
+                                    <CheckBox Content="Only profitable flips" VerticalAlignment="Center" Margin="20,0,0,0"
+                                              IsChecked="{Binding Analysis.OnlyProfitable}"/>
+                                </WrapPanel>
+                            </Border>
+
+                            <StackPanel Grid.Row="1" Margin="10,6,10,4">
+                                <TextBlock Text="{Binding Analysis.Status}" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap"/>
+                                <TextBlock Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Text="Deal % = how far the minimum buyout is below market value. Flip profit = market value after the 5% auction house cut minus the minimum buyout. z-score = current price against its 7-day average (negative = cheap compared with recent history). These are indicators from past data, not predictions. Double-click a row for details."/>
+                            </StackPanel>
+
+                            <DataGrid x:Name="AnalysisGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
+                                      ItemsSource="{Binding Analysis.Rows}" SelectionMode="Single"
+                                      CanUserSortColumns="True" Sorting="AnalysisGrid_Sorting"
+                                      MouseDoubleClick="AnalysisGrid_MouseDoubleClick"
+                                      EnableRowVirtualization="True">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" SortMemberPath="Name"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Min Buyout" Binding="{Binding MinBuyout, Converter={StaticResource PriceConverter}}" Width="100" SortMemberPath="MinBuyout"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Market Value" Binding="{Binding MarketValue, Converter={StaticResource PriceConverter}}" Width="100" SortMemberPath="MarketValue"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Deal %" Binding="{Binding DealPercent, StringFormat='{}{0:0.0}%', TargetNullValue=''}" Width="70" SortMemberPath="DealPercent"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Flip Profit" Binding="{Binding FlipProfit, Converter={StaticResource PriceConverter}}" Width="100" SortMemberPath="FlipProfit"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Margin %" Binding="{Binding FlipMarginPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="75" SortMemberPath="FlipMarginPercent"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Vs Region %" Binding="{Binding RegionGapPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="85" SortMemberPath="RegionGapPercent"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Auctions" Binding="{Binding NumAuctions}" Width="70" SortMemberPath="NumAuctions"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Sold/Day" Binding="{Binding SoldPerDay, StringFormat='{}{0:0.#}', TargetNullValue=''}" Width="75" SortMemberPath="SoldPerDay"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Sale Rate" Binding="{Binding SaleRate, StringFormat='{}{0:0.00}', TargetNullValue=''}" Width="75" SortMemberPath="SaleRate"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="24h %" Binding="{Binding Stats.Change24hPercent, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue='', FallbackValue=''}" Width="65" SortMemberPath="Change24h"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="7d %" Binding="{Binding Stats.Change7dPercent, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue='', FallbackValue=''}" Width="65" SortMemberPath="Change7d"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Volatility" Binding="{Binding Stats.VolatilityPercent, StringFormat='{}{0:0.0}%', TargetNullValue='', FallbackValue=''}" Width="70" SortMemberPath="Volatility"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="z-score" Binding="{Binding Stats.ZScore, StringFormat='{}{0:+0.0;-0.0;0.0}', TargetNullValue='', FallbackValue=''}" Width="65" SortMemberPath="ZScore"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Trend/day" Binding="{Binding Stats.TrendPercentPerDay, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue='', FallbackValue=''}" Width="75" SortMemberPath="Trend"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </TabItem>
+
+                    <TabItem x:Name="DetailsTab" Header="Details">
+                        <TabControl x:Name="DetailTabControl">
+                            <TabItem Header="Overview">
+                                <DataGrid x:Name="OverviewGrid" AutoGenerateColumns="False" IsReadOnly="True" ItemsSource="{Binding Detail.Overview}"
+                                          HeadersVisibility="Column" GridLinesVisibility="Horizontal">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Field" Binding="{Binding Field}" Width="220"/>
+                                        <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Copper Value" Binding="{Binding CopperValue}" Width="160"/>
+                                        <DataGridTextColumn Header="Formatted" Binding="{Binding FormattedValue}" Width="*"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </TabItem>
+                            <TabItem Header="History">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+
+                                    <WrapPanel Grid.Row="0" Margin="10,10,10,0">
+                                        <TextBlock Text="Timeframe:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                        <ComboBox x:Name="HistoryTimeframeComboBox" Width="120"
+                                                  ItemsSource="{Binding Detail.Timeframes}" DisplayMemberPath="Display"
+                                                  SelectedValuePath="Value" SelectedValue="{Binding Detail.SelectedTimeframe}"/>
+                                        <CheckBox x:Name="HistoryNormalizeCheckBox" Content="Index to 100 (compare different scales)"
+                                                  VerticalAlignment="Center" Margin="20,0,0,0"
+                                                  IsChecked="{Binding Detail.Normalize}"/>
+                                        <TextBlock x:Name="HistoryMessageTextBlock" Text="{Binding Detail.ChartMessage}" VerticalAlignment="Center"
+                                                   Margin="20,0,0,0" Foreground="Orange" FontWeight="Bold"/>
+                                    </WrapPanel>
+
+                                    <StackPanel Grid.Row="1" Margin="10,8,10,0">
+                                        <TextBlock Text="Overlay fields (solid = realm, dashed = region):" FontWeight="SemiBold"/>
+                                        <ItemsControl x:Name="HistoryFieldsPanel" Margin="0,4,0,0" ItemsSource="{Binding Detail.FieldOptions}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <CheckBox Content="{Binding DisplayName}" IsChecked="{Binding IsChecked}" Margin="0,0,14,2"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="10,5,10,0">
+                                        <Button Content="Export History CSV" Width="130" Height="30" Command="{Binding Detail.ExportHistoryCommand}"/>
+                                        <Button Content="Clear History" Width="100" Height="30" Margin="10,0,0,0" Command="{Binding Detail.ClearHistoryCommand}"/>
+                                    </StackPanel>
+
+                                    <oxy:PlotView x:Name="HistoryPlot" Grid.Row="3" Margin="10"/>
+                                </Grid>
+                            </TabItem>
+                            <TabItem Header="Raw">
+                                <TextBox x:Name="ItemRawDataTextBox" Text="{Binding Detail.RawText, Mode=OneWay}" TextWrapping="Wrap" AcceptsReturn="True"
+                                         IsReadOnly="True" Margin="10" VerticalScrollBarVisibility="Auto"/>
+                            </TabItem>
+                        </TabControl>
+                    </TabItem>
+                </TabControl>
+            </Grid>
+        </Grid>
+
+        <!-- Status Bar -->
+        <StatusBar Grid.Row="2" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0">
+            <StatusBarItem>
+                <TextBlock x:Name="BottomStatusTextBlock" Text="{Binding BottomStatusText}" ToolTip="{Binding StatusToolTip}"/>
+            </StatusBarItem>
+            <StatusBarItem HorizontalAlignment="Right">
+                <ProgressBar Width="90" Height="8" IsIndeterminate="True"
+                             Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}"/>
+            </StatusBarItem>
+        </StatusBar>
+    </Grid>
+</Window>

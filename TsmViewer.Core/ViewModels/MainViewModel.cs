@@ -1,0 +1,403 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using TsmViewer.Core.Models;
+
+namespace TsmViewer.Core.ViewModels
+{
+    /// <summary>
+    /// State and behaviour of the main window: loading (with queued reloads), realm/search/sort,
+    /// status texts, file watching and the commands behind the menu and buttons.
+    /// </summary>
+    public sealed class MainViewModel : ObservableObject, IDisposable
+    {
+        private readonly IItemDataLoader _loader;
+        private readonly IUserDialogs _dialogs;
+        private readonly ILogger? _logger;
+        private readonly Debouncer _searchDebounce;
+        private readonly Debouncer _watchDebounce;
+
+        private List<ItemRow> _all = new();
+        private List<Dataset> _datasets = new();
+        private int _skippedRows;
+        private string? _currentFilePath;
+        private bool _isLoading;
+        private bool _reloadRequested;
+        private bool _suppressRealm;
+        private FileSystemWatcher? _watcher;
+
+        private IReadOnlyList<ItemRow> _filteredItems = Array.Empty<ItemRow>();
+        private IReadOnlyList<string> _realms = Array.Empty<string>();
+        private string? _selectedRealm;
+        private string _searchText = string.Empty;
+        private ItemRow? _selectedItem;
+        private string _statusText = "Ready";
+        private string _bottomStatusText = "Ready";
+        private string _statusToolTip = string.Empty;
+        private bool _isStale;
+        private string? _sortPath;
+        private bool _sortDescending;
+
+        public MainViewModel(IItemDataLoader loader, IUserDialogs dialogs, HistoryStore? store, ILogger? logger = null,
+            TimeSpan? searchDelay = null, TimeSpan? watchDelay = null)
+        {
+            _loader = loader;
+            _dialogs = dialogs;
+            _logger = logger;
+            Detail = new ItemDetailViewModel(store, dialogs, logger);
+            Analysis = new AnalysisViewModel(store, logger);
+
+            _searchDebounce = new Debouncer(searchDelay ?? TimeSpan.FromMilliseconds(250), ApplyFilter);
+            _watchDebounce = new Debouncer(watchDelay ?? TimeSpan.FromSeconds(1), () => _ = LoadAsync(_currentFilePath, interactive: false));
+
+            RefreshCommand = new AsyncRelayCommand(RefreshAsync);
+            OpenCommand = new AsyncRelayCommand(OpenAsync);
+            ExportItemsCommand = new RelayCommand(ExportItems);
+            SettingsCommand = new AsyncRelayCommand(OpenSettingsAsync);
+        }
+
+        public ItemDetailViewModel Detail { get; }
+        public AnalysisViewModel Analysis { get; }
+
+        public IAsyncRelayCommand RefreshCommand { get; }
+        public IAsyncRelayCommand OpenCommand { get; }
+        public IRelayCommand ExportItemsCommand { get; }
+        public IAsyncRelayCommand SettingsCommand { get; }
+
+        public IReadOnlyList<ItemRow> FilteredItems { get => _filteredItems; private set => SetProperty(ref _filteredItems, value); }
+        public IReadOnlyList<string> Realms { get => _realms; private set => SetProperty(ref _realms, value); }
+        public string? CurrentFilePath => _currentFilePath;
+        public bool IsLoading => _isLoading;
+
+        public string? SelectedRealm
+        {
+            get => _selectedRealm;
+            set
+            {
+                if (_suppressRealm || value == null) return;   // the combo box clears its selection while the list is replaced
+                if (SetProperty(ref _selectedRealm, value))
+                {
+                    ApplyFilter();
+                    RefreshAnalysis();
+                }
+            }
+        }
+
+        public string SearchText
+        {
+            get => _searchText;
+            set { if (SetProperty(ref _searchText, value ?? string.Empty)) _searchDebounce.Trigger(); }
+        }
+
+        public ItemRow? SelectedItem
+        {
+            get => _selectedItem;
+            set
+            {
+                // The grid clears its selection whenever the list is replaced; keep the last item (and its details) then
+                if (value == null || !SetProperty(ref _selectedItem, value)) return;
+                Detail.Show(value);
+            }
+        }
+
+        public string StatusText { get => _statusText; private set => SetProperty(ref _statusText, value); }
+        public string BottomStatusText { get => _bottomStatusText; private set => SetProperty(ref _bottomStatusText, value); }
+        public string StatusToolTip { get => _statusToolTip; private set => SetProperty(ref _statusToolTip, value); }
+        public bool IsStale { get => _isStale; private set => SetProperty(ref _isStale, value); }
+
+        public string? SortPath => _sortPath;
+        public bool SortDescending => _sortDescending;
+
+        /// <summary>Clicking a column header: same column toggles the direction, a new one sorts ascending.</summary>
+        public bool SortBy(string path)
+        {
+            if (!ItemSort.CanSort(path)) return false;
+            _sortDescending = _sortPath == path && !_sortDescending;
+            _sortPath = path;
+            OnPropertyChanged(nameof(SortPath));
+            OnPropertyChanged(nameof(SortDescending));
+            ApplyFilter();
+            return true;
+        }
+
+        // ---------- loading ----------
+
+        /// <summary>Loads the file from settings or auto-detection (asking if several are found).</summary>
+        public async Task InitializeAsync()
+        {
+            try
+            {
+                StatusText = "Loading data...";
+
+                string? path = SettingsManager.CurrentSettings.TsmAppDataPath;
+                if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+                {
+                    var candidates = PathLocator.FindAllAppDataFiles(_logger);
+                    path = candidates.Count switch
+                    {
+                        0 => null,
+                        1 => candidates[0],
+                        _ => _dialogs.ChooseFile(candidates)
+                    };
+
+                    if (path != null)
+                    {
+                        SettingsManager.CurrentSettings.TsmAppDataPath = path;
+                        SettingsManager.SaveSettings();
+                    }
+                }
+
+                if (!string.IsNullOrEmpty(path))
+                    await LoadAsync(path, interactive: true);
+                else
+                {
+                    StatusText = "No TSM data file found. Use File > Open or Settings to choose AppData.lua.";
+                    _logger?.LogWarning("No TSM data file found");
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Error loading default data");
+                StatusText = $"Error loading data: {ex.Message}";
+            }
+        }
+
+        private Task RefreshAsync() =>
+            string.IsNullOrEmpty(_currentFilePath) ? InitializeAsync() : LoadAsync(_currentFilePath, interactive: true);
+
+        private Task OpenAsync()
+        {
+            var path = _dialogs.PickOpenFile("TSM AppData files (*.lua)|*.lua|All files (*.*)|*.*");
+            return path == null ? Task.CompletedTask : LoadAsync(path, interactive: true);
+        }
+
+        private Task OpenSettingsAsync()
+        {
+            if (!_dialogs.ShowSettings())
+                return Task.CompletedTask;
+
+            var configured = SettingsManager.CurrentSettings.TsmAppDataPath;
+            if (!string.IsNullOrEmpty(configured) && File.Exists(configured))
+                return LoadAsync(configured, interactive: true);
+            return string.IsNullOrEmpty(_currentFilePath) ? Task.CompletedTask : LoadAsync(_currentFilePath, interactive: true);
+        }
+
+        /// <summary>
+        /// Parses and builds off the UI thread, then swaps the results in while keeping search text,
+        /// realm, sort and the selected item. A request that arrives mid-load is queued, not dropped.
+        /// </summary>
+        public async Task LoadAsync(string? filePath, bool interactive)
+        {
+            if (string.IsNullOrEmpty(filePath))
+                return;
+
+            if (_isLoading)
+            {
+                _reloadRequested = true;
+                return;
+            }
+            _isLoading = true;
+            OnPropertyChanged(nameof(IsLoading));
+
+            try
+            {
+                BottomStatusText = "Loading data...";
+                var result = await _loader.LoadAsync(filePath);
+
+                var previous = (_selectedItem?.ItemKey, _selectedItem?.Scope);
+
+                _all = result.Items;
+                _datasets = result.Parse.Datasets;
+                _skippedRows = result.Parse.SkippedRowCount;
+                _currentFilePath = filePath;
+
+                PopulateRealms(result.Items);
+                ApplyFilter();
+                RefreshAnalysis();
+
+                if (previous.ItemKey != null)
+                {
+                    var match = _filteredItems.FirstOrDefault(i => i.ItemKey == previous.ItemKey && i.Scope == previous.Scope);
+                    if (match != null)
+                    {
+                        _selectedItem = null;      // the new row object must refresh the detail values
+                        SelectedItem = match;
+                    }
+                }
+
+                StatusText = "Ready";
+                ArmWatcher();
+                _logger?.LogInformation("Loaded {Count} items from {Path}", result.Items.Count, filePath);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Error loading data");
+                var message = ex switch
+                {
+                    FileNotFoundException or DirectoryNotFoundException => $"The data file was not found:\n{filePath}",
+                    InvalidDataException => $"{ex.Message}\nThe file may be incomplete; TSM may still be writing it.",
+                    IOException => "The data file is locked by another program. Try again in a moment.",
+                    _ => $"Error loading data: {ex.Message}"
+                };
+                BottomStatusText = message.Replace("\n", " ");
+                // Automatic refreshes often hit a half-written file; only interrupt for user-triggered loads
+                if (interactive)
+                    _dialogs.Warning(message, "TSM Viewer");
+            }
+            finally
+            {
+                _isLoading = false;
+                OnPropertyChanged(nameof(IsLoading));
+                if (_reloadRequested)
+                {
+                    _reloadRequested = false;
+                    _ = LoadAsync(_currentFilePath ?? filePath, interactive: false);
+                }
+            }
+        }
+
+        private void PopulateRealms(List<ItemRow> items)
+        {
+            var realms = items.Select(i => i.Scope).Distinct().OrderBy(r => r, StringComparer.Ordinal).ToList();
+
+            _suppressRealm = true;
+            try
+            {
+                Realms = realms;
+                var keep = _selectedRealm != null && realms.Contains(_selectedRealm) ? _selectedRealm : realms.FirstOrDefault();
+                _selectedRealm = keep;
+            }
+            finally { _suppressRealm = false; }
+            OnPropertyChanged(nameof(SelectedRealm));
+        }
+
+        // ---------- filtering, sorting, status ----------
+
+        /// <summary>Re-runs the analysis for the selected realm (not on every search keystroke).</summary>
+        private void RefreshAnalysis()
+        {
+            var realmItems = string.IsNullOrEmpty(_selectedRealm)
+                ? _all
+                : _all.Where(i => i.Scope == _selectedRealm).ToList();
+            _ = Analysis.UpdateAsync(realmItems, _selectedRealm);
+        }
+
+        /// <summary>Opens an item from the analysis table in the detail view.</summary>
+        public void ShowItem(ItemRow item) => SelectedItem = item;
+
+        public void ApplyFilter()
+        {
+            IEnumerable<ItemRow> source = _all;
+
+            if (!string.IsNullOrEmpty(_selectedRealm))
+                source = source.Where(i => i.Scope == _selectedRealm);
+
+            var text = _searchText.Trim();
+            if (text.Length > 0)
+            {
+                // Matches item key (the plain item ID for numeric keys) or name
+                source = source.Where(i =>
+                    i.ItemKey.Contains(text, StringComparison.OrdinalIgnoreCase) ||
+                    i.Name.Contains(text, StringComparison.OrdinalIgnoreCase));
+            }
+
+            FilteredItems = ItemSort.CanSort(_sortPath)
+                ? ItemSort.Sort(source, _sortPath, _sortDescending)
+                : source.ToList();
+            UpdateStatus();
+        }
+
+        private void UpdateStatus()
+        {
+            var parts = new List<string> { $"Items: {_filteredItems.Count}", $"Skipped rows: {_skippedRows}" };
+
+            static bool IsRegion(Dataset d) => d.Tag.StartsWith("AUCTIONDB_REGION_", StringComparison.Ordinal);
+            static string Newest(IEnumerable<Dataset> sets)
+            {
+                var t = sets.Where(d => d.DownloadTime > 0).Select(d => d.DownloadTime).DefaultIfEmpty(0).Max();
+                return t > 0 ? DateTimeOffset.FromUnixTimeSeconds(t).LocalDateTime.ToString("g") : "-";
+            }
+
+            var priced = _datasets.Where(d => d.Tag != "APP_INFO").ToList();
+            var realm = priced.Where(d => !IsRegion(d) && (string.IsNullOrEmpty(_selectedRealm) || d.Scope == _selectedRealm)).ToList();
+            parts.Add($"Realm data: {Newest(realm)}");
+            parts.Add($"Region data: {Newest(priced.Where(IsRegion))}");
+
+            BottomStatusText = string.Join("  |  ", parts);
+            StatusToolTip = string.Join(Environment.NewLine, _datasets
+                .Where(d => d.DownloadTime > 0)
+                .Select(d => $"{d.Tag} ({d.Scope}): {DateTimeOffset.FromUnixTimeSeconds(d.DownloadTime).LocalDateTime:g}"));
+
+            // "Data older than 24h" is judged on the selected realm's own datasets
+            var newest = realm.Where(d => d.DownloadTime > 0).Select(d => d.DownloadTime).DefaultIfEmpty(0).Max();
+            IsStale = newest > 0 && newest < DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 86400;
+        }
+
+        // ---------- export ----------
+
+        private void ExportItems()
+        {
+            try
+            {
+                var path = _dialogs.PickSaveFile("CSV files (*.csv)|*.csv|All files (*.*)|*.*", "tsm_items.csv");
+                if (path == null) return;
+
+                using (var writer = new StreamWriter(path, false, new UTF8Encoding(true)))
+                    ItemsCsv.Write(writer, _filteredItems);
+                _dialogs.Info("Data exported successfully!", "Export Complete");
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Error during CSV export");
+                _dialogs.Error($"Error exporting data: {ex.Message}", "Error");
+            }
+        }
+
+        // ---------- file watching ----------
+
+        /// <summary>(Re)arms the watcher for the current file; changes are debounced (default 1 s).</summary>
+        private void ArmWatcher()
+        {
+            try
+            {
+                _watcher?.Dispose();
+                _watcher = null;
+
+                var directory = _currentFilePath == null ? null : Path.GetDirectoryName(_currentFilePath);
+                if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
+                    return;
+
+                _watcher = new FileSystemWatcher(directory, Path.GetFileName(_currentFilePath!))
+                {
+                    NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size,
+                    EnableRaisingEvents = true
+                };
+                _watcher.Changed += (_, _) =>
+                {
+                    _logger?.LogInformation("TSM data file changed, scheduling refresh");
+                    _watchDebounce.Trigger();   // restarts the window on every event
+                };
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Failed to setup file watcher");
+                StatusText = "Automatic refresh unavailable";
+            }
+        }
+
+        public void Dispose()
+        {
+            _watcher?.Dispose();
+            _searchDebounce.Dispose();
+            _watchDebounce.Dispose();
+            Analysis.Dispose();
+        }
+    }
+}
