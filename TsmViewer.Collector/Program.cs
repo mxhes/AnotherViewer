@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using TsmViewer.Core;
 using TsmViewer.Core.Alerts;
@@ -74,7 +75,12 @@ namespace TsmViewer.Collector
                     return 0;
 
                 logger.LogInformation("Collector watching {File} (poll every {Minutes} min)", file, options.PollMinutes);
-                collector.Run(TimeSpan.FromMinutes(options.PollMinutes));
+
+                // Ctrl+C, logoff and shutdown stop the loop cleanly instead of killing it mid-write
+                using var stop = new CancellationTokenSource();
+                using var onInterrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, c => { c.Cancel = true; stop.Cancel(); });
+                using var onTerminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, c => { c.Cancel = true; stop.Cancel(); });
+                collector.Run(TimeSpan.FromMinutes(options.PollMinutes), stop.Token);
                 return 0;
             }
             catch (Exception ex)

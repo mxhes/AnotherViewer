@@ -22,7 +22,6 @@ Agreed 2026-12-09. Not scheduled; pulled in when wanted.
 
 - _Deferred, not worth it unless the database grows:_ store changes only (skip unchanged values in `InsertDatasetValues`). The real database is ~11 MB; it would bias the 7-day stats and the "6 snapshots" rule, and need step-forward fill in queries and thinning.
 
-- Collector: `CancellationToken` for clean shutdown
 - Remove static global state (`ItemTableBuilder._itemNameProvider`, `SettingsManager.CurrentSettings`)
 - Cache `QueryFieldForScope` per (realm, snapshot time) or compute `PriceStats` in SQL
 - Move search filter/sort off the UI thread if item counts grow

@@ -33,6 +33,48 @@ namespace TsmViewer.Tests
             "select(2, ...).LoadData(\"APP_INFO\",\"Global\",[[return {version=\"1\",lastSync=5}]]) --<A>\n" +
             $"select(2, ...).LoadData(\"AUCTIONDB_NON_COMMODITY_DATA\",\"Normal-Horde\",[[return {{downloadTime={time},fields={{\"itemString\",\"minBuyout\",\"numAuctions\"}},data={{{{15510,{minBuyout},26}}}}}}]]) --<X>\n";
 
+        [Fact]
+        public void Run_ReturnsPromptly_WhenCancelledWhileWaiting()
+        {
+            File.WriteAllText(_file, Lua(1796746705, "100"));
+            var collector = new SnapshotCollector(_file, _store, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+            using var cts = new System.Threading.CancellationTokenSource();
+
+            var run = System.Threading.Tasks.Task.Run(() => collector.Run(TimeSpan.FromMinutes(30), cts.Token));
+            System.Threading.Thread.Sleep(300);          // let it settle into the wait
+            cts.Cancel();
+
+            Assert.True(run.Wait(TimeSpan.FromSeconds(5)), "Run did not stop after cancellation");
+        }
+
+        [Fact]
+        public void Run_StillCollectsANewSnapshot_BeforeCancellation()
+        {
+            File.WriteAllText(_file, Lua(1796746705, "100"));
+            var collector = new SnapshotCollector(_file, _store, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+            using var cts = new System.Threading.CancellationTokenSource();
+
+            var run = System.Threading.Tasks.Task.Run(() => collector.Run(TimeSpan.FromMilliseconds(200), cts.Token));
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            while (CountPoints() == 0 && DateTime.UtcNow < deadline) System.Threading.Thread.Sleep(50);
+            cts.Cancel();
+
+            Assert.True(run.Wait(TimeSpan.FromSeconds(5)));
+            Assert.True(CountPoints() > 0);
+        }
+
+        [Fact]
+        public void Run_AlreadyCancelled_ReturnsImmediately()
+        {
+            File.WriteAllText(_file, Lua(1796746705, "100"));
+            var collector = new SnapshotCollector(_file, _store, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+            using var cts = new System.Threading.CancellationTokenSource();
+            cts.Cancel();
+
+            var run = System.Threading.Tasks.Task.Run(() => collector.Run(TimeSpan.FromMinutes(30), cts.Token));
+            Assert.True(run.Wait(TimeSpan.FromSeconds(5)));
+        }
+
         private long CountPoints()
         {
             using var c = new SQLiteConnection($"Data Source={_db}");
