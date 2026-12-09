@@ -1,4 +1,4 @@
-# TSM Auction Data Viewer: Implementation Plan v2
+# AnotherViewer: Implementation Plan v2
 
 Replaces `TSM_Auction_Data_Viewer_Plan.md`. That plan assumed a SQLite file `TSM.db` with per-auction rows. **No such file exists.** This plan is based on the real file, inspected on 2026-12-06.
 
@@ -70,8 +70,8 @@ Do not use: MEF or plugins, ML.NET, Excel Interop, encryption, ClickOnce or MSI,
 ## 4. Solution layout
 
 ```
-TsmViewer.sln
-  TsmViewer.Core/          (class library, no UI references)
+AnotherViewer.sln
+  AnotherViewer.Core/          (class library, no UI references)
     AppDataParser.cs       parse file -> List<Dataset>
     Base36.cs
     Models/Dataset.cs, ItemRow.cs
@@ -79,8 +79,8 @@ TsmViewer.sln
     HistoryStore.cs        SQLite snapshots
     IItemNameProvider.cs, CsvItemNameProvider.cs
     PathLocator.cs         find AppData.lua
-  TsmViewer.App/           (WPF)
-  TsmViewer.Tests/
+  AnotherViewer.App/           (WPF)
+  AnotherViewer.Tests/
 ```
 
 ## 5. Data model
@@ -179,7 +179,7 @@ CREATE INDEX IF NOT EXISTS ix_points_item ON points (item_key, field, download_t
 - Never execute or `dofile` the Lua.
 - Do not guess scaling or units that this plan marks unverified. Store raw values and leave a `TODO`.
 - Do not add features, projects or libraries that are not listed here. Ask first.
-- Keep each class small. UI logic lives in view models, parsing and storage live in `TsmViewer.Core` and are unit-tested.
+- Keep each class small. UI logic lives in view models, parsing and storage live in `AnotherViewer.Core` and are unit-tested.
 
 ## 10. Out of scope (do not build)
 
