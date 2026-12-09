@@ -32,6 +32,12 @@ namespace TsmViewer.App
         private DispatcherTimer _searchDebounceTimer;
         private List<Dataset> _lastDatasets = new List<Dataset>();
         private int _lastSkippedRowCount;
+        private static readonly HashSet<string> PriceFields = new(StringComparer.Ordinal)
+        {
+            "minBuyout", "marketValueRecent", "marketValue", "historical",
+            "regionMarketValue", "regionHistorical", "regionSale"
+        };
+
         private FileSystemWatcher? _watcher;
         private DispatcherTimer? _watcherDebounceTimer;
         private bool _isLoading;
@@ -419,6 +425,7 @@ namespace TsmViewer.App
                     }
                 }
 
+                StatusTextBlock.Text = "Ready";
                 SetupFileWatcher();
                 _logger?.LogInformation("Loaded {Count} items from {Path}", result.Items.Count, filePath);
             }
@@ -707,7 +714,11 @@ namespace TsmViewer.App
                 {
                     Field = kv.Key,
                     CopperValue = kv.Value?.ToString() ?? string.Empty,
-                    FormattedValue = kv.Value.HasValue ? FormatPrice(kv.Value.Value) : string.Empty
+                    // Only price fields are copper; counts and the unverified sold/day and sale %
+                    // fields are shown as raw numbers (plan §2.3).
+                    FormattedValue = kv.Value.HasValue && PriceFields.Contains(kv.Key)
+                        ? FormatPrice(kv.Value.Value)
+                        : string.Empty
                 })
                 .ToList();
             OverviewGrid.ItemsSource = overview;
@@ -748,6 +759,11 @@ namespace TsmViewer.App
 
         private void UpdateHistoryChart()
         {
+            // SelectionChanged fires during InitializeComponent, before later controls exist
+            if (!IsInitialized || HistoryPlot == null || HistoryMessageTextBlock == null ||
+                HistoryFieldComboBox == null || HistoryTimeframeComboBox == null)
+                return;
+
             HistoryPlot.Model = null;
             HistoryMessageTextBlock.Text = string.Empty;
 
