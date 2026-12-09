@@ -190,13 +190,13 @@
                                     </DataGridTextColumn>
                                     <DataGridTextColumn Header="Item Key" Binding="{Binding ItemKey}" Width="120" MinWidth="105" SortMemberPath="ItemKey"/>
                                     <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Min Buyout" Binding="{Binding MinBuyout}" Width="110" MinWidth="96" SortMemberPath="MinBuyout"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Num Auctions" Binding="{Binding NumAuctions}" Width="90" MinWidth="79" SortMemberPath="NumAuctions"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Num Auctions" Binding="{Binding NumAuctions}" Width="105" MinWidth="95" SortMemberPath="NumAuctions"/>
                                     <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Market Value (recent)" Binding="{Binding MarketValueRecent}" Width="140" MinWidth="123" SortMemberPath="MarketValueRecent"/>
                                     <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Market Value" Binding="{Binding MarketValue}" Width="110" MinWidth="96" SortMemberPath="MarketValue"/>
                                     <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Historical" Binding="{Binding Historical}" Width="110" MinWidth="96" SortMemberPath="Historical"/>
                                     <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Region Market Value" Binding="{Binding RegionMarketValue}" Width="140" MinWidth="123" SortMemberPath="RegionMarketValue"/>
                                     <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Region Sold/Day" Binding="{Binding RegionSoldPerDayText}" Width="110" MinWidth="96" SortMemberPath="RegionSoldPerDay"/>
-                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Region Sale Rate" Binding="{Binding RegionSaleRateText}" Width="100" MinWidth="88" SortMemberPath="RegionSalePercent"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Region Sale Rate" Binding="{Binding RegionSaleRateText}" Width="125" MinWidth="110" SortMemberPath="RegionSalePercent"/>
                                 </DataGrid.Columns>
                             </DataGrid>
                         </Grid>

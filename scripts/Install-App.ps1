@@ -13,7 +13,7 @@ $startMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Anoth
 $desktopLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'AnotherViewer.lnk'
 
 # Before the rename the app was installed and started as TsmViewer
-$oldTarget = Join-Path $env:USERPROFILE 'TsmViewerpp'
+$oldTarget = Join-Path $env:USERPROFILE 'TsmViewer\app'
 $oldStartMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\TSM Viewer.lnk'
 $oldDesktopLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'TSM Viewer.lnk'
 

@@ -46,7 +46,7 @@ History is thinned automatically (once a day, by the collector): the last 7 days
 ## Starting the app without Visual Studio
 
 ```powershell
-.\scripts\Install-App.ps1 -Desktop   # publishes to %USERPROFILE%\AnotherViewerpp and adds shortcuts
+.\scripts\Install-App.ps1 -Desktop   # publishes to %USERPROFILE%\AnotherViewer\app and adds shortcuts
 ```
 
 Then start **AnotherViewer** from the Start Menu (or Desktop). Re-run the script after updating the code; `-Remove` uninstalls (settings and history are kept).
