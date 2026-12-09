@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:AnotherViewer.App"
+        xmlns:core="clr-namespace:AnotherViewer.Core.Crafting;assembly=AnotherViewer.Core"
         xmlns:oxy="clr-namespace:OxyPlot.Wpf;assembly=OxyPlot.Wpf"
         mc:Ignorable="d"
         Title="AnotherViewer" Height="800" Width="1200" MinHeight="500" MinWidth="900"
@@ -346,6 +347,131 @@
                                     <DataGridTextColumn Header="Flags" Binding="{Binding FlagsText}" Width="170" MinWidth="149"/>
                                 </DataGrid.Columns>
                             </DataGrid>
+                        </Grid>
+                    </TabItem>
+
+                    <TabItem Header="Crafting">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" Background="{DynamicResource PanelBrush}">
+                                <WrapPanel Margin="10,6,10,6">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                        <TextBox Width="170" Height="25" ToolTip="Finds a recipe by recipe, product or material name, or by item id"
+                                                 Text="{Binding Crafting.SearchText, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </StackPanel>
+                                    <ComboBox Width="150" Height="25" Margin="20,0,0,0" ToolTip="Show one profession only"
+                                              ItemsSource="{Binding Crafting.ProfessionChoices}" DisplayMemberPath="Name" SelectedItem="{Binding Crafting.SelectedProfession}"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Materials at:" VerticalAlignment="Center" Margin="20,0,5,0"/>
+                                        <ComboBox Width="110" Height="25" SelectedValuePath="Tag" SelectedValue="{Binding Crafting.PriceBasis}"
+                                                  ToolTip="Which auction house price the materials are bought at">
+                                            <ComboBoxItem Content="Min buyout" Tag="{x:Static core:MaterialPriceBasis.MinBuyout}"/>
+                                            <ComboBoxItem Content="Market value" Tag="{x:Static core:MaterialPriceBasis.MarketValue}"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Min region sold/day:" VerticalAlignment="Center" Margin="20,0,5,0"/>
+                                        <TextBox Width="60" Height="25" Text="{Binding Crafting.MinSoldPerDay, UpdateSourceTrigger=LostFocus}"/>
+                                    </StackPanel>
+                                    <CheckBox Content="Only profitable" VerticalAlignment="Center" Margin="20,0,0,0" IsChecked="{Binding Crafting.OnlyProfitable}"/>
+                                    <CheckBox Content="Hide flagged" VerticalAlignment="Center" Margin="20,0,0,0"
+                                              ToolTip="Hide products with a thin market, price spike or inflated market value"
+                                              IsChecked="{Binding Crafting.HideFlagged}"/>
+                                    <CheckBox Content="Hide incomplete" VerticalAlignment="Center" Margin="20,0,0,0"
+                                              ToolTip="Hide recipes where a material has no auction house price"
+                                              IsChecked="{Binding Crafting.HideIncomplete}"/>
+                                </WrapPanel>
+                            </Border>
+
+                            <StackPanel Grid.Row="1" Margin="10,6,10,4" Orientation="Horizontal">
+                                <TextBlock Text="{Binding Crafting.Status}" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                <Button Content="Open Settings" Margin="12,0,0,0" Padding="10,2" Command="{Binding SettingsCommand}"
+                                        ToolTip="The recipe download is in the Settings dialog">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Crafting.HasRecipes}" Value="False">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </StackPanel>
+
+                            <DataGrid x:Name="CraftingGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
+                                      ItemsSource="{Binding Crafting.Rows}" SelectedItem="{Binding Crafting.SelectedRecipe, Mode=TwoWay}"
+                                      SelectionMode="Single" CanUserSortColumns="True" Sorting="CraftingGrid_Sorting"
+                                      EnableRowVirtualization="True">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="*" MinWidth="220" SortMemberPath="Name"/>
+                                    <DataGridTextColumn Header="Profession" Binding="{Binding ProfessionName}" Width="110" MinWidth="96" SortMemberPath="Profession"/>
+                                    <local:PriceColumn Header="Cost" Binding="{Binding Cost}" Width="105" MinWidth="92" SortMemberPath="Cost"/>
+                                    <local:PriceColumn Header="Value" Binding="{Binding ProductValue}" Width="105" MinWidth="92" SortMemberPath="ProductValue"/>
+                                    <local:PriceColumn Header="Profit" Binding="{Binding Profit}" Width="105" MinWidth="92" SortMemberPath="Profit"/>
+                                    <DataGridTextColumn Header="Margin %" Binding="{Binding MarginPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="75" MinWidth="66" SortMemberPath="MarginPercent">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource NumberCell}">
+                                                <Setter Property="Foreground" Value="{Binding MarginPercent, Converter={StaticResource SignBrush}}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                    <local:PriceColumn Header="Profit/day" Binding="{Binding ProfitPerDayCopper}" Width="105" MinWidth="92" SortMemberPath="ProfitPerDay"/>
+                                    <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Sold/Day" Binding="{Binding SoldPerDay, StringFormat='{}{0:0.#}', TargetNullValue=''}" Width="75" MinWidth="66" SortMemberPath="SoldPerDay"/>
+                                    <DataGridTextColumn Header="Notes" Binding="{Binding NoteText}" Width="190" MinWidth="167" CanUserSort="False"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+
+                            <Border Grid.Row="3" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,1,0,0" Background="{DynamicResource PanelBrush}" Padding="10,8">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Crafting.SelectedRecipe}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <StackPanel>
+                                    <TextBlock FontWeight="SemiBold">
+                                        <Run Text="{Binding Crafting.SelectedRecipe.Recipe.Name, Mode=OneWay}"/>
+                                        <Run Text=" - makes " Foreground="{DynamicResource MutedTextBrush}"/>
+                                        <Run Text="{Binding Crafting.SelectedRecipe.Recipe.ProductCount, Mode=OneWay}"/>
+                                        <Run Text=" x " Foreground="{DynamicResource MutedTextBrush}"/>
+                                        <Run Text="{Binding Crafting.SelectedRecipe.ProductName, Mode=OneWay}"/>
+                                        <Run Text=" (" Foreground="{DynamicResource MutedTextBrush}"/>
+                                        <Run Text="{Binding Crafting.SelectedRecipe.ProfessionName, Mode=OneWay}" Foreground="{DynamicResource MutedTextBrush}"/>
+                                        <Run Text=")" Foreground="{DynamicResource MutedTextBrush}"/>
+                                    </TextBlock>
+                                    <DataGrid ItemsSource="{Binding Crafting.SelectedRecipe.Materials}" AutoGenerateColumns="False" IsReadOnly="True"
+                                              MaxHeight="150" Margin="0,6,0,6" HeadersVisibility="Column" SelectionMode="Single">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Material" Binding="{Binding Name}" Width="*" MinWidth="200"/>
+                                            <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Count" Binding="{Binding Count}" Width="70" MinWidth="60"/>
+                                            <local:PriceColumn Header="Unit price" Binding="{Binding UnitPrice}" Width="110" MinWidth="95"/>
+                                            <local:PriceColumn Header="Line total" Binding="{Binding LineTotal}" Width="110" MinWidth="95"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                    <WrapPanel>
+                                        <TextBlock Text="Materials " Foreground="{DynamicResource MutedTextBrush}"/>
+                                        <local:PriceText Amount="{Binding Crafting.SelectedRecipe.Cost}"/>
+                                        <TextBlock Text="   Product value " Foreground="{DynamicResource MutedTextBrush}"/>
+                                        <local:PriceText Amount="{Binding Crafting.SelectedRecipe.GrossValue}"/>
+                                        <TextBlock Text="   5% cut " Foreground="{DynamicResource MutedTextBrush}"/>
+                                        <local:PriceText Amount="{Binding Crafting.SelectedRecipe.AuctionCut}"/>
+                                        <TextBlock Text="   Profit " FontWeight="SemiBold"/>
+                                        <local:PriceText Amount="{Binding Crafting.SelectedRecipe.Profit}"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
                         </Grid>
                     </TabItem>
 

@@ -194,5 +194,28 @@ namespace AnotherViewer.Tests
             var run = CraftingEngine.Compute(recipes, Standard(), "Realm-A", MaterialPriceBasis.MinBuyout, null, DateTimeOffset.UnixEpoch);
             Assert.Equal(new[] { 1, 2, 3 }, run.Results.Select(x => x.Recipe.SpellId));
         }
+
+        [Fact]
+        public void Compute_BreakdownNumbers_GrossValueAndTheFivePercentCut()
+        {
+            var rows = new[] { Row("2770", minBuyout: 100), Row("2771", minBuyout: 100), Row("2840", marketValue: 1000) };
+            var r = Run(R(count: 5), rows).Results.Single();
+
+            Assert.Equal(5000, r.GrossValue);                 // 5 x 1000
+            Assert.Equal(250, r.AuctionCut);                  // 5% of that
+            Assert.Equal(r.GrossValue - r.AuctionCut, r.Revenue);
+        }
+
+        [Fact]
+        public void Compute_NoteText_MentionsUnpricedMaterials_AndFlags()
+        {
+            var ok = Run(R(), Standard()).Results.Single();
+            Assert.Equal(string.Empty, ok.NoteText);
+
+            var rows = new[] { Row("2770", minBuyout: 1000), Row("2840", marketValue: 10000, auctions: 1) };
+            var r = Run(R(), rows).Results.Single();
+            Assert.StartsWith("Unpriced materials", r.NoteText);
+            Assert.Contains("ThinMarket", r.NoteText);
+        }
     }
 }

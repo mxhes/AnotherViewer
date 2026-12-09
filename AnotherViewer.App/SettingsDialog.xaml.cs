@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
 using AnotherViewer.Core;
+using AnotherViewer.Core.Crafting;
 
 namespace AnotherViewer.App
 {
@@ -27,6 +28,7 @@ namespace AnotherViewer.App
                 TsmAppDataPath = _settings.Current.TsmAppDataPath,
                 ItemNamesCsvPath = _settings.Current.ItemNamesCsvPath,
                 ItemMetaCsvPath = _settings.Current.ItemMetaCsvPath,
+                RecipesCsvPath = _settings.Current.RecipesCsvPath,
                 ToastsEnabled = _settings.Current.ToastsEnabled,
                 Theme = _settings.Current.Theme
             };
@@ -122,6 +124,55 @@ namespace AnotherViewer.App
             }
         }
 
+        private async void DownloadRecipes_Click(object sender, RoutedEventArgs e)
+        {
+            var build = ItemNamesDownloader.ResolveBuildVersion(
+                string.IsNullOrWhiteSpace(TsmPathTextBox.Text) ? _settings.Current.TsmAppDataPath : TsmPathTextBox.Text);
+            var destination = RecipesDownloader.DefaultDestination;
+
+            // Network access only ever happens on an explicit yes
+            var buildLine = build != null
+                ? $"Your game build ({build}) will be requested so the recipes match your client."
+                : "Your game build could not be detected; the newest published tables will be used.";
+            var confirm = MessageBox.Show(this,
+                "This downloads five spell tables (SpellEffect, SpellReagents, SkillLineAbility, SkillLine and SpellName) from wago.tools and saves the crafting recipes to:\n\n" +
+                destination + "\n\n" + buildLine + "\n\nNothing else is sent. Continue?",
+                "Download crafting recipes", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes)
+                return;
+
+            DownloadRecipesButton.IsEnabled = false;
+            RecipesStatusTextBlock.Foreground = System.Windows.Media.Brushes.Gray;
+            RecipesStatusTextBlock.Text = "Downloading...";
+            try
+            {
+                var progress = new Progress<long>(b => RecipesStatusTextBlock.Text = $"Downloading... {b / 1024 / 1024.0:F1} MB");
+                using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+                var result = await new RecipesDownloader().DownloadAsync(build, destination, progress, cts.Token);
+
+                RecipesPathTextBox.Text = result.Path;
+                _settings.Current.RecipesCsvPath = result.Path;   // don't wait for focus loss
+                RecipesStatusTextBlock.Text = $"Saved {result.RecipeCount:N0} recipes" +
+                    (result.BuildVersion != null ? $" (build {result.BuildVersion})" : "") + ". Click OK to apply.";
+            }
+            catch (OperationCanceledException)
+            {
+                RecipesStatusTextBlock.Foreground = System.Windows.Media.Brushes.Firebrick;
+                RecipesStatusTextBlock.Text = "Download timed out.";
+            }
+            catch (Exception ex)
+            {
+                RecipesStatusTextBlock.Foreground = System.Windows.Media.Brushes.Firebrick;
+                RecipesStatusTextBlock.Text = ex is System.Net.Http.HttpRequestException
+                    ? $"Download failed: {ex.Message} Check your internet connection and try again."
+                    : $"Download failed: {ex.Message}";
+            }
+            finally
+            {
+                DownloadRecipesButton.IsEnabled = true;
+            }
+        }
+
         private void OkButton_Click(object sender, RoutedEventArgs e)
         {
             // Save settings
@@ -136,6 +187,7 @@ namespace AnotherViewer.App
             _settings.Current.TsmAppDataPath = _originalSettings.TsmAppDataPath;
             _settings.Current.ItemNamesCsvPath = _originalSettings.ItemNamesCsvPath;
             _settings.Current.ItemMetaCsvPath = _originalSettings.ItemMetaCsvPath;
+            _settings.Current.RecipesCsvPath = _originalSettings.RecipesCsvPath;
             _settings.Current.ToastsEnabled = _originalSettings.ToastsEnabled;
             _settings.Current.Theme = _originalSettings.Theme;
             ThemeManager.Apply(ThemeChoices.Parse(_originalSettings.Theme));   // undo the live preview

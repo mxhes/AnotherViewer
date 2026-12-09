@@ -4,7 +4,6 @@ Agreed 2026-12-09. Not scheduled; pulled in when wanted.
 
 ## Features
 
-- **Crafting margins** (recipe-based profit). Needs a recipe data source (e.g. wago.tools tables). Large; its own project.
 - **Per-weekday / hour-of-day price patterns.** Needs weeks of collected history first.
 - ~~Cross-realm comparison~~ dropped: Forever has no realms.
 

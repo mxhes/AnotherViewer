@@ -1,9 +1,10 @@
 <Window x:Class="AnotherViewer.App.SettingsDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Settings" Height="380" Width="500" WindowStartupLocation="CenterOwner">
+        Title="Settings" Height="470" Width="500" WindowStartupLocation="CenterOwner">
     <Grid Margin="10">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -42,6 +43,20 @@
         </StackPanel>
 
         <StackPanel Grid.Row="3" Margin="0,0,0,10">
+            <TextBlock Text="Crafting Recipes File Path:" FontWeight="Bold" Margin="0,0,0,5"/>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="RecipesPathTextBox" Grid.Column="0" Text="{Binding RecipesCsvPath}" Margin="0,0,5,0"/>
+                <Button x:Name="DownloadRecipesButton" Grid.Column="1" Content="Download..." Click="DownloadRecipes_Click" Width="90"
+                        ToolTip="Download the crafting recipes from wago.tools for your game build (used by the Crafting tab)"/>
+            </Grid>
+            <TextBlock x:Name="RecipesStatusTextBlock" Margin="0,5,0,0" TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}"/>
+        </StackPanel>
+
+        <StackPanel Grid.Row="4" Margin="0,0,0,10">
             <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                 <TextBlock Text="Theme:" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <ComboBox x:Name="ThemeComboBox" Width="160" SelectedValuePath="Tag" SelectedValue="{Binding Theme}"
@@ -55,7 +70,7 @@
                       ToolTip="The collector shows a toast when a watchlist or scan rule fires. Alerts are always recorded and shown in the viewer."/>
         </StackPanel>
 
-        <StackPanel Grid.Row="4" HorizontalAlignment="Right" Orientation="Horizontal">
+        <StackPanel Grid.Row="5" HorizontalAlignment="Right" Orientation="Horizontal">
             <Button Content="OK" Width="75" Height="25" Click="OkButton_Click" Margin="0,0,10,0"/>
             <Button Content="Cancel" Width="75" Height="25" Click="CancelButton_Click"/>
         </StackPanel>

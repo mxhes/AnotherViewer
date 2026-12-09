@@ -35,6 +35,12 @@ namespace AnotherViewer.Core.Crafting
         public string FlagsText => Flags == AnalysisFlags.None ? string.Empty : Flags.ToString();
         /// <summary>Profit/day rounded to whole copper, for display.</summary>
         public long? ProfitPerDayCopper => ProfitPerDay.HasValue ? (long)Math.Round(ProfitPerDay.Value) : null;
+        /// <summary>What the products sell for before the auction house takes its cut.</summary>
+        public long? GrossValue => ProductValue.HasValue ? ProductValue.Value * Recipe.ProductCount : null;
+        /// <summary>The auction house's 5% of <see cref="GrossValue"/> (as rounded in <see cref="Revenue"/>).</summary>
+        public long? AuctionCut => GrossValue.HasValue && Revenue.HasValue ? GrossValue.Value - Revenue.Value : null;
+        /// <summary>A short note for the grid: unpriced materials first, then the flags.</summary>
+        public string NoteText => Incomplete ? (FlagsText.Length == 0 ? "Unpriced materials" : "Unpriced materials, " + FlagsText) : FlagsText;
         public string ProfessionName => Recipe.Profession;
         public string RecipeName => Recipe.Name;
     }
