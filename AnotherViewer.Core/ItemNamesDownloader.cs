@@ -332,7 +332,7 @@ namespace AnotherViewer.Core
             s.IndexOfAny(new[] { ',', '"', '\r', '\n' }) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
 
         /// <summary>Read-only wrapper that counts bytes, reports progress and enforces a size limit.</summary>
-        private sealed class CountingStream : Stream
+        internal sealed class CountingStream : Stream
         {
             private readonly Stream _inner;
             private readonly long _limit;
