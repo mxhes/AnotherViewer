@@ -126,7 +126,7 @@
                                     </Style>
                                 </DataGrid.RowStyle>
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" SortMemberPath="Name">
+                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="240" SortMemberPath="Name">
                                         <DataGridTextColumn.ElementStyle>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Foreground" Value="{Binding Quality, Converter={StaticResource QualityBrush}}"/>
@@ -199,7 +199,7 @@
                                     </Style>
                                 </DataGrid.RowStyle>
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" SortMemberPath="Name">
+                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="240" SortMemberPath="Name">
                                         <DataGridTextColumn.ElementStyle>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Foreground" Value="{Binding Quality, Converter={StaticResource QualityBrush}}"/>
@@ -237,9 +237,9 @@
                             <TextBlock Grid.Row="0" Margin="10,8,10,4" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}"
                                        Text="Add items with right-click > Add to watchlist (Items or Analysis tab) or the button in the item's details. An alert is recorded once when the minimum buyout goes below / above your price, and again only after it has crossed back. The collector must be running (see README)."/>
                             <DataGrid x:Name="WatchlistGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False"
-                                      ItemsSource="{Binding Watchlist.Rows}" SelectionMode="Single" CanUserDeleteRows="False">
+                                      ItemsSource="{Binding Watchlist.Rows}" SelectionMode="Single" CanUserDeleteRows="False" RowHeight="30">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" IsReadOnly="True"/>
+                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="200" IsReadOnly="True"/>
                                     <DataGridTextColumn Header="Scope" Binding="{Binding Scope}" Width="130" IsReadOnly="True"/>
                                     <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Alert below (gold)" Binding="{Binding BelowGold, UpdateSourceTrigger=LostFocus, TargetNullValue=''}" Width="130"/>
                                     <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Alert above (gold)" Binding="{Binding AboveGold, UpdateSourceTrigger=LostFocus, TargetNullValue=''}" Width="130"/>
