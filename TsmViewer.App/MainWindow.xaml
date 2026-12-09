@@ -159,7 +159,7 @@
                             <DataGrid x:Name="ItemsDataGrid" Grid.Row="1" AutoGenerateColumns="False"
                                       ItemsSource="{Binding FilteredItems}" SelectedItem="{Binding SelectedItem, Mode=TwoWay}" IsReadOnly="True"
                                       CanUserResizeRows="False" CanUserSortColumns="True"
-                                      SelectionMode="Single" SelectionUnit="FullRow"
+                                      SelectionMode="Extended" SelectionUnit="FullRow" SelectionChanged="ItemsDataGrid_SelectionChanged"
                                       MouseDoubleClick="ItemsDataGrid_MouseDoubleClick"
                                       Sorting="ItemsDataGrid_Sorting">
                                 <DataGrid.RowStyle>
@@ -238,7 +238,7 @@
                             </StackPanel>
 
                             <DataGrid x:Name="AnalysisGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
-                                      ItemsSource="{Binding Analysis.Rows}" SelectionMode="Single"
+                                      ItemsSource="{Binding Analysis.Rows}" SelectionMode="Extended" SelectionChanged="AnalysisGrid_SelectionChanged"
                                       CanUserSortColumns="True" Sorting="AnalysisGrid_Sorting"
                                       MouseDoubleClick="AnalysisGrid_MouseDoubleClick"
                                       EnableRowVirtualization="True">

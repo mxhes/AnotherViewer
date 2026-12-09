@@ -131,6 +131,12 @@ namespace TsmViewer.App
                 e.Handled = true;
         }
 
+        private void ItemsDataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+            _vm.SetSelectedRows(ItemsDataGrid.SelectedItems.OfType<TsmViewer.Core.Models.ItemRow>());
+
+        private void AnalysisGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+            _vm.Analysis.SetSelectedRows(AnalysisGrid.SelectedItems.OfType<TsmViewer.Core.Analysis.ItemAnalysis>());
+
         private void ItemsDataGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
             if (ItemsDataGrid.SelectedItem != null)
