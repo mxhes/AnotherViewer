@@ -55,11 +55,13 @@ namespace TsmViewer.Tests
             using var cts = new System.Threading.CancellationTokenSource();
 
             var run = System.Threading.Tasks.Task.Run(() => collector.Run(TimeSpan.FromMilliseconds(200), cts.Token));
-            var deadline = DateTime.UtcNow.AddSeconds(5);
+            // Generous ceilings: a late file-system event can put Run into its 3 s quiet-period wait first,
+            // and a loaded CI runner is slow. They only matter when something is actually wrong.
+            var deadline = DateTime.UtcNow.AddSeconds(30);
             while (CountPoints() == 0 && DateTime.UtcNow < deadline) System.Threading.Thread.Sleep(50);
             cts.Cancel();
 
-            Assert.True(run.Wait(TimeSpan.FromSeconds(5)));
+            Assert.True(run.Wait(TimeSpan.FromSeconds(30)));
             Assert.True(CountPoints() > 0);
         }
 

@@ -8,6 +8,7 @@
         <converters:PriceConverter x:Key="PriceConverter"/>
         <converters:QualityBrushConverter x:Key="QualityBrush"/>
         <converters:LocalTimeConverter x:Key="LocalTimeConverter"/>
+        <converters:StringToVisibilityConverter x:Key="StringToVisibility"/>
         <converters:BooleanNegationConverter x:Key="BooleanNegationConverter"/>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
 

@@ -12,11 +12,9 @@ Agreed 2026-12-09. Not scheduled; pulled in when wanted.
 
 - Column chooser, saved filters and presets (e.g. "Profitable, >=5 sold/day, >=50g")
 - Multi-select export; export the Analysis table
-- "Data is N h old" badge and a collector-running indicator
 - Chart: hover tooltips, zoom/pan, volume overlay, min/mean/max bands, compare series
 - Sparklines in the Analysis grid
 - Dark theme
-- Context menu: copy item name/link, open on Wowhead
 
 ## Optimizations and code quality
 

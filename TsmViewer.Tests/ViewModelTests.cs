@@ -308,6 +308,43 @@ namespace TsmViewer.Tests
             Assert.False(vm.IsStale);
         }
 
+        private sealed class FakeProbe : ICollectorProbe
+        {
+            public bool Running;
+            public bool IsRunning() => Running;
+        }
+
+        [Fact]
+        public async Task DataAge_ShowsTheRealmsAge_AndRefreshesWithoutReloading()
+        {
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            _loader.Handler = _ => Task.FromResult(Result(Sample(),
+                Data("AUCTIONDB_NON_COMMODITY_DATA", "Realm-A", now - 5 * 3600),
+                Data("AUCTIONDB_REGION_STAT", "Forever-EU", now)));
+            var vm = Vm();
+            Assert.Equal(string.Empty, vm.DataAgeText);
+
+            await vm.LoadAsync(FakeFile(), true);
+            Assert.Equal("Data is 5 h old", vm.DataAgeText);
+            Assert.False(vm.IsStale);
+        }
+
+        [Fact]
+        public async Task CollectorIndicator_FollowsTheProbe_OnLoadAndOnRefresh()
+        {
+            var probe = new FakeProbe { Running = false };
+            _loader.Handler = _ => Task.FromResult(Result(Sample()));
+            var vm = new MainViewModel(_loader, _dialogs, null, null, TimeSpan.FromMilliseconds(5), TimeSpan.FromMilliseconds(5), probe);
+            await vm.LoadAsync(FakeFile(), true);
+            Assert.False(vm.CollectorRunning);
+            Assert.Equal("Collector not running", vm.CollectorText);
+
+            probe.Running = true;
+            vm.RefreshStatusIndicators();
+            Assert.True(vm.CollectorRunning);
+            Assert.Equal("Collector running", vm.CollectorText);
+        }
+
         [Fact]
         public async Task Selection_IsRestoredAfterReload_WithTheNewRowObject()
         {

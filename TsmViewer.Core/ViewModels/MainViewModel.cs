@@ -45,19 +45,35 @@ namespace TsmViewer.Core.ViewModels
         private string _bottomStatusText = "Ready";
         private string _statusToolTip = string.Empty;
         private bool _isStale;
+        private readonly ICollectorProbe _collectorProbe;
+        private readonly IShellActions _shell;
+        private long _newestRealmData;
+        private string _dataAgeText = string.Empty;
+        private bool _collectorRunning;
         private string? _sortPath;
         private bool _sortDescending;
 
         public MainViewModel(IItemDataLoader loader, IUserDialogs dialogs, HistoryStore? store, ILogger? logger = null,
-            TimeSpan? searchDelay = null, TimeSpan? watchDelay = null)
+            TimeSpan? searchDelay = null, TimeSpan? watchDelay = null, ICollectorProbe? collectorProbe = null, IShellActions? shell = null)
         {
             _loader = loader;
+            _shell = shell ?? new NoShellActions();
+            _collectorProbe = collectorProbe ?? new MutexCollectorProbe();
             _dialogs = dialogs;
             _logger = logger;
             Detail = new ItemDetailViewModel(store, dialogs, logger);
             Analysis = new AnalysisViewModel(store, logger);
             Watchlist = new WatchlistViewModel(store, logger);
             Alerts = new AlertsViewModel(store, logger);
+            CopyItemNameCommand = new RelayCommand<ItemRow>(
+                item => { var row = item ?? _selectedItem; if (row != null) _shell.CopyText(row.Name); },
+                item => (item ?? _selectedItem) != null);
+            CopyItemLinkCommand = new RelayCommand<ItemRow>(
+                item => { var url = ItemLinks.WowheadUrl((item ?? _selectedItem)?.ItemKey); if (url != null) _shell.CopyText(url); },
+                item => ItemLinks.WowheadUrl((item ?? _selectedItem)?.ItemKey) != null);
+            OpenOnWowheadCommand = new RelayCommand<ItemRow>(
+                item => { var url = ItemLinks.WowheadUrl((item ?? _selectedItem)?.ItemKey); if (url != null) _shell.OpenUrl(url); },
+                item => ItemLinks.WowheadUrl((item ?? _selectedItem)?.ItemKey) != null);
             AddToWatchlistCommand = new RelayCommand<ItemRow>(item => Watchlist.Add(item ?? _selectedItem!), item => (item ?? _selectedItem) != null);
 
             _searchDebounce = new Debouncer(searchDelay ?? TimeSpan.FromMilliseconds(250), ApplyFilter);
@@ -73,6 +89,9 @@ namespace TsmViewer.Core.ViewModels
         public AnalysisViewModel Analysis { get; }
         public WatchlistViewModel Watchlist { get; }
         public AlertsViewModel Alerts { get; }
+        public IRelayCommand<ItemRow> CopyItemNameCommand { get; }
+        public IRelayCommand<ItemRow> CopyItemLinkCommand { get; }
+        public IRelayCommand<ItemRow> OpenOnWowheadCommand { get; }
 
         /// <summary>Watches the given item (or the selected one when no parameter is passed).</summary>
         public IRelayCommand<ItemRow> AddToWatchlistCommand { get; }
@@ -138,6 +157,19 @@ namespace TsmViewer.Core.ViewModels
         public string BottomStatusText { get => _bottomStatusText; private set => SetProperty(ref _bottomStatusText, value); }
         public string StatusToolTip { get => _statusToolTip; private set => SetProperty(ref _statusToolTip, value); }
         public bool IsStale { get => _isStale; private set => SetProperty(ref _isStale, value); }
+        /// <summary>"Data is 5 h old" for the selected realm; empty until data is loaded.</summary>
+        public string DataAgeText { get => _dataAgeText; private set => SetProperty(ref _dataAgeText, value); }
+        public bool CollectorRunning { get => _collectorRunning; private set { if (SetProperty(ref _collectorRunning, value)) OnPropertyChanged(nameof(CollectorText)); } }
+        public string CollectorText => _collectorRunning ? "Collector running" : "Collector not running";
+
+        /// <summary>Re-evaluates the data age and the collector state (called after loads and by a timer in the window).</summary>
+        public void RefreshStatusIndicators()
+        {
+            var now = DateTimeOffset.UtcNow;
+            DataAgeText = DataAge.Describe(_newestRealmData, now);
+            IsStale = DataAge.IsStale(_newestRealmData, now);
+            CollectorRunning = _collectorProbe.IsRunning();
+        }
 
         public string? SortPath => _sortPath;
         public bool SortDescending => _sortDescending;
@@ -391,8 +423,8 @@ namespace TsmViewer.Core.ViewModels
                 .Select(d => $"{d.Tag} ({d.Scope}): {DateTimeOffset.FromUnixTimeSeconds(d.DownloadTime).LocalDateTime:g}"));
 
             // "Data older than 24h" is judged on the selected realm's own datasets
-            var newest = realm.Where(d => d.DownloadTime > 0).Select(d => d.DownloadTime).DefaultIfEmpty(0).Max();
-            IsStale = newest > 0 && newest < DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 86400;
+            _newestRealmData = realm.Where(d => d.DownloadTime > 0).Select(d => d.DownloadTime).DefaultIfEmpty(0).Max();
+            RefreshStatusIndicators();
         }
 
         // ---------- export ----------

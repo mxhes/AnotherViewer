@@ -71,10 +71,58 @@
                 <Border Grid.Row="0" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0" Background="{StaticResource PanelBrush}">
                     <StackPanel Orientation="Horizontal" Margin="10,5,10,5">
                         <TextBlock x:Name="StatusTextBlock" Text="{Binding StatusText}" VerticalAlignment="Center"/>
-                        <Border x:Name="StaleDataWarning" Background="#FFF3D6" BorderBrush="#E8B64C" BorderThickness="1"
-                                CornerRadius="9" Padding="8,1" Margin="12,0,0,0" VerticalAlignment="Center"
-                                Visibility="{Binding IsStale, Converter={StaticResource BoolToVisibility}}">
-                            <TextBlock Text="Data older than 24h" Foreground="#8A5A00" FontWeight="SemiBold" FontSize="12"/>
+                        <Border x:Name="DataAgeBadge" CornerRadius="9" Padding="8,1" Margin="12,0,0,0" VerticalAlignment="Center"
+                                BorderThickness="1" Background="#EEF0F2" BorderBrush="#C4C9CE" ToolTip="Age of the selected realm's newest data"
+                                Visibility="{Binding DataAgeText, Converter={StaticResource StringToVisibility}}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsStale}" Value="True">
+                                            <Setter Property="Background" Value="#FFF3D6"/>
+                                            <Setter Property="BorderBrush" Value="#E8B64C"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock Text="{Binding DataAgeText}" FontWeight="SemiBold" FontSize="12">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="#4A5560"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsStale}" Value="True">
+                                                <Setter Property="Foreground" Value="#8A5A00"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
+                        <Border CornerRadius="9" Padding="8,1" Margin="12,0,0,0" VerticalAlignment="Center" BorderThickness="1"
+                                ToolTip="Alerts and automatic history only update while the collector runs (see README, Background collection)">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="#FBE4E4"/>
+                                    <Setter Property="BorderBrush" Value="#D98C8C"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding CollectorRunning}" Value="True">
+                                            <Setter Property="Background" Value="#E3F4E5"/>
+                                            <Setter Property="BorderBrush" Value="#86C28E"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock Text="{Binding CollectorText}" FontWeight="SemiBold" FontSize="12">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="#8A2E2E"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CollectorRunning}" Value="True">
+                                                <Setter Property="Foreground" Value="#2B6B34"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                         </Border>
                         <Border Background="#E6F0FF" BorderBrush="#7BA7E6" BorderThickness="1" CornerRadius="9" Padding="8,1" Margin="12,0,0,0"
                                 VerticalAlignment="Center" Visibility="{Binding Alerts.HasUnread, Converter={StaticResource BoolToVisibility}}">
@@ -120,6 +168,10 @@
                                             <Setter.Value>
                                                 <ContextMenu>
                                                     <MenuItem Header="Add to watchlist" Command="{Binding PlacementTarget.Tag.AddToWatchlistCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                    <Separator/>
+                                                    <MenuItem Header="Copy item name" Command="{Binding PlacementTarget.Tag.CopyItemNameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                    <MenuItem Header="Copy Wowhead link" Command="{Binding PlacementTarget.Tag.CopyItemLinkCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                    <MenuItem Header="Open on Wowhead" Command="{Binding PlacementTarget.Tag.OpenOnWowheadCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                 </ContextMenu>
                                             </Setter.Value>
                                         </Setter>
@@ -193,6 +245,10 @@
                                             <Setter.Value>
                                                 <ContextMenu>
                                                     <MenuItem Header="Add to watchlist" Command="{Binding PlacementTarget.Tag.AddToWatchlistCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Item}"/>
+                                                    <Separator/>
+                                                    <MenuItem Header="Copy item name" Command="{Binding PlacementTarget.Tag.CopyItemNameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Item}"/>
+                                                    <MenuItem Header="Copy Wowhead link" Command="{Binding PlacementTarget.Tag.CopyItemLinkCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Item}"/>
+                                                    <MenuItem Header="Open on Wowhead" Command="{Binding PlacementTarget.Tag.OpenOnWowheadCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Item}"/>
                                                 </ContextMenu>
                                             </Setter.Value>
                                         </Setter>
