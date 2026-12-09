@@ -17,6 +17,9 @@ namespace TsmViewer.Core.ViewModels
         /// <summary>Lets the user choose among several detected data files; null if cancelled.</summary>
         string? ChooseFile(IReadOnlyList<string> candidates);
 
+        /// <summary>Asks for one line of text; null if cancelled.</summary>
+        string? PromptText(string prompt, string title, string initial);
+
         /// <summary>Shows the settings dialog; true if the user accepted changes.</summary>
         bool ShowSettings();
     }

@@ -24,10 +24,14 @@ namespace TsmViewer.Tests
         public void Info(string message, string title) => Infos.Add(message);
         public void Warning(string message, string title) => Warnings.Add(message);
         public void Error(string message, string title) => Errors.Add(message);
-        public bool Confirm(string message, string title) => ConfirmAnswer;
+        public bool Confirm(string message, string title) { Confirms.Add(message); return ConfirmAnswer; }
         public string? PickOpenFile(string filter) => null;
         public string? PickSaveFile(string filter, string defaultFileName) => SavePath;
         public string? ChooseFile(IReadOnlyList<string> candidates) => candidates.FirstOrDefault();
+        public string? PromptAnswer { get; set; }
+        public List<string> Prompts { get; } = new();
+        public List<string> Confirms { get; } = new();
+        public string? PromptText(string prompt, string title, string initial) { Prompts.Add(initial); return PromptAnswer; }
         public bool ShowSettings() { SettingsShown++; return SettingsAccepted; }
     }
 
