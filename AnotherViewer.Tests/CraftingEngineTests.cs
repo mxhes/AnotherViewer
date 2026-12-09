@@ -230,5 +230,14 @@ namespace AnotherViewer.Tests
             Assert.Equal(2, r.Materials.Single(m => m.ItemId == 2770).Quality);
             Assert.Null(r.Materials.Single(m => m.ItemId == 2771).Quality);   // no item data: no colour
         }
+
+        [Fact]
+        public void Compute_ProfitPerDay_CountsItemsSoldNotCrafts()
+        {
+            // a craft makes 5 items; the region sells 50 items a day, i.e. 10 crafts' worth
+            var rows = Standard();
+            var r = Run(R(count: 5), rows).Results.Single();
+            Assert.Equal(r.Profit!.Value / 5.0 * 50, r.ProfitPerDay!.Value, 6);
+        }
     }
 }

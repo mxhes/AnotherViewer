@@ -298,6 +298,45 @@ namespace AnotherViewer.Tests
 
             Assert.Equal(4000, vm.Rows.Single().Cost);   // the Realm-B numbers, never the older ones
         }
+
+        [Fact]
+        public async Task Selection_SurvivesARecalculation_EvenWhenTheGridClearsItOnReplace()
+        {
+            var vm = await Loaded();
+            // a bound grid writes null back to SelectedRecipe as soon as its item list is replaced
+            vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(CraftingViewModel.Rows)) vm.SelectedRecipe = null; };
+            vm.SelectedRecipe = vm.Rows.Single(r => r.Recipe.SpellId == 1);
+
+            await vm.UpdateAsync(Items(copperBuyout: 900), "Realm-A");
+
+            Assert.Equal(1, vm.SelectedRecipe?.Recipe.SpellId);
+        }
+
+        [Fact]
+        public async Task ChangingThePriceBasis_RightAfterAnUpdate_StillLoadsTheRecipes()
+        {
+            WriteRecipes(Recipes());
+            var vm = Vm();
+            var first = vm.UpdateAsync(Items(), "Realm-A");
+            vm.PriceBasis = MaterialPriceBasis.MarketValue;   // supersedes the first run before it finished
+            await vm.Idle;
+            await first;
+
+            Assert.True(vm.HasRecipes);
+        }
+
+        [Fact]
+        public async Task AFailedRecalculation_DoesNotLeaveTheOldRealmsRowsOnScreen()
+        {
+            var vm = await Loaded();
+            Assert.NotEmpty(vm.Rows);
+            _settings.Current.RecipesCsvPath = _dir;   // a directory: reading it throws nothing we handle...
+            await vm.UpdateAsync(new List<ItemRow> { null! }, "Realm-B");   // ...and a null item makes the calculation throw
+
+            Assert.Empty(vm.Rows);
+            Assert.Null(vm.SelectedRecipe);
+            Assert.StartsWith("Crafting failed", vm.Status);
+        }
     }
 
     public class MainViewModelCraftingTests : IDisposable

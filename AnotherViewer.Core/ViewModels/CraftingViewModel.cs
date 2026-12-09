@@ -96,7 +96,7 @@ namespace AnotherViewer.Core.ViewModels
         public MaterialPriceBasis PriceBasis
         {
             get => _priceBasis;
-            set { if (SetProperty(ref _priceBasis, value)) _idle = RunAsync(_items, _scope, reloadRecipes: false); }
+            set { if (SetProperty(ref _priceBasis, value)) _idle = RunAsync(_items, _scope); }
         }
 
         public IReadOnlyList<ProfessionChoice> ProfessionChoices { get => _professionChoices; private set => SetProperty(ref _professionChoices, value); }
@@ -111,13 +111,11 @@ namespace AnotherViewer.Core.ViewModels
         {
             _items = realmItems;
             _scope = scope ?? string.Empty;
-            _idle = RunAsync(realmItems, _scope, reloadRecipes: true);
+            _idle = RunAsync(realmItems, _scope);
             return _idle;
         }
 
-        private IReadOnlyList<Recipe> _recipes = Array.Empty<Recipe>();
-
-        private async Task RunAsync(IReadOnlyList<ItemRow> items, string scope, bool reloadRecipes)
+        private async Task RunAsync(IReadOnlyList<ItemRow> items, string scope)
         {
             int version = ++_version;
             IsBusy = true;
@@ -126,16 +124,14 @@ namespace AnotherViewer.Core.ViewModels
                 var path = _settings.Current.RecipesCsvPath;
                 var basis = _priceBasis;
                 var now = _clock();
-                var current = _recipes;
                 var (recipes, run) = await Task.Run(() =>
                 {
-                    var loaded = reloadRecipes ? LoadRecipes(path) : current;
+                    var loaded = LoadRecipes(path);
                     return (loaded, CraftingEngine.Compute(loaded, items, scope, basis, _store, now));
                 });
                 if (version != _version)
                     return;   // a newer request superseded this one
 
-                _recipes = recipes;
                 HasRecipes = recipes.Count > 0;
                 _all = run.Results.ToList();
 
@@ -161,7 +157,13 @@ namespace AnotherViewer.Core.ViewModels
             {
                 _logger?.LogError(ex, "Crafting calculation failed");
                 if (version == _version)
+                {
+                    // never leave the previous realm's results standing under a failure message
+                    _all = new List<CraftResult>();
+                    Rows = Array.Empty<CraftResult>();
+                    SelectedRecipe = null;
                     Status = $"Crafting failed: {ex.Message}";
+                }
             }
             finally
             {
@@ -202,9 +204,11 @@ namespace AnotherViewer.Core.ViewModels
                 return text.Length == 0 || Matches(r, text, numeric, id);
             });
 
+            // a bound grid clears its selection when the list is replaced, so remember the recipe first
+            int? keep = _selected?.Recipe.SpellId;
             Rows = Sort(rows).ToList();
             // keep the selection on the same recipe (the calculation makes new instances), or clear it
-            SelectedRecipe = _selected == null ? null : Rows.FirstOrDefault(r => r.Recipe.SpellId == _selected.Recipe.SpellId);
+            SelectedRecipe = keep == null ? null : Rows.FirstOrDefault(r => r.Recipe.SpellId == keep);
         }
 
         private static bool Matches(CraftResult r, string text, bool numeric, int id)

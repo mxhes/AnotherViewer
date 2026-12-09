@@ -71,7 +71,7 @@ The collector checks the rules after every snapshot, so it must be running (see 
 
 ## Crafting tab
 
-The **Crafting** tab ranks recipes by profit for the selected realm: what the materials cost at the auction house, what the product sells for, the profit after the 5% cut, the margin, and profit per day (an upper bound: profit per craft x the product's region sales per day). Select a row to see each material with its count, unit price and line total. The search box finds a recipe by recipe, product or material name, or by item id.
+The **Crafting** tab ranks recipes by profit for the selected realm: what the materials cost at the auction house, what the product sells for, the profit after the 5% cut, the margin, and profit per day (an upper bound: profit per item x the product's region sales per day). Select a row to see each material with its count, unit price and line total. The search box finds a recipe by recipe, product or material name, or by item id.
 
 The recipes come from wago.tools for your game build: open **Settings** and use **Download...** under *Crafting Recipes File Path* (it asks first, shows what is fetched and where it is saved, and only sends your build number). The result is a small `recipes.csv` in `%APPDATA%\TsmViewer`. Until you download it, the tab says so.
 

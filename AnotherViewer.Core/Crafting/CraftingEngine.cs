@@ -102,7 +102,7 @@ namespace AnotherViewer.Core.Crafting
                 long? totalCost = incomplete ? null : cost;
                 long? profit = incomplete ? null : revenue - cost;
                 double? margin = profit.HasValue && cost > 0 ? profit.Value * 100.0 / cost : null;
-                double? perDay = profit.HasValue && a?.SoldPerDay is double sold ? profit.Value * sold : null;
+                double? perDay = profit.HasValue && a?.SoldPerDay is double sold ? profit.Value / (double)recipe.ProductCount * sold : null;
 
                 results.Add(new CraftResult(recipe, product.Name, materials, totalCost, value, revenue, profit, margin,
                     a?.SoldPerDay, perDay, a?.Flags ?? AnalysisFlags.None, incomplete, product.Quality));
