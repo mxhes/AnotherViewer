@@ -122,44 +122,46 @@ namespace TsmViewer.Core
             }
         }
 
-        /// <summary>Runs until the process is stopped: file watcher plus a periodic poll as a safety net.</summary>
-        public void Run(TimeSpan pollInterval)
+        /// <summary>
+        /// Runs until <paramref name="cancellation"/> is signalled: file watcher plus a periodic poll as a safety net.
+        /// Cancelling lets a collection or thinning that is already running finish, then returns.
+        /// </summary>
+        public void Run(TimeSpan pollInterval, CancellationToken cancellation = default)
         {
             using var wake = new AutoResetEvent(false);
             FileSystemWatcher? watcher = null;
 
             try
             {
-                var dir = Path.GetDirectoryName(_file);
-                if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
-                {
-                    watcher = new FileSystemWatcher(dir, Path.GetFileName(_file))
-                    {
-                        NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size,
-                        EnableRaisingEvents = true
-                    };
-                    watcher.Changed += (_, _) => wake.Set();
-                }
+                watcher = DataFileWatcher.Watch(_file, () => wake.Set());
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "File watcher unavailable; relying on polling");
             }
 
+            var handles = new[] { wake, cancellation.WaitHandle };
             using (watcher)
             {
-                while (true)
+                while (!cancellation.IsCancellationRequested)
                 {
-                    bool signalled = wake.WaitOne(pollInterval);
-                    if (signalled)
+                    int which = WaitHandle.WaitAny(handles, pollInterval);
+                    if (which == 1)
+                        break;
+                    if (which == 0)
                     {
                         // Debounce: wait until the writer has been quiet for 3 seconds
-                        while (wake.WaitOne(TimeSpan.FromSeconds(3))) { }
+                        int next;
+                        while ((next = WaitHandle.WaitAny(handles, TimeSpan.FromSeconds(3))) == 0) { }
+                        if (next == 1)
+                            break;
                     }
                     CollectIfChanged();
                     ThinIfDue();
                 }
             }
+
+            _logger.LogInformation("Collector stopped");
         }
     }
 }

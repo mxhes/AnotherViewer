@@ -425,20 +425,14 @@ namespace TsmViewer.Core.ViewModels
                 _watcher?.Dispose();
                 _watcher = null;
 
-                var directory = _currentFilePath == null ? null : Path.GetDirectoryName(_currentFilePath);
-                if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
+                if (_currentFilePath == null)
                     return;
 
-                _watcher = new FileSystemWatcher(directory, Path.GetFileName(_currentFilePath!))
-                {
-                    NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size,
-                    EnableRaisingEvents = true
-                };
-                _watcher.Changed += (_, _) =>
+                _watcher = DataFileWatcher.Watch(_currentFilePath, () =>
                 {
                     _logger?.LogInformation("TSM data file changed, scheduling refresh");
                     _watchDebounce.Trigger();   // restarts the window on every event
-                };
+                });
             }
             catch (Exception ex)
             {
