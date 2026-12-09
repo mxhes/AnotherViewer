@@ -154,6 +154,25 @@ namespace TsmViewer.Tests
         }
 
         [Fact]
+        public async Task AddToWatchlist_UsesSelectedItem_AndSurvivesReload()
+        {
+            using var store = new HistoryStore(Path.Combine(_dir, "w.db"));
+            _loader.Handler = _ => Task.FromResult(Result(Sample()));
+            var vm = Vm(store);
+            var file = FakeFile();
+            await vm.LoadAsync(file, true);
+
+            Assert.False(vm.AddToWatchlistCommand.CanExecute(null));          // nothing selected yet
+            vm.SelectedItem = vm.FilteredItems.First(i => i.ItemKey == "1");
+            Assert.True(vm.AddToWatchlistCommand.CanExecute(null));
+            vm.AddToWatchlistCommand.Execute(null);
+
+            Assert.Equal("1", Assert.Single(store.GetWatches()).ItemKey);
+            await vm.LoadAsync(file, true);
+            Assert.Equal("Iron Sword", Assert.Single(vm.Watchlist.Rows).Name);   // reload re-reads rules and looks up names
+        }
+
+        [Fact]
         public async Task SelectedClass_FiltersItemTable()
         {
             _loader.Handler = _ => Task.FromResult(Result(new[]

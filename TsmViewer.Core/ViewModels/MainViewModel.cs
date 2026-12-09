@@ -55,6 +55,8 @@ namespace TsmViewer.Core.ViewModels
             _logger = logger;
             Detail = new ItemDetailViewModel(store, dialogs, logger);
             Analysis = new AnalysisViewModel(store, logger);
+            Watchlist = new WatchlistViewModel(store, logger);
+            AddToWatchlistCommand = new RelayCommand<ItemRow>(item => Watchlist.Add(item ?? _selectedItem!), item => (item ?? _selectedItem) != null);
 
             _searchDebounce = new Debouncer(searchDelay ?? TimeSpan.FromMilliseconds(250), ApplyFilter);
             _watchDebounce = new Debouncer(watchDelay ?? TimeSpan.FromSeconds(1), () => _ = LoadAsync(_currentFilePath, interactive: false));
@@ -67,6 +69,10 @@ namespace TsmViewer.Core.ViewModels
 
         public ItemDetailViewModel Detail { get; }
         public AnalysisViewModel Analysis { get; }
+        public WatchlistViewModel Watchlist { get; }
+
+        /// <summary>Watches the given item (or the selected one when no parameter is passed).</summary>
+        public IRelayCommand<ItemRow> AddToWatchlistCommand { get; }
 
         public IAsyncRelayCommand RefreshCommand { get; }
         public IAsyncRelayCommand OpenCommand { get; }
@@ -239,6 +245,7 @@ namespace TsmViewer.Core.ViewModels
                 RefreshClassChoices(result.Items);
                 ApplyFilter();
                 RefreshAnalysis();
+                Watchlist.Reload((scope, key) => _all.FirstOrDefault(i => i.Scope == scope && i.ItemKey == key)?.Name);
 
                 if (previous.ItemKey != null)
                 {
