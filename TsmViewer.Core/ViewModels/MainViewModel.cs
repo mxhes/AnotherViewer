@@ -52,6 +52,7 @@ namespace TsmViewer.Core.ViewModels
             _dialogs = dialogs;
             _logger = logger;
             Detail = new ItemDetailViewModel(store, dialogs, logger);
+            Analysis = new AnalysisViewModel(store, logger);
 
             _searchDebounce = new Debouncer(searchDelay ?? TimeSpan.FromMilliseconds(250), ApplyFilter);
             _watchDebounce = new Debouncer(watchDelay ?? TimeSpan.FromSeconds(1), () => _ = LoadAsync(_currentFilePath, interactive: false));
@@ -63,6 +64,7 @@ namespace TsmViewer.Core.ViewModels
         }
 
         public ItemDetailViewModel Detail { get; }
+        public AnalysisViewModel Analysis { get; }
 
         public IAsyncRelayCommand RefreshCommand { get; }
         public IAsyncRelayCommand OpenCommand { get; }
@@ -80,7 +82,11 @@ namespace TsmViewer.Core.ViewModels
             set
             {
                 if (_suppressRealm || value == null) return;   // the combo box clears its selection while the list is replaced
-                if (SetProperty(ref _selectedRealm, value)) ApplyFilter();
+                if (SetProperty(ref _selectedRealm, value))
+                {
+                    ApplyFilter();
+                    RefreshAnalysis();
+                }
             }
         }
 
@@ -214,6 +220,7 @@ namespace TsmViewer.Core.ViewModels
 
                 PopulateRealms(result.Items);
                 ApplyFilter();
+                RefreshAnalysis();
 
                 if (previous.ItemKey != null)
                 {
@@ -272,6 +279,18 @@ namespace TsmViewer.Core.ViewModels
         }
 
         // ---------- filtering, sorting, status ----------
+
+        /// <summary>Re-runs the analysis for the selected realm (not on every search keystroke).</summary>
+        private void RefreshAnalysis()
+        {
+            var realmItems = string.IsNullOrEmpty(_selectedRealm)
+                ? _all
+                : _all.Where(i => i.Scope == _selectedRealm).ToList();
+            _ = Analysis.UpdateAsync(realmItems, _selectedRealm);
+        }
+
+        /// <summary>Opens an item from the analysis table in the detail view.</summary>
+        public void ShowItem(ItemRow item) => SelectedItem = item;
 
         public void ApplyFilter()
         {

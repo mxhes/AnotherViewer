@@ -50,3 +50,8 @@ History is thinned automatically (once a day, by the collector): the last 7 days
 ```
 
 Then start **TSM Viewer** from the Start Menu (or Desktop). Re-run the script after updating the code; `-Remove` uninstalls (settings and history are kept).
+
+## Analysis tab
+
+Shows, for the selected realm: **Deal %** (how far the minimum buyout is below market value), **Flip Profit** (market value after the 5% auction house cut minus the minimum buyout), margin, gap to the region value, region sold/day and sale rate. Once the collector has gathered at least 6 snapshots of an item it also shows 24h/7d change, volatility, a z-score against the 7-day average and the trend per day. Filters hide illiquid, very cheap and unprofitable items. Everything is an indicator computed from past data, not a prediction. Double-click a row to open the item's details and price history.
+

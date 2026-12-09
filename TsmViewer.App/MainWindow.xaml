@@ -119,7 +119,61 @@
                         </Grid>
                     </TabItem>
 
-                    <TabItem Header="Details">
+
+                    <TabItem Header="Analysis">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <Border Grid.Row="0" BorderBrush="LightGray" BorderThickness="0,0,0,1" Background="#F5F5F5">
+                                <WrapPanel Margin="10,6,10,6">
+                                    <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                    <TextBox Width="150" Height="25" Text="{Binding Analysis.SearchText, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <TextBlock Text="Min region sold/day:" VerticalAlignment="Center" Margin="20,0,5,0"/>
+                                    <TextBox Width="60" Height="25" Text="{Binding Analysis.MinSoldPerDay, UpdateSourceTrigger=LostFocus}"/>
+                                    <TextBlock Text="Min market value (gold):" VerticalAlignment="Center" Margin="20,0,5,0"/>
+                                    <TextBox Width="60" Height="25" Text="{Binding Analysis.MinMarketGold, UpdateSourceTrigger=LostFocus}"/>
+                                    <CheckBox Content="Only profitable flips" VerticalAlignment="Center" Margin="20,0,0,0"
+                                              IsChecked="{Binding Analysis.OnlyProfitable}"/>
+                                </WrapPanel>
+                            </Border>
+
+                            <StackPanel Grid.Row="1" Margin="10,6,10,4">
+                                <TextBlock Text="{Binding Analysis.Status}" Foreground="DimGray" TextWrapping="Wrap"/>
+                                <TextBlock Foreground="DimGray" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Text="Deal % = how far the minimum buyout is below market value. Flip profit = market value after the 5% auction house cut minus the minimum buyout. z-score = current price against its 7-day average (negative = cheap compared with recent history). These are indicators from past data, not predictions. Double-click a row for details."/>
+                            </StackPanel>
+
+                            <DataGrid x:Name="AnalysisGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
+                                      ItemsSource="{Binding Analysis.Rows}" SelectionMode="Single"
+                                      CanUserSortColumns="True" Sorting="AnalysisGrid_Sorting"
+                                      MouseDoubleClick="AnalysisGrid_MouseDoubleClick"
+                                      EnableRowVirtualization="True">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" SortMemberPath="Name"/>
+                                    <DataGridTextColumn Header="Min Buyout" Binding="{Binding MinBuyout, Converter={StaticResource PriceConverter}}" Width="100" SortMemberPath="MinBuyout"/>
+                                    <DataGridTextColumn Header="Market Value" Binding="{Binding MarketValue, Converter={StaticResource PriceConverter}}" Width="100" SortMemberPath="MarketValue"/>
+                                    <DataGridTextColumn Header="Deal %" Binding="{Binding DealPercent, StringFormat='{}{0:0.0}%', TargetNullValue=''}" Width="70" SortMemberPath="DealPercent"/>
+                                    <DataGridTextColumn Header="Flip Profit" Binding="{Binding FlipProfit, Converter={StaticResource PriceConverter}}" Width="100" SortMemberPath="FlipProfit"/>
+                                    <DataGridTextColumn Header="Margin %" Binding="{Binding FlipMarginPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="75" SortMemberPath="FlipMarginPercent"/>
+                                    <DataGridTextColumn Header="Vs Region %" Binding="{Binding RegionGapPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="85" SortMemberPath="RegionGapPercent"/>
+                                    <DataGridTextColumn Header="Auctions" Binding="{Binding NumAuctions}" Width="70" SortMemberPath="NumAuctions"/>
+                                    <DataGridTextColumn Header="Sold/Day" Binding="{Binding SoldPerDay, StringFormat='{}{0:0.#}', TargetNullValue=''}" Width="75" SortMemberPath="SoldPerDay"/>
+                                    <DataGridTextColumn Header="Sale Rate" Binding="{Binding SaleRate, StringFormat='{}{0:0.00}', TargetNullValue=''}" Width="75" SortMemberPath="SaleRate"/>
+                                    <DataGridTextColumn Header="24h %" Binding="{Binding Stats.Change24hPercent, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue='', FallbackValue=''}" Width="65" SortMemberPath="Change24h"/>
+                                    <DataGridTextColumn Header="7d %" Binding="{Binding Stats.Change7dPercent, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue='', FallbackValue=''}" Width="65" SortMemberPath="Change7d"/>
+                                    <DataGridTextColumn Header="Volatility" Binding="{Binding Stats.VolatilityPercent, StringFormat='{}{0:0.0}%', TargetNullValue='', FallbackValue=''}" Width="70" SortMemberPath="Volatility"/>
+                                    <DataGridTextColumn Header="z-score" Binding="{Binding Stats.ZScore, StringFormat='{}{0:+0.0;-0.0;0.0}', TargetNullValue='', FallbackValue=''}" Width="65" SortMemberPath="ZScore"/>
+                                    <DataGridTextColumn Header="Trend/day" Binding="{Binding Stats.TrendPercentPerDay, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue='', FallbackValue=''}" Width="75" SortMemberPath="Trend"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </TabItem>
+
+                    <TabItem x:Name="DetailsTab" Header="Details">
                         <TabControl x:Name="DetailTabControl">
                             <TabItem Header="Overview">
                                 <DataGrid x:Name="OverviewGrid" AutoGenerateColumns="False" IsReadOnly="True" ItemsSource="{Binding Detail.Overview}"

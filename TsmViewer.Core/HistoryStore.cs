@@ -299,6 +299,37 @@ namespace TsmViewer.Core
         }
 
         /// <summary>
+        /// Reads one field for every item of a scope in a single query (for analysis over the whole table).
+        /// Each list is ordered by time.
+        /// </summary>
+        public Dictionary<string, List<(long downloadTime, long value)>> QueryFieldForScope(string scope, string field, long fromTime)
+        {
+            var result = new Dictionary<string, List<(long downloadTime, long value)>>(StringComparer.Ordinal);
+
+            using var connection = new SQLiteConnection(_connectionString);
+            connection.Open();
+
+            using var command = new SQLiteCommand(@"
+                SELECT s.item_key, m.download_time, m.value
+                FROM series s JOIN samples m ON m.series_id = s.id
+                WHERE s.scope = @scope AND s.field = @field AND m.download_time >= @from
+                ORDER BY s.id, m.download_time", connection);
+            command.Parameters.AddWithValue("@scope", scope);
+            command.Parameters.AddWithValue("@field", field);
+            command.Parameters.AddWithValue("@from", fromTime);
+
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                var key = reader.GetString(0);
+                if (!result.TryGetValue(key, out var list))
+                    result[key] = list = new List<(long, long)>();
+                list.Add((reader.GetInt64(1), reader.GetInt64(2)));
+            }
+            return result;
+        }
+
+        /// <summary>
         /// Deletes all stored history points.
         /// </summary>
         public void ClearAll()

@@ -42,6 +42,14 @@ namespace TsmViewer.App
 
             _vm.PropertyChanged += OnViewModelPropertyChanged;
             _vm.Detail.ChartChanged += (_, _) => RedrawPlot();
+            _vm.Analysis.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(AnalysisViewModel.Rows) or nameof(AnalysisViewModel.SortPath) or nameof(AnalysisViewModel.SortDescending))
+                    foreach (var column in AnalysisGrid.Columns)
+                        column.SortDirection = column.SortMemberPath == _vm.Analysis.SortPath
+                            ? (_vm.Analysis.SortDescending ? ListSortDirection.Descending : ListSortDirection.Ascending)
+                            : null;
+            };
             PreviewKeyDown += (_, e) =>
             {
                 if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
@@ -110,7 +118,23 @@ namespace TsmViewer.App
         private void ItemsDataGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
             if (ItemsDataGrid.SelectedItem != null)
-                MainTabControl.SelectedIndex = 1;   // Details
+                DetailsTab.IsSelected = true;
+        }
+
+        private void AnalysisGrid_Sorting(object sender, DataGridSortingEventArgs e)
+        {
+            if (!_vm.Analysis.SortBy(e.Column.SortMemberPath))
+                return;
+            e.Handled = true;
+        }
+
+        private void AnalysisGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (AnalysisGrid.SelectedItem is TsmViewer.Core.Analysis.ItemAnalysis row)
+            {
+                _vm.ShowItem(row.Item);
+                DetailsTab.IsSelected = true;
+            }
         }
 
         private void ExitMenuItem_Click(object sender, RoutedEventArgs e) => Application.Current.Shutdown();

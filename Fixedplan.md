@@ -1,6 +1,6 @@
 # TSM Viewer: Current Status
 
-Replaces the earlier audit. Checked against the code on 2026-12-09. Build is clean, 110 tests pass. The app was launched and checked through UI Automation (load, realm, search, sort, details); it has not been checked visually (layout, resizing).
+Replaces the earlier audit. Checked against the code on 2026-12-09. Build is clean, 135 tests pass. The app was launched and checked through UI Automation (load, realm, search, sort, details); it has not been checked visually (layout, resizing).
 
 Stack (deliberate, see the plan §3): `net11.0`, WPF, `System.Data.SQLite`, OxyPlot, CsvHelper.
 
@@ -33,10 +33,12 @@ Stack (deliberate, see the plan §3): `net11.0`, WPF, `System.Data.SQLite`, OxyP
 |---|---|---|
 | 1 | Visual polish | Layout and resizing were only checked through automation and one screenshot. The status bar no longer overflows (two short entries, full list in the tooltip). Anything else that looks off needs your eye. |
 | 2 | Rate scaling: exact match | `regionSoldPerDay` and `regionSalePercent` are shown as raw / 1000 (as in the TSM tooltip). Checked on 4 items: right magnitude on all, but the game's tooltip is 10-36% lower than the file, probably because the game loaded older data. Re-check after a full game restart. |
-| 3 | MVVM | All logic is in `MainWindow.xaml.cs`. `CommunityToolkit.Mvvm` is referenced but unused. Optional refactor. |
+
+- **MVVM (done):** window logic lives in `TsmViewer.Core/ViewModels` (`MainViewModel`, `ItemDetailViewModel`, `AnalysisViewModel`) behind `IUserDialogs` and `IItemDataLoader`, so loading, queued reloads, sorting, status and the history overlay are unit-tested. `MainWindow` is bindings plus drawing.
+- **Analysis tab (done):** per item deal % (min buyout vs market value), flip profit after the 5% auction house cut, margin, gap to region value, region sold/day and sale rate; plus history statistics from the stored minBuyout series (24h and 7d change, volatility, z-score against the 7-day mean, trend per day). Filters for liquidity, minimum value and profitable-only; all columns sort. These are descriptive indicators, not predictions. History statistics appear per item once it has at least 6 snapshots.
 
 ## Not started (your longer-term goals)
 
 - **History size (done):** the database uses a compact schema (`series` + integer `samples`, about 18 bytes per point instead of about 115; old databases migrate automatically on first start). Roughly 29k points per hourly update, so about 13 MB/day at full resolution and about 150 MB at steady state with the default thinning. Re-check after a few weeks.
-- **Analysis:** trends, moving averages, price spreads (for example min buyout vs market value vs region value).
+- **Deeper analysis:** crafting-profit (recipe) margins, alerts when a watched item drops below a threshold, per-weekday price patterns (needs weeks of data).
 - **Predictions or machine learning:** out of scope in the plan for v1. It needs weeks or months of snapshots first, and the field scaling in item 3 verified.
