@@ -60,7 +60,7 @@ namespace TsmViewer.App
             };
             // The collector records alerts while the viewer is open too
             var alertTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
-            alertTimer.Tick += (_, _) => _vm.Alerts.Refresh();
+            alertTimer.Tick += (_, _) => { _vm.Alerts.Refresh(); _vm.RefreshStatusIndicators(); };
             alertTimer.Start();
             Closed += (_, _) => { alertTimer.Stop(); _vm.Dispose(); };
             Loaded += async (_, _) => await _vm.InitializeAsync();

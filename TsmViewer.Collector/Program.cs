@@ -35,7 +35,7 @@ namespace TsmViewer.Collector
             }
 
             // One collector at a time
-            using var mutex = new Mutex(true, @"Local\TsmViewer.Collector", out bool isFirst);
+            using var mutex = new Mutex(true, MutexCollectorProbe.CollectorMutexName, out bool isFirst);
             if (!isFirst)
             {
                 logger.LogInformation("Another collector is already running; exiting");
