@@ -10,7 +10,6 @@ Agreed 2026-12-09. Not scheduled; pulled in when wanted.
 
 ## UI
 
-- Chart: min/mean/max bands. (Already there, checked in code 2026-12-09: hover tracker with time and value, OxyPlot's default wheel zoom and right-drag pan, count series such as auctions and sold/day on a second axis, "Index to 100" and field overlays for comparing. Zoom/pan not tried by hand.)
 - Sparklines in the Analysis grid
 - Dark theme
 

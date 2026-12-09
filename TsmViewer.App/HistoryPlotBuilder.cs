@@ -21,7 +21,7 @@ namespace TsmViewer.App
             OxyColor.FromRgb(0x44, 0x77, 0x33)
         };
 
-        public static PlotModel? Build(IReadOnlyList<ChartSeries> series, string title, HistoryTimeframe timeframe)
+        public static PlotModel? Build(IReadOnlyList<ChartSeries> series, string title, HistoryTimeframe timeframe, bool showBands = false)
         {
             if (series.Count == 0)
                 return null;
@@ -79,8 +79,33 @@ namespace TsmViewer.App
                 line.Points.AddRange(s.Points.Select(p => new DataPoint(
                     DateTimeAxis.ToDouble(DateTimeOffset.FromUnixTimeSeconds((long)p.UnixSeconds).LocalDateTime), p.Value)));
                 model.Series.Add(line);
+
+                if (showBands && ChartBands.For(s) is { } bands)
+                    foreach (var (label, value) in new[] { ("min", bands.Min), ("mean", bands.Mean), ("max", bands.Max) })
+                        model.Series.Add(BandLine(s.Title, label, value, bands, color, line.YAxisKey));
             }
             return model;
         }
+
+        // A thin dotted horizontal line over the shown range; not in the legend, named in the hover tracker
+        private static LineSeries BandLine(string seriesTitle, string label, double value, ChartBands bands, OxyColor color, string yAxisKey)
+        {
+            var band = new LineSeries
+            {
+                Title = $"{seriesTitle} {label}",
+                RenderInLegend = false,
+                Color = color,
+                StrokeThickness = 1,
+                LineStyle = LineStyle.Dot,
+                YAxisKey = yAxisKey,
+                TrackerFormatString = "{0}\n{4:0.####}"
+            };
+            band.Points.Add(new DataPoint(ToAxis(bands.FromUnixSeconds), value));
+            band.Points.Add(new DataPoint(ToAxis(bands.ToUnixSeconds), value));
+            return band;
+        }
+
+        private static double ToAxis(double unixSeconds) =>
+            DateTimeAxis.ToDouble(DateTimeOffset.FromUnixTimeSeconds((long)unixSeconds).LocalDateTime);
     }
 }

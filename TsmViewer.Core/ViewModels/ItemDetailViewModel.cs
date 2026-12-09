@@ -67,6 +67,7 @@ namespace TsmViewer.Core.ViewModels
         private string _rawText = string.Empty;
         private HistoryTimeframe _selectedTimeframe = HistoryTimeframe.All;
         private bool _normalize;
+        private bool _showBands;
         private IReadOnlyList<ChartSeries> _chartSeries = Array.Empty<ChartSeries>();
         private string _chartMessage = "Select an item to view its history.";
 
@@ -106,6 +107,13 @@ namespace TsmViewer.Core.ViewModels
         {
             get => _normalize;
             set { if (SetProperty(ref _normalize, value)) RebuildChart(); }
+        }
+
+        /// <summary>Draws min/mean/max lines for every series. Only changes the drawing, not the loaded history.</summary>
+        public bool ShowBands
+        {
+            get => _showBands;
+            set { if (SetProperty(ref _showBands, value)) ChartChanged?.Invoke(this, EventArgs.Empty); }
         }
 
         public IReadOnlyList<ChartSeries> ChartSeries { get => _chartSeries; private set => SetProperty(ref _chartSeries, value); }
