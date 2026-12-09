@@ -51,7 +51,13 @@ namespace AnotherViewer.Core
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
-                File.WriteAllText(_filePath, JsonSerializer.Serialize(Current, new JsonSerializerOptions { WriteIndented = true }));
+                // Write a scratch file first so a crash or a full disk cannot leave a half-written settings.json
+                var temp = _filePath + ".tmp";
+                File.WriteAllText(temp, JsonSerializer.Serialize(Current, new JsonSerializerOptions { WriteIndented = true }));
+                if (File.Exists(_filePath))
+                    File.Replace(temp, _filePath, null);
+                else
+                    File.Move(temp, _filePath);
             }
             catch
             {

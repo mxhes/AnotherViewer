@@ -218,7 +218,9 @@
                                     <TextBlock Text="(modified)" VerticalAlignment="Center" Margin="6,0,0,0" Foreground="{DynamicResource WarnTextBrush}" FontWeight="SemiBold"
                                                ToolTip="The filters, sort or columns differ from the selected view"
                                                Visibility="{Binding Analysis.IsModified, Converter={StaticResource BoolToVisibility}}"/>
-                                    <Button Content="Save as..." Width="75" Height="25" Margin="8,0,0,0" Command="{Binding Analysis.SaveViewAsCommand}"
+                                    <Button Content="Reset" Width="55" Height="25" Margin="8,0,0,0" Command="{Binding Analysis.ResetViewCommand}"
+                                            ToolTip="Put the filters, sort and columns back as saved in this view"/>
+                                    <Button Content="Save as..." Width="75" Height="25" Margin="6,0,0,0" Command="{Binding Analysis.SaveViewAsCommand}"
                                             ToolTip="Save the current filters, sort and columns as a view"/>
                                     <Button Content="Delete" Width="60" Height="25" Margin="6,0,0,0" Command="{Binding Analysis.DeleteViewCommand}"
                                             ToolTip="Delete the selected view (built-in views cannot be deleted)"/>
@@ -234,12 +236,18 @@
                                             </MenuItem.ItemContainerStyle>
                                         </MenuItem>
                                     </Menu>
-                                    <TextBlock Text="Search:" VerticalAlignment="Center" Margin="20,0,5,0"/>
-                                    <TextBox Width="150" Height="25" Text="{Binding Analysis.SearchText, UpdateSourceTrigger=PropertyChanged}"/>
-                                    <TextBlock Text="Min region sold/day:" VerticalAlignment="Center" Margin="20,0,5,0"/>
-                                    <TextBox Width="60" Height="25" Text="{Binding Analysis.MinSoldPerDay, UpdateSourceTrigger=LostFocus}"/>
-                                    <TextBlock Text="Min market value (gold):" VerticalAlignment="Center" Margin="20,0,5,0"/>
-                                    <TextBox Width="60" Height="25" Text="{Binding Analysis.MinMarketGold, UpdateSourceTrigger=LostFocus}"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Search:" VerticalAlignment="Center" Margin="20,0,5,0"/>
+                                        <TextBox Width="150" Height="25" Text="{Binding Analysis.SearchText, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Min region sold/day:" VerticalAlignment="Center" Margin="20,0,5,0"/>
+                                        <TextBox Width="60" Height="25" Text="{Binding Analysis.MinSoldPerDay, UpdateSourceTrigger=LostFocus}"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Min market value (gold):" VerticalAlignment="Center" Margin="20,0,5,0"/>
+                                        <TextBox Width="60" Height="25" Text="{Binding Analysis.MinMarketGold, UpdateSourceTrigger=LostFocus}"/>
+                                    </StackPanel>
                                     <CheckBox Content="Only profitable flips" VerticalAlignment="Center" Margin="20,0,0,0"
                                               IsChecked="{Binding Analysis.OnlyProfitable}"/>
                                     <CheckBox Content="Hide flagged" VerticalAlignment="Center" Margin="20,0,0,0"
