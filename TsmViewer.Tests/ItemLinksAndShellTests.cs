@@ -11,9 +11,9 @@ namespace TsmViewer.Tests
     public class ItemLinksTests
     {
         [Theory]
-        [InlineData("15510", "https://www.wowhead.com/item=15510")]
-        [InlineData("i:123", "https://www.wowhead.com/item=123")]
-        [InlineData("i:123::i1", "https://www.wowhead.com/item=123")]
+        [InlineData("15510", "https://www.wowhead.com/forever/item=15510")]
+        [InlineData("i:123", "https://www.wowhead.com/forever/item=123")]
+        [InlineData("i:123::i1", "https://www.wowhead.com/forever/item=123")]
         public void WowheadUrl_UsesTheBaseItemId(string key, string expected) =>
             Assert.Equal(expected, ItemLinks.WowheadUrl(key));
 
@@ -62,7 +62,7 @@ namespace TsmViewer.Tests
         {
             var shell = new FakeShell();
             Vm(shell).CopyItemLinkCommand.Execute(Row("15510"));
-            Assert.Equal(new[] { "https://www.wowhead.com/item=15510" }, shell.Copied);
+            Assert.Equal(new[] { "https://www.wowhead.com/forever/item=15510" }, shell.Copied);
         }
 
         [Fact]
@@ -70,7 +70,7 @@ namespace TsmViewer.Tests
         {
             var shell = new FakeShell();
             Vm(shell).OpenOnWowheadCommand.Execute(Row("i:123::i1"));
-            Assert.Equal(new[] { "https://www.wowhead.com/item=123" }, shell.Opened);
+            Assert.Equal(new[] { "https://www.wowhead.com/forever/item=123" }, shell.Opened);
         }
 
         [Fact]
