@@ -534,9 +534,9 @@ namespace TsmViewer.App
             ("Market Value", "marketValue", true),
             ("Historical", "historical", true),
             ("Region Market Value", "regionMarketValue", true),
-            // TODO verify scaling against the in-game TSM tooltip (plan §2.3); exported raw.
+            // Stored x 1000 by TSM; exported raw plus the scaled value the in-game tooltip shows
             ("Region Sold/Day", "regionSoldPerDay", false),
-            ("Region Sale %", "regionSalePercent", false),
+            ("Region Sale Rate", "regionSalePercent", false),
         };
 
         /// <summary>
@@ -558,6 +558,8 @@ namespace TsmViewer.App
                     csv.WriteField(col.Header);
                     if (col.IsPrice)
                         csv.WriteField(col.Header + " (gold)");
+                    else if (FieldCatalog.Divisor(col.Field) != 1.0)
+                        csv.WriteField(col.Header + " (scaled)");
                 }
                 csv.EndRecord();
 
@@ -573,6 +575,10 @@ namespace TsmViewer.App
                         if (col.IsPrice)
                             csv.WriteField(value.HasValue
                                 ? (value.Value / 10000.0).ToString("F4", System.Globalization.CultureInfo.InvariantCulture)
+                                : string.Empty);
+                        else if (FieldCatalog.Divisor(col.Field) != 1.0)
+                            csv.WriteField(value.HasValue
+                                ? (value.Value / FieldCatalog.Divisor(col.Field)).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)
                                 : string.Empty);
                     }
                     csv.EndRecord();
@@ -740,11 +746,12 @@ namespace TsmViewer.App
                 {
                     Field = kv.Key,
                     CopperValue = kv.Value?.ToString() ?? string.Empty,
-                    // Only price fields are copper; counts and the unverified sold/day and sale %
-                    // fields are shown as raw numbers (plan §2.3).
-                    FormattedValue = kv.Value.HasValue && FieldCatalog.IsPrice(kv.Key)
-                        ? PriceFormatter.Format(kv.Value.Value)
-                        : string.Empty
+                    // Prices as gold/silver/copper; sold/day and sale rate as TSM shows them (raw / 1000)
+                    FormattedValue = !kv.Value.HasValue ? string.Empty
+                        : FieldCatalog.IsPrice(kv.Key) ? PriceFormatter.Format(kv.Value.Value)
+                        : FieldCatalog.Divisor(kv.Key) != 1.0
+                            ? (kv.Value.Value / FieldCatalog.Divisor(kv.Key)).ToString("0.###")
+                            : string.Empty
                 })
                 .ToList();
             OverviewGrid.ItemsSource = overview;

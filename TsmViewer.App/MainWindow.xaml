@@ -104,8 +104,8 @@
                                     <DataGridTextColumn Header="Market Value" Binding="{Binding MarketValue, Converter={StaticResource PriceConverter}}" Width="110" SortMemberPath="MarketValue"/>
                                     <DataGridTextColumn Header="Historical" Binding="{Binding Historical, Converter={StaticResource PriceConverter}}" Width="110" SortMemberPath="Historical"/>
                                     <DataGridTextColumn Header="Region Market Value" Binding="{Binding RegionMarketValue, Converter={StaticResource PriceConverter}}" Width="140" SortMemberPath="RegionMarketValue"/>
-                                    <DataGridTextColumn Header="Region Sold/Day" Binding="{Binding RegionSoldPerDay}" Width="110" SortMemberPath="RegionSoldPerDay"/>
-                                    <DataGridTextColumn Header="Region Sale %" Binding="{Binding RegionSalePercent}" Width="100" SortMemberPath="RegionSalePercent"/>
+                                    <DataGridTextColumn Header="Region Sold/Day" Binding="{Binding RegionSoldPerDayText}" Width="110" SortMemberPath="RegionSoldPerDay"/>
+                                    <DataGridTextColumn Header="Region Sale Rate" Binding="{Binding RegionSaleRateText}" Width="100" SortMemberPath="RegionSalePercent"/>
                                 </DataGrid.Columns>
                             </DataGrid>
                         </Grid>

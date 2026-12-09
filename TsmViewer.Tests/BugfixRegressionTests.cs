@@ -112,10 +112,32 @@ namespace TsmViewer.Tests
             var lines = sw.ToString().Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
 
             Assert.Equal(3, n);
-            Assert.Equal("item_key,scope,field,download_time_utc,download_time_unix,value,value_gold", lines[0]);
+            Assert.Equal("item_key,scope,field,download_time_utc,download_time_unix,value,value_scaled", lines[0]);
             Assert.Contains("\"i:1,2\",Normal-Horde,minBuyout,2027-01-15T08:00:00Z,1800000000,12345,1.2345", lines[1]);
             Assert.Contains("\"i:1,2\",Forever-EU,regionMarketValue", lines[2]);              // catalog order: prices first
             Assert.Contains("numAuctions", lines[3]); Assert.EndsWith(",7,", lines[3]);        // counts have no gold value
+        }
+    }
+
+    public class RateScalingTests
+    {
+        [Theory]
+        [InlineData("regionSoldPerDay", 1000.0)]
+        [InlineData("regionSalePercent", 1000.0)]
+        [InlineData("minBuyout", 1.0)]
+        [InlineData("numAuctions", 1.0)]
+        public void Divisor_MatchesTsmTooltipUnits(string field, double expected) =>
+            Assert.Equal(expected, FieldCatalog.Divisor(field));
+
+        [Fact]
+        public void ItemRow_ShowsValuesLikeTheInGameTooltip()
+        {
+            // Giant Egg (12207) from AppData.lua: sale 653, sold/day 1907388 -> 0.653 and 1907.388
+            var row = new ItemRow("12207", new Dictionary<string, long?>
+                { ["regionSalePercent"] = 653, ["regionSoldPerDay"] = 1907388 });
+            Assert.Equal((653 / 1000.0).ToString("0.000"), row.RegionSaleRateText);
+            Assert.Equal((1907388 / 1000.0).ToString("0.###"), row.RegionSoldPerDayText);
+            Assert.Equal(string.Empty, new ItemRow("1", new Dictionary<string, long?>()).RegionSaleRateText);
         }
     }
 }

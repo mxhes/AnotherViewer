@@ -75,15 +75,23 @@ namespace TsmViewer.Core.Models
         /// </summary>
         public long? RegionMarketValue => GetValue("regionMarketValue");
 
-        /// <summary>
-        /// Region sales per day (raw value; scaling unverified, see plan §2.3)
-        /// </summary>
+        /// <summary>Region sales per day, raw as stored (TSM value x 1000); used for sorting.</summary>
         public long? RegionSoldPerDay => GetValue("regionSoldPerDay");
 
-        /// <summary>
-        /// Region sale percent (raw value; scaling unverified, see plan §2.3)
-        /// </summary>
+        /// <summary>Region sale rate, raw as stored (TSM value x 1000); used for sorting.</summary>
         public long? RegionSalePercent => GetValue("regionSalePercent");
+
+        /// <summary>Region average daily sold as TSM shows it in game (raw / 1000).</summary>
+        public string RegionSoldPerDayText => ScaledText("regionSoldPerDay", "0.###");
+
+        /// <summary>Region sale rate as TSM shows it in game (raw / 1000, e.g. 0.653).</summary>
+        public string RegionSaleRateText => ScaledText("regionSalePercent", "0.000");
+
+        private string ScaledText(string field, string format)
+        {
+            var v = GetValue(field);
+            return v.HasValue ? (v.Value / FieldCatalog.Divisor(field)).ToString(format) : string.Empty;
+        }
 
         private IItemNameProvider _itemNameProvider;
 

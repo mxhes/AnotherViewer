@@ -1,6 +1,6 @@
 # TSM Viewer: Current Status
 
-Replaces the earlier audit. Checked against the code on 2026-12-09. Build is clean, 104 tests pass. The app was launched and checked through UI Automation (load, realm, search, sort, details); it has not been checked visually (layout, resizing).
+Replaces the earlier audit. Checked against the code on 2026-12-09. Build is clean, 109 tests pass. The app was launched and checked through UI Automation (load, realm, search, sort, details); it has not been checked visually (layout, resizing).
 
 Stack (deliberate, see the plan §3): `net11.0`, WPF, `System.Data.SQLite`, OxyPlot, CsvHelper.
 
@@ -33,7 +33,7 @@ Stack (deliberate, see the plan §3): `net11.0`, WPF, `System.Data.SQLite`, OxyP
 |---|---|---|
 | 1 | Verify the UI by running it | Scrolling about 8k rows, sorting, realm switch, watcher refresh, chart with real history. Nothing here has been seen on screen. |
 | 2 | Item names: fill the gap | The WoW client cache (read-only) names about 46% of the items (3,659 of 7,959 on this machine); the rest show `Item <id>`. To cover everything, use Settings > Item Names CSV > **Download...** (fetches the ItemSparse table from wago.tools for your game build, after a confirmation, and saves a compact `id,name` CSV to `%APPDATA%\TsmViewer\item_names.csv`), or set the path of your own CSV manually. |
-| 3 | `regionSoldPerDay` and `regionSalePercent` scaling | Stored and exported raw. Needs checking against the in-game TSM tooltip before use. |
+| 3 | Rate scaling: exact match | `regionSoldPerDay` and `regionSalePercent` are shown as raw / 1000 (as in the TSM tooltip). Checked on 4 items: right magnitude on all, but the game's tooltip is 10-36% lower than the file, probably because the game loaded older data. Re-check after a full game restart. |
 | 4 | MVVM | All logic is in `MainWindow.xaml.cs`. `CommunityToolkit.Mvvm` is referenced but unused. Optional refactor. |
 
 ## Not started (your longer-term goals)

@@ -45,8 +45,15 @@ namespace TsmViewer.Core
         public static IReadOnlyList<string> DefaultChartFields { get; } =
             new[] { "minBuyout", "marketValue", "regionMarketValue" };
 
-        /// <summary>True for fields measured in copper (shown as gold); counts and the unverified rate fields are not.</summary>
+        /// <summary>True for fields measured in copper (shown as gold); counts and rates are not.</summary>
         public static bool IsPrice(string field) => Prices.Contains(field);
+
+        /// <summary>
+        /// TSM stores sold-per-day and sale rate multiplied by 1000 (in-game tooltip shows raw / 1000,
+        /// e.g. 653 is a sale rate of 0.653). Other fields are unscaled (divisor 1).
+        /// </summary>
+        public static double Divisor(string field) =>
+            field is "regionSoldPerDay" or "regionSalePercent" ? 1000.0 : 1.0;
 
         /// <summary>"marketValueRecent" becomes "Market Value Recent".</summary>
         public static string DisplayName(string field)
@@ -101,7 +108,7 @@ namespace TsmViewer.Core
                     continue;
 
                 bool isPrice = FieldCatalog.IsPrice(field);
-                double scale = isPrice ? 1.0 / 10000.0 : 1.0;
+                double scale = isPrice ? 1.0 / 10000.0 : 1.0 / FieldCatalog.Divisor(field);
 
                 List<ChartPoint> points;
                 ChartAxis axis;
