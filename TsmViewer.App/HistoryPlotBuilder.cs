@@ -26,14 +26,25 @@ namespace TsmViewer.App
             if (series.Count == 0)
                 return null;
 
-            var model = new PlotModel { Title = title };
-            model.Legends.Add(new Legend { LegendPosition = LegendPosition.TopLeft, LegendPlacement = LegendPlacement.Outside });
+            bool dark = ThemeManager.IsDark;
+            var text = dark ? OxyColor.FromRgb(0xE6, 0xE8, 0xEE) : OxyColor.FromRgb(0x1D, 0x23, 0x30);
+            var grid = dark ? OxyColor.FromAColor(48, OxyColors.White) : OxyColor.FromAColor(40, OxyColors.Black);
+            var model = new PlotModel
+            {
+                Title = title,
+                Background = OxyColors.Transparent,
+                PlotAreaBorderColor = OxyColor.FromAColor(90, text),
+                TextColor = text,
+                TitleColor = text
+            };
+            model.Legends.Add(new Legend { LegendPosition = LegendPosition.TopLeft, LegendPlacement = LegendPlacement.Outside, LegendTextColor = text });
             model.Axes.Add(new DateTimeAxis
             {
                 Position = AxisPosition.Bottom,
                 // null lets OxyPlot pick day or time labels to match the visible range
                 StringFormat = timeframe == HistoryTimeframe.Last24Hours ? "HH:mm" : null,
-                Title = "Snapshot time"
+                Title = "Snapshot time",
+                TextColor = text, TitleColor = text, TicklineColor = text, AxislineColor = text
             });
 
             bool hasGold = series.Any(s => s.Axis == ChartAxis.Gold);
@@ -48,7 +59,8 @@ namespace TsmViewer.App
                     Title = hasIndex ? "Index (first point = 100)" : "Gold",
                     StringFormat = hasIndex ? "0" : "0.####",
                     MajorGridlineStyle = LineStyle.Solid,
-                    MajorGridlineColor = OxyColor.FromAColor(40, OxyColors.Black)
+                    MajorGridlineColor = grid,
+                    TextColor = text, TitleColor = text, TicklineColor = text, AxislineColor = text
                 });
             if (hasCount)
                 model.Axes.Add(new LinearAxis
@@ -57,13 +69,15 @@ namespace TsmViewer.App
                     Key = "secondary",
                     Position = hasGold ? AxisPosition.Right : AxisPosition.Left,
                     Title = "Count / raw value",
-                    StringFormat = "0"
+                    StringFormat = "0",
+                    TextColor = text, TitleColor = text, TicklineColor = text, AxislineColor = text
                 });
 
             for (int i = 0; i < series.Count; i++)
             {
                 var s = series[i];
                 var color = SeriesColors[i % SeriesColors.Length];
+                if (dark && color.R == color.G && color.G == color.B && color.R < 0x80) color = OxyColor.FromRgb(0xE6, 0xE8, 0xEE);   // the near-black series would vanish
                 var line = new LineSeries
                 {
                     Title = s.Title + (s.Axis == ChartAxis.Count && hasGold ? " (right axis)" : string.Empty),

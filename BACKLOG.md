@@ -11,7 +11,6 @@ Agreed 2026-12-09. Not scheduled; pulled in when wanted.
 ## UI
 
 - Sparklines in the Analysis grid
-- Dark theme
 
 ## Optimizations and code quality
 

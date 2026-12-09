@@ -24,6 +24,8 @@ namespace TsmViewer.App
 
             SetupLogging();
             SettingsManager.LoadSettings();
+            ThemeManager.Attach(this);
+            ThemeManager.Apply(ThemeChoices.Parse(SettingsManager.CurrentSettings.Theme));
 
             HistoryStore? store = null;
             try
@@ -44,6 +46,13 @@ namespace TsmViewer.App
 
             _vm.PropertyChanged += OnViewModelPropertyChanged;
             _vm.Detail.ChartChanged += (_, _) => RedrawPlot();
+            ThemeManager.Changed += (_, _) =>
+            {
+                RedrawPlot();
+                // cells computed their colours (quality, up/down) from the old theme: rebuild them
+                foreach (var grid in new[] { ItemsDataGrid, AnalysisGrid, WatchlistGrid, AlertsGrid })
+                    grid.Items.Refresh();
+            };
             _vm.Analysis.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName is nameof(AnalysisViewModel.Rows) or nameof(AnalysisViewModel.SortPath) or nameof(AnalysisViewModel.SortDescending))

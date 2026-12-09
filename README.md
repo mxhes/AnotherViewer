@@ -72,3 +72,7 @@ The collector checks the rules after every snapshot, so it must be running (see 
 ## Analysis views
 
 A **view** is a named setup of the Analysis tab: the filters (min sold/day, min market value, only profitable, hide flagged, class), the sort and which columns are shown. Pick one from the **View** dropdown to apply all of it at once; "(modified)" appears when you have changed something since. **Save as...** stores the current setup under a name (saving over one of your own views asks first), **Delete** removes one of yours, and **Columns** shows or hides columns (the Name column is always shown). Built-in examples: *Default*, *Quick flips*, *High volume* and *Dips*; they cannot be changed or deleted. Your views and the last one used are kept in `%APPDATA%\TsmViewer\settings.json`; search text and the realm are not part of a view.
+
+## Themes and colours
+
+**Settings > Theme** switches between Light, Dark and Follow Windows (the default); the choice previews straight away and Cancel undoes it. Prices are drawn as gold, silver and copper in their own colours, item names keep their quality colour (lightened on the dark theme), and gains and losses in the Analysis grid are green and red. The colours live in `TsmViewer.App/Themes/Light.xaml` and `Dark.xaml`; the control styles in `Controls.xaml` read them, so a new theme is one more dictionary.

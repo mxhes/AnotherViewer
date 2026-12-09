@@ -13,12 +13,18 @@ namespace TsmViewer.App.Converters
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
             var hex = ItemQuality.ColorHex(value as int?);
+            // Common quality (and unknown): the theme's own text colour, so it stays readable on dark
             if (hex == null)
-                return DependencyProperty.UnsetValue;
-            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+                return Application.Current?.TryFindResource("TextBrush") ?? DependencyProperty.UnsetValue;
+            var color = (Color)ColorConverter.ConvertFromString(hex);
+            if (ThemeManager.IsDark)
+                color = Color.FromRgb(Mix(color.R), Mix(color.G), Mix(color.B));   // lift the dark quality colours off a dark background
+            var brush = new SolidColorBrush(color);
             brush.Freeze();
             return brush;
         }
+
+        private static byte Mix(byte c) => (byte)(c + (255 - c) * 0.35);
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
             throw new NotSupportedException();
