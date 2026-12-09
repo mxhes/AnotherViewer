@@ -81,6 +81,16 @@ namespace TsmViewer.Tests
         }
 
         [Fact]
+        public void ItemQuality_ColorHex_ForKnownQualities_AndNullForUnknown()
+        {
+            Assert.Equal("#0070DD", ItemQuality.ColorHex(3));
+            Assert.Equal("#A335EE", ItemQuality.ColorHex(4));
+            Assert.Null(ItemQuality.ColorHex(null));
+            Assert.Null(ItemQuality.ColorHex(1));      // common items keep the normal text colour
+            Assert.Null(ItemQuality.ColorHex(42));
+        }
+
+        [Fact]
         public void ItemClasses_NameOfKnownAndUnknown()
         {
             Assert.Equal("Weapon", ItemClasses.NameOf(2));

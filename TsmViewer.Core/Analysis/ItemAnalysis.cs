@@ -28,6 +28,8 @@ namespace TsmViewer.Core.Analysis
     {
         public string Name => Item.Name;
         public string ItemKey => Item.ItemKey;
+        public int? ClassId => Item.ClassId;
+        public int? Quality => Item.Quality;
 
         /// <summary>Comma-separated flag names for display; empty when nothing is flagged.</summary>
         public string FlagsText => Flags == AnalysisFlags.None ? string.Empty : Flags.ToString();
@@ -144,7 +146,8 @@ namespace TsmViewer.Core.Analysis
         long MinMarketValueCopper = 0,
         bool OnlyProfitable = false,
         string Search = "",
-        bool HideFlagged = false)
+        bool HideFlagged = false,
+        int? ClassId = null)
     {
         public IEnumerable<ItemAnalysis> Apply(IEnumerable<ItemAnalysis> rows)
         {
@@ -155,6 +158,7 @@ namespace TsmViewer.Core.Analysis
                 if (MinMarketValueCopper > 0 && (row.MarketValue ?? 0) < MinMarketValueCopper) continue;
                 if (OnlyProfitable && (row.FlipProfit ?? 0) <= 0) continue;
                 if (HideFlagged && row.IsHidden) continue;
+                if (ClassId.HasValue && row.ClassId != ClassId) continue;
                 if (text.Length > 0 &&
                     !row.Name.Contains(text, StringComparison.OrdinalIgnoreCase) &&
                     !row.ItemKey.Contains(text, StringComparison.OrdinalIgnoreCase)) continue;

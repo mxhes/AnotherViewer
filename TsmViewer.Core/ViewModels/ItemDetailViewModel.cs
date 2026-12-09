@@ -137,6 +137,13 @@ namespace TsmViewer.Core.ViewModels
                             : string.Empty
                 })
                 .ToList();
+            if (item.VendorSellPrice is long vendor)
+                Overview = Overview.Append(new FieldOverviewRow
+                {
+                    Field = "Vendor price",
+                    CopperValue = vendor.ToString(),
+                    FormattedValue = PriceFormatter.Format(vendor)
+                }).ToList();
 
             // Raw tab: the dataset tags and download times that fed this row
             var raw = new StringBuilder();

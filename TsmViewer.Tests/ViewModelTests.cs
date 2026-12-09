@@ -133,6 +133,90 @@ namespace TsmViewer.Tests
             Assert.False(vm.SortBy("NotAColumn"));
         }
 
+        private static ItemRow MetaRow(string key, string scope, string name, int cls)
+        {
+            var r = Row(key, scope, 100, name);
+            r.Meta = new ItemMeta(2, cls, 0, 10);
+            return r;
+        }
+
+        [Fact]
+        public void Detail_ShowsVendorPriceWhenKnown()
+        {
+            var detail = new ItemDetailViewModel(null, _dialogs, null);
+            detail.Show(MetaRow("1", "Realm-A", "Iron Sword", 2));
+            var line = detail.Overview.Single(o => o.Field == "Vendor price");
+            Assert.Equal("10", line.CopperValue);
+            Assert.Equal("10c", line.FormattedValue);
+
+            detail.Show(Row("2", "Realm-A", 5, "No Meta"));
+            Assert.DoesNotContain(detail.Overview, o => o.Field == "Vendor price");
+        }
+
+        [Fact]
+        public async Task SelectedClass_FiltersItemTable()
+        {
+            _loader.Handler = _ => Task.FromResult(Result(new[]
+            {
+                MetaRow("1", "Realm-A", "Iron Sword", 2), MetaRow("2", "Realm-A", "Copper Bar", 7), MetaRow("3", "Realm-A", "Plate Helm", 4),
+            }));
+            var vm = Vm();
+            await vm.LoadAsync(FakeFile(), true);
+
+            Assert.True(vm.HasMeta);
+            Assert.Equal(3, vm.FilteredItems.Count);
+            vm.SelectedClass = vm.ClassChoices.First(c => c.Id == 7);
+            Assert.Equal(new[] { "2" }, vm.FilteredItems.Select(i => i.ItemKey));
+            vm.SelectedClass = vm.ClassChoices[0];
+            Assert.Equal(3, vm.FilteredItems.Count);
+        }
+
+        [Fact]
+        public async Task ClassChoices_OnlyContainsPresentClasses_AndAll()
+        {
+            _loader.Handler = _ => Task.FromResult(Result(new[] { MetaRow("1", "Realm-A", "A", 7), MetaRow("2", "Realm-A", "B", 2), MetaRow("3", "Realm-A", "C", 7) }));
+            var vm = Vm();
+            await vm.LoadAsync(FakeFile(), true);
+
+            Assert.Equal(new int?[] { null, 2, 7 }, vm.ClassChoices.Select(c => c.Id));
+            Assert.Equal("All classes", vm.ClassChoices[0].Name);
+            Assert.Equal("Weapon", vm.ClassChoices[1].Name);
+        }
+
+        [Fact]
+        public async Task NoMeta_HasMetaFalse_NoFilterEffect()
+        {
+            _loader.Handler = _ => Task.FromResult(Result(Sample()));
+            var vm = Vm();
+            await vm.LoadAsync(FakeFile(), true);
+
+            Assert.False(vm.HasMeta);
+            Assert.Single(vm.ClassChoices);
+            Assert.Equal(3, vm.FilteredItems.Count);
+        }
+
+        [Fact]
+        public async Task SelectedClass_SurvivesReload_AndResetsWhenTheClassVanishes()
+        {
+            var withWeapon = new[] { MetaRow("1", "Realm-A", "Iron Sword", 2), MetaRow("2", "Realm-A", "Copper Bar", 7) };
+            var withoutWeapon = new[] { MetaRow("2", "Realm-A", "Copper Bar", 7) };
+            var data = withWeapon;
+            _loader.Handler = _ => Task.FromResult(Result(data));
+            var vm = Vm();
+            var file = FakeFile();
+            await vm.LoadAsync(file, true);
+
+            vm.SelectedClass = vm.ClassChoices.First(c => c.Id == 2);
+            await vm.LoadAsync(file, true);
+            Assert.Equal(2, vm.SelectedClass!.Id);
+            Assert.Equal(new[] { "1" }, vm.FilteredItems.Select(i => i.ItemKey));
+
+            data = withoutWeapon;
+            await vm.LoadAsync(file, true);
+            Assert.Null(vm.SelectedClass!.Id);
+            Assert.Single(vm.FilteredItems);
+        }
+
         [Fact]
         public async Task RequestDuringLoad_IsQueuedNotDropped()
         {

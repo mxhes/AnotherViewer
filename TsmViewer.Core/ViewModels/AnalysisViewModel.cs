@@ -48,6 +48,8 @@ namespace TsmViewer.Core.ViewModels
         private double _minMarketGold = 1;
         private bool _onlyProfitable = true;
         private bool _hideFlagged = true;
+        private IReadOnlyList<ClassChoice> _classChoices = new[] { ClassChoice.All };
+        private ClassChoice _selectedClass = ClassChoice.All;
         private string _searchText = string.Empty;
         private string? _sortPath = "FlipProfit";
         private bool _sortDescending = true;
@@ -74,6 +76,13 @@ namespace TsmViewer.Core.ViewModels
         public bool OnlyProfitable { get => _onlyProfitable; set { if (SetProperty(ref _onlyProfitable, value)) ApplyFilter(); } }
         /// <summary>Hides items flagged as thin, spiking or inflated (see <see cref="AnalysisFlags"/>).</summary>
         public bool HideFlagged { get => _hideFlagged; set { if (SetProperty(ref _hideFlagged, value)) ApplyFilter(); } }
+        public bool HasMeta => _classChoices.Count > 1;
+        public IReadOnlyList<ClassChoice> ClassChoices { get => _classChoices; private set { if (SetProperty(ref _classChoices, value)) OnPropertyChanged(nameof(HasMeta)); } }
+        public ClassChoice? SelectedClass
+        {
+            get => _selectedClass;
+            set { if (value != null && SetProperty(ref _selectedClass, value)) ApplyFilter(); }
+        }
         public string SearchText { get => _searchText; set { if (SetProperty(ref _searchText, value ?? string.Empty)) _searchDebounce.Trigger(); } }
 
         /// <summary>Recomputes the indicators for the given realm's items off the UI thread.</summary>
@@ -89,6 +98,11 @@ namespace TsmViewer.Core.ViewModels
                     return;   // a newer request superseded this one
 
                 _all = analysed;
+                var choices = ClassChoice.Build(analysed.Select(a => a.ClassId));
+                var keep = choices.FirstOrDefault(c => c.Id == _selectedClass.Id) ?? ClassChoice.All;
+                ClassChoices = choices;
+                _selectedClass = keep;
+                OnPropertyChanged(nameof(SelectedClass));   // always: the combo box clears its selection when the list is replaced
                 var withHistory = analysed.Count(a => a.Stats is { Count: >= PriceStats.MinSamples });
                 var span = analysed.Where(a => a.Stats != null).Select(a => a.Stats!.SpanHours).DefaultIfEmpty(0).Max();
                 Status = withHistory == 0
@@ -116,7 +130,8 @@ namespace TsmViewer.Core.ViewModels
                 MinMarketValueCopper: (long)(_minMarketGold * 10000),
                 OnlyProfitable: _onlyProfitable,
                 Search: _searchText,
-                HideFlagged: _hideFlagged);
+                HideFlagged: _hideFlagged,
+                ClassId: _selectedClass.Id);
             Rows = Sort(filter.Apply(_all)).ToList();
         }
 

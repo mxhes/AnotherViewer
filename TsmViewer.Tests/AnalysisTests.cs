@@ -218,6 +218,46 @@ namespace TsmViewer.Tests
             Assert.False(vm.IsBusy);
         }
 
+        private static ItemRow ItemWithClass(string key, int cls)
+        {
+            var row = ItemWithAuctions(key, 8000, 100000, null, 50000, 20);
+            row.Meta = new ItemMeta(3, cls, 0, 5);
+            return row;
+        }
+
+        [Fact]
+        public void AnalysisFilter_ClassId_FiltersRows()
+        {
+            var rows = new[]
+            {
+                AnalysisEngine.Analyze(ItemWithClass("a", 2), null),
+                AnalysisEngine.Analyze(ItemWithClass("b", 7), null),
+                AnalysisEngine.Analyze(Item("c", 8000, 100000, null, 50000), null),   // no metadata
+            };
+            Assert.Equal(new[] { "b" }, new AnalysisFilter(ClassId: 7).Apply(rows).Select(r => r.ItemKey));
+            Assert.Equal(3, new AnalysisFilter().Apply(rows).Count());
+            Assert.Equal(3, rows[0].Quality);
+        }
+
+        [Fact]
+        public async Task ViewModel_ClassChoicesAndSelectedClass_FilterRows()
+        {
+            var vm = NewVm();
+            await vm.UpdateAsync(new[] { ItemWithClass("a", 2), ItemWithClass("b", 7) }, "Realm-A");
+
+            Assert.True(vm.HasMeta);
+            Assert.Equal(new int?[] { null, 2, 7 }, vm.ClassChoices.Select(c => c.Id));
+            vm.SelectedClass = vm.ClassChoices.First(c => c.Id == 2);
+            Assert.Equal(new[] { "a" }, vm.Rows.Select(r => r.ItemKey));
+
+            await vm.UpdateAsync(new[] { ItemWithClass("a", 2), ItemWithClass("b", 7) }, "Realm-A");   // refresh keeps the choice
+            Assert.Equal(2, vm.SelectedClass!.Id);
+            Assert.Equal(new[] { "a" }, vm.Rows.Select(r => r.ItemKey));
+
+            await vm.UpdateAsync(new[] { ItemWithClass("b", 7) }, "Realm-A");                         // class vanished: back to All
+            Assert.Null(vm.SelectedClass!.Id);
+        }
+
         private static ItemRow ItemKeyed(string key) => Item(key, 1, 1);
 
         private static AnalysisViewModel NewVm()
