@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using TsmViewer.Core.Analysis;
 using TsmViewer.Core.Models;
@@ -54,12 +55,169 @@ namespace TsmViewer.Core.ViewModels
         private string? _sortPath = "FlipProfit";
         private bool _sortDescending = true;
 
-        public AnalysisViewModel(HistoryStore? store, ILogger? logger = null, Func<DateTimeOffset>? clock = null)
+        private readonly IAnalysisViewStore _viewStore;
+        private readonly IUserDialogs? _dialogs;
+        private readonly List<AnalysisView> _userViews;
+        private readonly HashSet<string> _hidden = new(StringComparer.Ordinal);
+        private IReadOnlyList<AnalysisView> _views = Array.Empty<AnalysisView>();
+        private AnalysisView _selectedView;
+
+        public AnalysisViewModel(HistoryStore? store, ILogger? logger = null, Func<DateTimeOffset>? clock = null,
+            IAnalysisViewStore? viewStore = null, IUserDialogs? dialogs = null)
         {
             _store = store;
             _logger = logger;
             _clock = clock ?? (() => DateTimeOffset.UtcNow);
             _searchDebounce = new Debouncer(TimeSpan.FromMilliseconds(200), ApplyFilter);
+            _viewStore = viewStore ?? new MemoryAnalysisViewStore();
+            _dialogs = dialogs;
+
+            ColumnChoices = AnalysisColumns.All.Select(c => new ColumnChoice(c.Id, c.Header, OnColumnToggled)).ToList();
+            SaveViewAsCommand = new RelayCommand(SaveViewAs);
+            DeleteViewCommand = new RelayCommand(DeleteView, () => CanDeleteView);
+
+            var state = _viewStore.Load();
+            _userViews = state.UserViews.ToList();
+            _views = BuildViews();
+            _selectedView = _views.FirstOrDefault(v => string.Equals(v.Name, state.LastView, StringComparison.OrdinalIgnoreCase))
+                            ?? AnalysisViews.Default;
+            ApplyView(_selectedView);
+        }
+
+        // ---------- views ----------
+
+        /// <summary>The built-in views followed by the user's own.</summary>
+        public IReadOnlyList<AnalysisView> Views { get => _views; private set => SetProperty(ref _views, value); }
+
+        /// <summary>Choosing a view applies its filters, sort and columns together and remembers it as the last used.</summary>
+        public AnalysisView SelectedView
+        {
+            get => _selectedView;
+            set
+            {
+                if (value == null) return;
+                _selectedView = value;
+                OnPropertyChanged(nameof(SelectedView));
+                ApplyView(value);
+                RaiseViewStateChanged();
+                PersistViews();
+            }
+        }
+
+        /// <summary>True while the current filters/sort/columns differ from the selected view.</summary>
+        public bool IsModified => ComputeModified();
+
+        public bool CanDeleteView => _userViews.Any(v => ReferenceEquals(v, _selectedView));
+
+        public IReadOnlyList<ColumnChoice> ColumnChoices { get; }
+        public IReadOnlySet<string> HiddenColumns => _hidden;
+        public event EventHandler? ColumnsChanged;
+
+        public IRelayCommand SaveViewAsCommand { get; }
+        public IRelayCommand DeleteViewCommand { get; }
+
+        /// <summary>The current filters, sort and hidden columns as a view with the given name.</summary>
+        public AnalysisView CurrentSetup(string name) => new(
+            name, _minSoldPerDay, _minMarketGold, _onlyProfitable, _hideFlagged, _selectedClass.Id,
+            _sortPath ?? "FlipProfit", _sortDescending,
+            AnalysisColumns.All.Where(c => _hidden.Contains(c.Id)).Select(c => c.Id).ToList());
+
+        private IReadOnlyList<AnalysisView> BuildViews() => AnalysisViews.BuiltIn.Concat(_userViews).ToList();
+
+        private void ApplyView(AnalysisView view)
+        {
+            SetProperty(ref _minSoldPerDay, view.MinSoldPerDay, nameof(MinSoldPerDay));
+            SetProperty(ref _minMarketGold, view.MinMarketGold, nameof(MinMarketGold));
+            SetProperty(ref _onlyProfitable, view.OnlyProfitable, nameof(OnlyProfitable));
+            SetProperty(ref _hideFlagged, view.HideFlagged, nameof(HideFlagged));
+
+            _sortPath = view.SortPath;
+            _sortDescending = view.SortDescending;
+            OnPropertyChanged(nameof(SortPath));
+            OnPropertyChanged(nameof(SortDescending));
+
+            // A class that is not known yet (no data loaded) is kept until the analysis has run; once data
+            // is loaded and does not contain it, the view falls back to all classes.
+            var wanted = view.ClassId;
+            var found = wanted == null ? null : _classChoices.FirstOrDefault(c => c.Id == wanted);
+            _selectedClass = wanted == null ? ClassChoice.All
+                : found ?? (_all.Count == 0 ? new ClassChoice(wanted, ItemClasses.NameOf(wanted.Value)) : ClassChoice.All);
+            OnPropertyChanged(nameof(SelectedClass));
+
+            _hidden.Clear();
+            foreach (var id in view.HiddenColumns)
+                _hidden.Add(id);
+            foreach (var choice in ColumnChoices)
+                choice.SetVisibleQuietly(!_hidden.Contains(choice.Id));
+            ColumnsChanged?.Invoke(this, EventArgs.Empty);
+            ApplyFilter();
+        }
+
+        private bool ComputeModified()
+        {
+            var view = _selectedView;
+            var current = CurrentSetup(view.Name);
+            var viewClass = view.ClassId;
+            // A class the loaded data does not contain was dropped on purpose (the view fell back to "all classes"):
+            // that is not a change by the user, but picking some other class afterwards is
+            if (viewClass != null && _all.Count > 0 && !_classChoices.Any(c => c.Id == viewClass))
+                viewClass = ClassChoice.All.Id;
+            return !current.SameSetup(view with { ClassId = viewClass });
+        }
+
+        private void OnColumnToggled(string id, bool visible)
+        {
+            if (visible) _hidden.Remove(id); else _hidden.Add(id);
+            ColumnsChanged?.Invoke(this, EventArgs.Empty);
+            OnPropertyChanged(nameof(IsModified));
+        }
+
+        private void RaiseViewStateChanged()
+        {
+            OnPropertyChanged(nameof(IsModified));
+            OnPropertyChanged(nameof(CanDeleteView));
+            DeleteViewCommand.NotifyCanExecuteChanged();
+        }
+
+        private void PersistViews()
+        {
+            try { _viewStore.Save(new AnalysisViewState(_userViews.ToList(), _selectedView.Name)); }
+            catch (Exception ex) { _logger?.LogWarning(ex, "Could not save the analysis views"); }
+        }
+
+        private void SaveViewAs()
+        {
+            if (_dialogs == null) return;
+
+            var initial = CanDeleteView ? _selectedView.Name : string.Empty;
+            var typed = _dialogs.PromptText("Name for this view:", "Save view", initial);
+            if (typed == null) return;
+
+            if (!AnalysisViews.ValidateName(typed, _userViews, out var name, out var error))
+            {
+                _dialogs.Warning(error!, "Save view");
+                return;
+            }
+
+            int existing = _userViews.FindIndex(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (existing >= 0 && !_dialogs.Confirm($"Replace the view \"{_userViews[existing].Name}\" with the current setup?", "Save view"))
+                return;
+
+            var view = CurrentSetup(name);
+            if (existing >= 0) _userViews[existing] = view; else _userViews.Add(view);
+            Views = BuildViews();
+            _selectedView = Views[AnalysisViews.BuiltIn.Count + (existing >= 0 ? existing : _userViews.Count - 1)];
+            OnPropertyChanged(nameof(SelectedView));
+            RaiseViewStateChanged();
+            PersistViews();
+        }
+
+        private void DeleteView()
+        {
+            if (!CanDeleteView) return;
+            _userViews.RemoveAll(v => ReferenceEquals(v, _selectedView));
+            Views = BuildViews();
+            SelectedView = Views[0];   // applies Default and stores it as the last used view
         }
 
         public void Dispose() => _searchDebounce.Dispose();
@@ -139,6 +297,7 @@ namespace TsmViewer.Core.ViewModels
                 HideFlagged: _hideFlagged,
                 ClassId: _selectedClass.Id);
             Rows = Sort(filter.Apply(_all)).ToList();
+            OnPropertyChanged(nameof(IsModified));
         }
 
         /// <summary>Same column toggles the direction; a new numeric column sorts descending first (best values on top).</summary>

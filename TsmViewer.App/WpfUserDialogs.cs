@@ -58,6 +58,36 @@ namespace TsmViewer.App
             return dialog.ShowDialog() == true ? list.SelectedItem as string : null;
         }
 
+        public string? PromptText(string prompt, string title, string initial)
+        {
+            var label = new TextBlock { Text = prompt, Margin = new Thickness(12, 12, 12, 4) };
+            var box = new TextBox { Text = initial, Margin = new Thickness(12, 0, 12, 8) };
+            var ok = new Button { Content = "OK", Width = 80, IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
+            var cancel = new Button { Content = "Cancel", Width = 80, IsCancel = true };
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(12, 0, 12, 12) };
+            buttons.Children.Add(ok);
+            buttons.Children.Add(cancel);
+            var panel = new StackPanel();
+            panel.Children.Add(label);
+            panel.Children.Add(box);
+            panel.Children.Add(buttons);
+
+            var dialog = new Window
+            {
+                Title = title,
+                Width = 360,
+                SizeToContent = SizeToContent.Height,
+                ResizeMode = ResizeMode.NoResize,
+                Content = panel,
+                Owner = Owner,
+                WindowStartupLocation = Owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen
+            };
+            ok.Click += (_, _) => dialog.DialogResult = true;
+            dialog.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
+
+            return dialog.ShowDialog() == true ? box.Text : null;
+        }
+
         public bool ShowSettings()
         {
             var dialog = new SettingsDialog { Owner = Owner };

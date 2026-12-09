@@ -54,7 +54,7 @@ namespace TsmViewer.Core.ViewModels
         private bool _sortDescending;
 
         public MainViewModel(IItemDataLoader loader, IUserDialogs dialogs, HistoryStore? store, ILogger? logger = null,
-            TimeSpan? searchDelay = null, TimeSpan? watchDelay = null, ICollectorProbe? collectorProbe = null, IShellActions? shell = null)
+            TimeSpan? searchDelay = null, TimeSpan? watchDelay = null, ICollectorProbe? collectorProbe = null, IShellActions? shell = null, IAnalysisViewStore? analysisViewStore = null)
         {
             _loader = loader;
             _shell = shell ?? new NoShellActions();
@@ -62,7 +62,7 @@ namespace TsmViewer.Core.ViewModels
             _dialogs = dialogs;
             _logger = logger;
             Detail = new ItemDetailViewModel(store, dialogs, logger);
-            Analysis = new AnalysisViewModel(store, logger);
+            Analysis = new AnalysisViewModel(store, logger, viewStore: analysisViewStore, dialogs: dialogs);
             Watchlist = new WatchlistViewModel(store, logger);
             Alerts = new AlertsViewModel(store, logger);
             CopyItemNameCommand = new RelayCommand<ItemRow>(

@@ -93,6 +93,17 @@ namespace TsmViewer.Core
         public bool ToastsEnabled { get; set; } = true;
 
         /// <summary>
+        /// The user's saved Analysis views. Kept as raw JSON so that one damaged entry cannot make the whole
+        /// settings file fail to load (see <see cref="ViewModels.SettingsAnalysisViewStore"/>).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonConverter(typeof(LenientElementListConverter))]
+        public System.Collections.Generic.List<System.Text.Json.JsonElement> AnalysisViews { get; set; } = new();
+
+        /// <summary>Name of the Analysis view used last; empty = the default view.</summary>
+        [System.Text.Json.Serialization.JsonConverter(typeof(LenientStringConverter))]
+        public string LastAnalysisView { get; set; } = string.Empty;
+
+        /// <summary>
         /// Days of history kept at full resolution (older points are thinned to one per day)
         /// </summary>
         public int HistoryFullResolutionDays { get; set; } = 7;

@@ -37,8 +37,10 @@ namespace TsmViewer.App
                     MessageBoxButton.OK, MessageBoxImage.Warning);
             }
 
-            _vm = new MainViewModel(new ItemDataLoader(store, _logger), new WpfUserDialogs(), store, _logger, shell: new WpfShellActions(_logger));
+            _vm = new MainViewModel(new ItemDataLoader(store, _logger), new WpfUserDialogs(), store, _logger, shell: new WpfShellActions(_logger), analysisViewStore: new SettingsAnalysisViewStore());
             DataContext = _vm;
+            _vm.Analysis.ColumnsChanged += (_, _) => ApplyAnalysisColumnVisibility();
+            ApplyAnalysisColumnVisibility();
 
             _vm.PropertyChanged += OnViewModelPropertyChanged;
             _vm.Detail.ChartChanged += (_, _) => RedrawPlot();
@@ -64,6 +66,19 @@ namespace TsmViewer.App
             alertTimer.Start();
             Closed += (_, _) => { alertTimer.Stop(); _vm.Dispose(); };
             Loaded += async (_, _) => await _vm.InitializeAsync();
+        }
+
+        /// <summary>Shows or hides the Analysis grid's columns as the current view says (the Name column is always shown).</summary>
+        private void ApplyAnalysisColumnVisibility()
+        {
+            foreach (var column in AnalysisGrid.Columns)
+            {
+                // By header, not SortMemberPath: WPF fills that in from the binding for columns that declare none (Flags)
+                var id = AnalysisColumns.IdForHeader(column.Header as string);
+                column.Visibility = id != null && _vm.Analysis.HiddenColumns.Contains(id)
+                    ? Visibility.Collapsed
+                    : Visibility.Visible;
+            }
         }
 
         private void AlertsBanner_Click(object sender, RoutedEventArgs e) => AlertsTab.IsSelected = true;
