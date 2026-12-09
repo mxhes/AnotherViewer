@@ -51,6 +51,7 @@ namespace AnotherViewer.Core.ViewModels
         private bool _hideFlagged = true;
         private IReadOnlyList<ClassChoice> _classChoices = new[] { ClassChoice.All };
         private ClassChoice _selectedClass = ClassChoice.All;
+        private bool _userPickedClass;   // false while the class just follows the selected view
         private string _searchText = string.Empty;
         private string? _sortPath = "FlipProfit";
         private bool _sortDescending = true;
@@ -75,6 +76,7 @@ namespace AnotherViewer.Core.ViewModels
             ColumnChoices = AnalysisColumns.All.Select(c => new ColumnChoice(c.Id, c.Header, OnColumnToggled)).ToList();
             SaveViewAsCommand = new RelayCommand(SaveViewAs);
             DeleteViewCommand = new RelayCommand(DeleteView, () => CanDeleteView);
+            ResetViewCommand = new RelayCommand(ResetView, () => IsModified);
 
             var state = _viewStore.Load();
             _userViews = state.UserViews.ToList();
@@ -115,6 +117,8 @@ namespace AnotherViewer.Core.ViewModels
 
         public IRelayCommand SaveViewAsCommand { get; }
         public IRelayCommand DeleteViewCommand { get; }
+        /// <summary>Puts the selected view back as saved (re-picking the same view in the list does nothing).</summary>
+        public IRelayCommand ResetViewCommand { get; }
 
         /// <summary>The current filters, sort and hidden columns as a view with the given name.</summary>
         public AnalysisView CurrentSetup(string name) => new(
@@ -140,6 +144,7 @@ namespace AnotherViewer.Core.ViewModels
             // is loaded and does not contain it, the view falls back to all classes.
             var wanted = view.ClassId;
             var found = wanted == null ? null : _classChoices.FirstOrDefault(c => c.Id == wanted);
+            _userPickedClass = false;
             _selectedClass = wanted == null ? ClassChoice.All
                 : found ?? (_all.Count == 0 ? new ClassChoice(wanted, ItemClasses.NameOf(wanted.Value)) : ClassChoice.All);
             OnPropertyChanged(nameof(SelectedClass));
@@ -170,6 +175,13 @@ namespace AnotherViewer.Core.ViewModels
             if (visible) _hidden.Remove(id); else _hidden.Add(id);
             ColumnsChanged?.Invoke(this, EventArgs.Empty);
             OnPropertyChanged(nameof(IsModified));
+            ResetViewCommand.NotifyCanExecuteChanged();
+        }
+
+        private void ResetView()
+        {
+            ApplyView(_selectedView);
+            RaiseViewStateChanged();
         }
 
         private void RaiseViewStateChanged()
@@ -177,6 +189,7 @@ namespace AnotherViewer.Core.ViewModels
             OnPropertyChanged(nameof(IsModified));
             OnPropertyChanged(nameof(CanDeleteView));
             DeleteViewCommand.NotifyCanExecuteChanged();
+            ResetViewCommand.NotifyCanExecuteChanged();
         }
 
         private void PersistViews()
@@ -215,6 +228,8 @@ namespace AnotherViewer.Core.ViewModels
         private void DeleteView()
         {
             if (!CanDeleteView) return;
+            if (_dialogs != null && !_dialogs.Confirm($"Delete the view \"{_selectedView.Name}\"?", "Delete view"))
+                return;
             _userViews.RemoveAll(v => ReferenceEquals(v, _selectedView));
             Views = BuildViews();
             SelectedView = Views[0];   // applies Default and stores it as the last used view
@@ -235,8 +250,8 @@ namespace AnotherViewer.Core.ViewModels
         public bool SortDescending => _sortDescending;
 
         /// <summary>Region sales per day below which an item is treated as too illiquid to flip.</summary>
-        public double MinSoldPerDay { get => _minSoldPerDay; set { if (SetProperty(ref _minSoldPerDay, value)) ApplyFilter(); } }
-        public double MinMarketGold { get => _minMarketGold; set { if (SetProperty(ref _minMarketGold, value)) ApplyFilter(); } }
+        public double MinSoldPerDay { get => _minSoldPerDay; set { if (SetProperty(ref _minSoldPerDay, AnalysisViews.CleanAmount(value))) ApplyFilter(); } }
+        public double MinMarketGold { get => _minMarketGold; set { if (SetProperty(ref _minMarketGold, AnalysisViews.CleanAmount(value))) ApplyFilter(); } }
         public bool OnlyProfitable { get => _onlyProfitable; set { if (SetProperty(ref _onlyProfitable, value)) ApplyFilter(); } }
         /// <summary>Hides items flagged as thin, spiking or inflated (see <see cref="AnalysisFlags"/>).</summary>
         public bool HideFlagged { get => _hideFlagged; set { if (SetProperty(ref _hideFlagged, value)) ApplyFilter(); } }
@@ -245,7 +260,7 @@ namespace AnotherViewer.Core.ViewModels
         public ClassChoice? SelectedClass
         {
             get => _selectedClass;
-            set { if (value != null && SetProperty(ref _selectedClass, value)) ApplyFilter(); }
+            set { if (value != null && SetProperty(ref _selectedClass, value)) { _userPickedClass = true; ApplyFilter(); } }
         }
         public string SearchText { get => _searchText; set { if (SetProperty(ref _searchText, value ?? string.Empty)) _searchDebounce.Trigger(); } }
 
@@ -263,7 +278,9 @@ namespace AnotherViewer.Core.ViewModels
 
                 _all = analysed;
                 var choices = ClassChoice.Build(analysed.Select(a => a.ClassId));
-                var keep = choices.FirstOrDefault(c => c.Id == _selectedClass.Id) ?? ClassChoice.All;
+                // Follow the view's class until the user picks one themselves, so a realm without it only hides it for now
+                var wantedClass = _userPickedClass ? _selectedClass.Id : _selectedView.ClassId;
+                var keep = choices.FirstOrDefault(c => c.Id == wantedClass) ?? ClassChoice.All;
                 ClassChoices = choices;
                 _selectedClass = keep;
                 OnPropertyChanged(nameof(SelectedClass));   // always: the combo box clears its selection when the list is replaced

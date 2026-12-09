@@ -104,6 +104,13 @@ namespace AnotherViewer.Core.ViewModels
             return error == null;
         }
 
+        /// <summary>Largest minimum a filter box accepts (gold or items per day); keeps the copper conversion from overflowing.</summary>
+        public const double MaxFilterAmount = 1_000_000_000;
+
+        /// <summary>A typed or stored filter amount made usable: NaN and negatives mean "no minimum", infinity is capped.</summary>
+        public static double CleanAmount(double value) =>
+            double.IsNaN(value) || value < 0 ? 0 : Math.Min(value, MaxFilterAmount);
+
         /// <summary>A usable copy of a view read from disk, or null when its name is unusable.</summary>
         public static AnalysisView? Sanitize(AnalysisView? view)
         {
@@ -119,8 +126,8 @@ namespace AnotherViewer.Core.ViewModels
             return view with
             {
                 Name = name,
-                MinSoldPerDay = Math.Max(0, view.MinSoldPerDay),
-                MinMarketGold = Math.Max(0, view.MinMarketGold),
+                MinSoldPerDay = CleanAmount(view.MinSoldPerDay),
+                MinMarketGold = CleanAmount(view.MinMarketGold),
                 SortPath = sortOk ? view.SortPath! : "FlipProfit",
                 SortDescending = sortOk ? view.SortDescending : true,
                 HiddenColumns = (view.HiddenColumns ?? Array.Empty<string>())
