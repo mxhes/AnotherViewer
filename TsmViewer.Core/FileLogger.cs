@@ -2,19 +2,21 @@ using System;
 using System.IO;
 using Microsoft.Extensions.Logging;
 
-namespace TsmViewer.App
+namespace TsmViewer.Core
 {
     /// <summary>
-    /// Minimal file logger writing to %APPDATA%\TsmViewer\logs\tsmviewer-yyyyMMdd.log (plan §3).
+    /// Minimal file logger writing to &lt;directory&gt;\&lt;prefix&gt;-yyyyMMdd.log (plan §3).
     /// </summary>
     public sealed class FileLoggerProvider : ILoggerProvider
     {
         private readonly string _directory;
+        private readonly string _prefix;
         private readonly object _lock = new();
 
-        public FileLoggerProvider(string directory)
+        public FileLoggerProvider(string directory, string prefix = "tsmviewer")
         {
             _directory = directory;
+            _prefix = prefix;
             Directory.CreateDirectory(directory);
         }
 
@@ -26,7 +28,7 @@ namespace TsmViewer.App
         {
             try
             {
-                var path = Path.Combine(_directory, $"tsmviewer-{DateTime.Now:yyyyMMdd}.log");
+                var path = Path.Combine(_directory, $"{_prefix}-{DateTime.Now:yyyyMMdd}.log");
                 lock (_lock)
                     File.AppendAllText(path, line + Environment.NewLine);
             }

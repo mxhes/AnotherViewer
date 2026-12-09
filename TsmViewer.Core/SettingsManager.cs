@@ -81,5 +81,15 @@ namespace TsmViewer.Core
         /// Gets or sets whether item names are also read from the WoW client's cache (read-only)
         /// </summary>
         public bool UseWowClientCache { get; set; } = true;
+
+        /// <summary>
+        /// Days of history kept at full resolution (older points are thinned to one per day)
+        /// </summary>
+        public int HistoryFullResolutionDays { get; set; } = 7;
+
+        /// <summary>
+        /// Days of history kept at daily resolution (older points are thinned to one per week)
+        /// </summary>
+        public int HistoryDailyDays { get; set; } = 90;
     }
 }

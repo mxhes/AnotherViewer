@@ -15,15 +15,19 @@ namespace TsmViewer.Tests
         {
             // Use a unique temp path per test run to avoid cross-test contamination
             _testDbPath = Path.Combine(Path.GetTempPath(), $"TsmViewerTests_{Guid.NewGuid()}.db");
-            _store = new Core.HistoryStore();
+            _store = new Core.HistoryStore(_testDbPath);
         }
 
         public void Dispose()
         {
             _store?.Dispose();
-            if (File.Exists(_testDbPath))
+            System.Data.SQLite.SQLiteConnection.ClearAllPools();
+            foreach (var path in new[] { _testDbPath, _testDbPath + "-wal", _testDbPath + "-shm" })
             {
-                try { File.Delete(_testDbPath); } catch { }
+                if (File.Exists(path))
+                {
+                    try { File.Delete(path); } catch { }
+                }
             }
         }
 

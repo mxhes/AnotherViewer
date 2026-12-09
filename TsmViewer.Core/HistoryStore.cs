@@ -20,16 +20,33 @@ namespace TsmViewer.Core
         /// Initializes a new instance of the HistoryStore class
         /// </summary>
         /// <param name="logger">Optional logger for logging operations</param>
-        public HistoryStore(ILogger? logger = null)
+        public HistoryStore(ILogger? logger = null) : this(DefaultDatabasePath, logger)
+        {
+        }
+
+        /// <summary>
+        /// Gets the default history database path (%APPDATA%\TsmViewer\history.db), shared by the
+        /// viewer and the background collector.
+        /// </summary>
+        public static string DefaultDatabasePath => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TsmViewer", "history.db");
+
+        /// <summary>
+        /// Initializes a history store backed by the given database file (created if missing).
+        /// </summary>
+        /// <param name="databasePath">Path of the SQLite file</param>
+        /// <param name="logger">Optional logger for logging operations</param>
+        public HistoryStore(string databasePath, ILogger? logger = null)
         {
             _logger = logger;
 
-            // Create the app data directory if it doesn't exist
-            var appDataPath = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            var tsmViewerPath = Path.Combine(appDataPath, "TsmViewer");
-            Directory.CreateDirectory(tsmViewerPath);
+            var directory = Path.GetDirectoryName(Path.GetFullPath(databasePath));
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
 
-            _connectionString = $"Data Source={Path.Combine(tsmViewerPath, "history.db")}";
+            // WAL lets the viewer read while the collector writes; the busy timeout makes two
+            // writers wait for each other instead of failing.
+            _connectionString = $"Data Source={databasePath};Journal Mode=WAL;Default Timeout=30;Synchronous=Normal";
             InitializeDatabase();
         }
 
@@ -102,6 +119,9 @@ namespace TsmViewer.Core
 
                 foreach (var dataset in datasets)
                 {
+                    if (dataset.Tag == "APP_INFO")
+                        continue; // metadata, not price data
+
                     foreach (var row in dataset.Rows)
                     {
                         for (int i = 0; i < Math.Min(row.Values.Length, dataset.Fields.Length); i++)
@@ -227,6 +247,102 @@ namespace TsmViewer.Core
                 _logger?.LogError(ex, "Failed to clear history database");
                 throw;
             }
+        }
+
+        /// <summary>
+        /// Thins old history according to the retention policy (see <see cref="RetentionPolicy"/>).
+        /// Safe to run repeatedly and while the viewer or collector is writing: it works in small
+        /// transactions and only ever removes points that have a newer point in the same bucket.
+        /// </summary>
+        public ThinResult Thin(RetentionPolicy? policy = null, DateTimeOffset? now = null)
+        {
+            policy ??= new RetentionPolicy();
+            if (!policy.IsValid)
+                throw new ArgumentException("DailyDays must be greater than FullResolutionDays (and both positive).", nameof(policy));
+
+            var time = now ?? DateTimeOffset.UtcNow;
+            long fullCutoff = policy.FullResolutionCutoff(time);
+            long dailyCutoff = policy.DailyCutoff(time);
+
+            long weekly = ThinZone(long.MinValue, dailyCutoff, RetentionPolicy.SecondsPerWeek, windowBuckets: 8);
+            long daily = ThinZone(dailyCutoff, fullCutoff, RetentionPolicy.SecondsPerDay, windowBuckets: 7);
+
+            bool vacuumed = false;
+            long total = weekly + daily;
+            if (total > 0)
+            {
+                try
+                {
+                    using var connection = new SQLiteConnection(_connectionString);
+                    connection.Open();
+                    using (var checkpoint = new SQLiteCommand("PRAGMA wal_checkpoint(TRUNCATE)", connection))
+                        checkpoint.ExecuteNonQuery();
+
+                    // Give the space back to the file system after a big first-time thinning
+                    if (total >= 500_000)
+                    {
+                        using var vacuum = new SQLiteCommand("VACUUM", connection);
+                        vacuum.ExecuteNonQuery();
+                        vacuumed = true;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger?.LogWarning(ex, "Post-thinning checkpoint/vacuum failed (data is fine)");
+                }
+            }
+
+            _logger?.LogInformation("History thinned: {Daily} daily-zone and {Weekly} weekly-zone points removed{Vacuum}",
+                daily, weekly, vacuumed ? " (vacuumed)" : string.Empty);
+            return new ThinResult(daily, weekly, vacuumed);
+        }
+
+        /// <summary>
+        /// Within [from, to) keeps only the latest point of every (series, bucket). Processed in windows
+        /// of whole buckets so each transaction stays short.
+        /// </summary>
+        private long ThinZone(long from, long to, long bucketSeconds, int windowBuckets)
+        {
+            long deleted = 0;
+
+            using var connection = new SQLiteConnection(_connectionString);
+            connection.Open();
+
+            long start;
+            using (var minCommand = new SQLiteCommand(
+                "SELECT MIN(download_time) FROM points WHERE download_time >= @from AND download_time < @to", connection))
+            {
+                minCommand.Parameters.AddWithValue("@from", from);
+                minCommand.Parameters.AddWithValue("@to", to);
+                var min = minCommand.ExecuteScalar();
+                if (min == null || min is DBNull)
+                    return 0;
+                start = (Convert.ToInt64(min) / bucketSeconds) * bucketSeconds;
+            }
+
+            long window = bucketSeconds * windowBuckets;
+            for (long windowStart = start; windowStart < to; windowStart += window)
+            {
+                long windowEnd = Math.Min(windowStart + window, to);
+
+                using var transaction = connection.BeginTransaction();
+                using var delete = new SQLiteCommand(@"
+                    DELETE FROM points
+                    WHERE download_time >= @start AND download_time < @end
+                      AND download_time < (
+                        SELECT MAX(p2.download_time) FROM points p2
+                        WHERE p2.scope = points.scope AND p2.item_key = points.item_key AND p2.field = points.field
+                          AND p2.download_time >= (points.download_time / @bucket) * @bucket
+                          AND p2.download_time <  (points.download_time / @bucket + 1) * @bucket)",
+                    connection, transaction);
+                delete.Parameters.AddWithValue("@start", windowStart);
+                delete.Parameters.AddWithValue("@end", windowEnd);
+                delete.Parameters.AddWithValue("@bucket", bucketSeconds);
+                deleted += delete.ExecuteNonQuery();
+                transaction.Commit();
+            }
+
+            return deleted;
         }
 
         /// <summary>

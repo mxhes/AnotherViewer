@@ -1,6 +1,6 @@
 # TSM Viewer: Current Status
 
-Replaces the earlier audit. Checked against the code on 2026-12-09. Build is clean, 63 tests pass. The app was launched and checked through UI Automation (load, realm, search, sort, details); it has not been checked visually (layout, resizing).
+Replaces the earlier audit. Checked against the code on 2026-12-09. Build is clean, 76 tests pass. The app was launched and checked through UI Automation (load, realm, search, sort, details); it has not been checked visually (layout, resizing).
 
 Stack (deliberate, see the plan §3): `net11.0`, WPF, `System.Data.SQLite`, OxyPlot, CsvHelper.
 
@@ -19,6 +19,8 @@ Stack (deliberate, see the plan §3): `net11.0`, WPF, `System.Data.SQLite`, OxyP
 - Every load saves a history snapshot. Loading runs off the UI thread and keeps selection, realm and search text. The file watcher is re-armed on each file change with a 1 s debounce.
 - CSV export of the current view: raw copper plus gold-decimal columns, UTF-8 with BOM.
 - Item names: WoW client cache first (`Cache\ADB\<locale>\DBCache.bin`, read-only), then an optional CSV (simple `id,name` or wago.tools-style columns, quoted fields, variant keys like `i:123::i1` map to the base item).
+- **Background collector** (`TsmViewer.Collector`, runs hidden): watches `AppData.lua`, saves a snapshot to the shared `history.db` whenever TSM rewrites the file, polls every 5 minutes as a safety net, single instance. `scripts/Install-Collector.ps1` publishes it and registers a logon task (not yet installed on this machine). History DB uses WAL so the viewer and collector can run together.
+- **History thinning** (`HistoryStore.Thin`, `RetentionPolicy`): per series, the last 7 days stay at full resolution, 7-90 days keep the latest point per UTC day, older keeps the latest per week. Day/week-aligned cutoffs, chunked transactions, idempotent, never deletes a lone point. The collector runs it at start and then at most once every 24 h. Days are configurable (`HistoryFullResolutionDays`, `HistoryDailyDays` in `settings.json`). Measured: 1.08M rows thinned in about 5 s, 132 MB -> 16 MB.
 - Shortcuts F5, Ctrl+E, Ctrl+F. Settings dialog reverts on Cancel. Clear History works. File logging to `%APPDATA%\TsmViewer\logs\`. Friendly messages for missing file, locked file and zero datasets.
 
 **Tests:** parser, Base36, item table, history store, path locator, item names, regression tests, and a real-file smoke test that skips without a WoW install.
@@ -36,6 +38,6 @@ Stack (deliberate, see the plan §3): `net11.0`, WPF, `System.Data.SQLite`, OxyP
 
 ## Not started (your longer-term goals)
 
-- **Accumulating history:** the real time series only grows while the app runs and the file changes. Consider keeping the history database safe and, later, a background collector.
+- **History size:** about 120 bytes per stored point, so full-resolution days are the expensive part. If TSM updates realm data about hourly (roughly 50k points per update), expect on the order of 100 MB/day before thinning; check the real update rate after a few days and shorten `HistoryFullResolutionDays` or move to a compact schema (integer item/field IDs) if needed.
 - **Analysis:** trends, moving averages, price spreads (for example min buyout vs market value vs region value).
 - **Predictions or machine learning:** out of scope in the plan for v1. It needs weeks or months of snapshots first, and the field scaling in item 3 verified.

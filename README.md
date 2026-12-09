@@ -16,6 +16,7 @@ A WPF application for viewing Trade Skill Master auction data.
 TsmViewer.sln
 ├── TsmViewer.Core/    parsing (AppDataParser, Base36), ItemTableBuilder, HistoryStore (SQLite),
 │                      PathLocator, SettingsManager, item-name providers
+├── TsmViewer.Collector/ headless background collector (saves snapshots while the viewer is closed)
 ├── TsmViewer.App/     WPF UI (MainWindow, SettingsDialog, converters, FileLogger)
 └── TsmViewer.Tests/   xUnit tests (incl. a real-file smoke test that skips without a WoW install)
 ```
@@ -33,3 +34,11 @@ sort by any column, export the current view to CSV (raw copper plus gold-decimal
 The file is watched and reloaded automatically; every load saves a snapshot to `%APPDATA%\TsmViewer\history.db`
 so the History tab's price chart builds up over time. Logs: `%APPDATA%\TsmViewer\logs\`.
 The app only ever reads the WoW folder.
+
+## Background collection
+
+History only builds while something records snapshots. `TsmViewer.Collector` does this without the viewer:
+`powershell -File scripts\Install-Collector.ps1` publishes it and starts it at every logon (`-Remove` uninstalls it).
+It logs to `%APPDATA%\TsmViewer\logs\collector-*.log`.
+
+History is thinned automatically (once a day, by the collector): the last 7 days stay at full resolution, up to 90 days keep one point per day, and older data keeps one point per week. Change the day counts with `HistoryFullResolutionDays` / `HistoryDailyDays` in `%APPDATA%\TsmViewer\settings.json`.
