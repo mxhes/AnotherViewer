@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace TsmViewer.Core.Models
 {
@@ -93,7 +92,7 @@ namespace TsmViewer.Core.Models
             return v.HasValue ? (v.Value / FieldCatalog.Divisor(field)).ToString(format) : string.Empty;
         }
 
-        private IItemNameProvider _itemNameProvider;
+        private IItemNameProvider? _itemNameProvider;
 
         /// <summary>
         /// Initializes a new instance of the ItemRow class
@@ -116,7 +115,7 @@ namespace TsmViewer.Core.Models
         /// Sets the item name provider for this row
         /// </summary>
         /// <param name="itemNameProvider">The item name provider to use</param>
-        public void SetItemNameProvider(IItemNameProvider itemNameProvider)
+        public void SetItemNameProvider(IItemNameProvider? itemNameProvider)
         {
             _itemNameProvider = itemNameProvider;
         }
@@ -144,21 +143,11 @@ namespace TsmViewer.Core.Models
         private string GetItemName(string itemKey)
         {
             // Try to get name from the configured provider if available
-            if (_itemNameProvider != null)
-            {
-                if (_itemNameProvider.TryGetName(itemKey, out string name))
-                {
-                    return name;
-                }
-            }
+            if (_itemNameProvider != null && _itemNameProvider.TryGetName(itemKey, out string name))
+                return name;
 
             // Fallback to default behavior - use item ID or key
-            if (int.TryParse(itemKey, out int itemId))
-            {
-                return $"Item {itemId}";
-            }
-
-            return itemKey;
+            return ItemId.HasValue ? $"Item {ItemId.Value}" : itemKey;
         }
     }
 }

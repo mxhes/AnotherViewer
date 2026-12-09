@@ -29,12 +29,22 @@ namespace TsmViewer.Core
         {
             if (path != null && Numeric.TryGetValue(path, out var key))
             {
-                var withValue = items.Where(i => key(i).HasValue);
-                var without = items.Where(i => !key(i).HasValue);
+                // One pass: evaluate each key once, then sort only the rows that have a value
+                var withValue = new List<(ItemRow Row, long Key)>();
+                var without = new List<ItemRow>();
+                foreach (var item in items)
+                {
+                    var v = key(item);
+                    if (v.HasValue) withValue.Add((item, v.Value)); else without.Add(item);
+                }
+
                 var sorted = descending
-                    ? withValue.OrderByDescending(i => key(i)!.Value)
-                    : withValue.OrderBy(i => key(i)!.Value);
-                return sorted.Concat(without).ToList();   // nulls last in both directions
+                    ? withValue.OrderByDescending(t => t.Key)
+                    : withValue.OrderBy(t => t.Key);
+                var result = new List<ItemRow>(withValue.Count + without.Count);
+                foreach (var t in sorted) result.Add(t.Row);
+                result.AddRange(without);   // nulls last in both directions
+                return result;
             }
 
             if (path == "Name")

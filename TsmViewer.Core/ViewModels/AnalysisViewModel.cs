@@ -13,7 +13,7 @@ namespace TsmViewer.Core.ViewModels
     /// The Analysis tab: current-price indicators (deal %, flip profit) and history statistics
     /// (changes, volatility, z-score, trend) for the selected realm, with adjustable filters.
     /// </summary>
-    public sealed class AnalysisViewModel : ObservableObject
+    public sealed class AnalysisViewModel : ObservableObject, IDisposable
     {
         private static readonly Dictionary<string, Func<ItemAnalysis, double?>> NumericSorts = new(StringComparer.Ordinal)
         {
@@ -38,6 +38,7 @@ namespace TsmViewer.Core.ViewModels
         private readonly Func<DateTimeOffset> _clock;
         private List<ItemAnalysis> _all = new();
         private int _version;
+        private readonly Debouncer _searchDebounce;
 
         private IReadOnlyList<ItemAnalysis> _rows = Array.Empty<ItemAnalysis>();
         private string _status = "No data loaded yet.";
@@ -54,7 +55,10 @@ namespace TsmViewer.Core.ViewModels
             _store = store;
             _logger = logger;
             _clock = clock ?? (() => DateTimeOffset.UtcNow);
+            _searchDebounce = new Debouncer(TimeSpan.FromMilliseconds(200), ApplyFilter);
         }
+
+        public void Dispose() => _searchDebounce.Dispose();
 
         public IReadOnlyList<ItemAnalysis> Rows { get => _rows; private set => SetProperty(ref _rows, value); }
         public string Status { get => _status; private set => SetProperty(ref _status, value); }
@@ -66,7 +70,7 @@ namespace TsmViewer.Core.ViewModels
         public double MinSoldPerDay { get => _minSoldPerDay; set { if (SetProperty(ref _minSoldPerDay, value)) ApplyFilter(); } }
         public double MinMarketGold { get => _minMarketGold; set { if (SetProperty(ref _minMarketGold, value)) ApplyFilter(); } }
         public bool OnlyProfitable { get => _onlyProfitable; set { if (SetProperty(ref _onlyProfitable, value)) ApplyFilter(); } }
-        public string SearchText { get => _searchText; set { if (SetProperty(ref _searchText, value ?? string.Empty)) ApplyFilter(); } }
+        public string SearchText { get => _searchText; set { if (SetProperty(ref _searchText, value ?? string.Empty)) _searchDebounce.Trigger(); } }
 
         /// <summary>Recomputes the indicators for the given realm's items off the UI thread.</summary>
         public async Task UpdateAsync(IReadOnlyList<ItemRow> items, string? scope)
@@ -128,10 +132,15 @@ namespace TsmViewer.Core.ViewModels
         {
             if (_sortPath != null && NumericSorts.TryGetValue(_sortPath, out var key))
             {
-                var list = rows.ToList();
-                var withValue = list.Where(r => key(r).HasValue);
-                var sorted = _sortDescending ? withValue.OrderByDescending(r => key(r)!.Value) : withValue.OrderBy(r => key(r)!.Value);
-                return sorted.Concat(list.Where(r => !key(r).HasValue));   // missing values always last
+                var withValue = new List<(ItemAnalysis Row, double Key)>();
+                var without = new List<ItemAnalysis>();
+                foreach (var r in rows)
+                {
+                    var v = key(r);
+                    if (v.HasValue) withValue.Add((r, v.Value)); else without.Add(r);
+                }
+                var sorted = _sortDescending ? withValue.OrderByDescending(t => t.Key) : withValue.OrderBy(t => t.Key);
+                return sorted.Select(t => t.Row).Concat(without);   // missing values always last
             }
             if (_sortPath == "Name")
                 return _sortDescending ? rows.OrderByDescending(r => r.Name, StringComparer.CurrentCultureIgnoreCase)

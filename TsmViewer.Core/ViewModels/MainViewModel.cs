@@ -397,6 +397,7 @@ namespace TsmViewer.Core.ViewModels
             _watcher?.Dispose();
             _searchDebounce.Dispose();
             _watchDebounce.Dispose();
+            Analysis.Dispose();
         }
     }
 }

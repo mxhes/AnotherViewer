@@ -11,14 +11,14 @@ namespace TsmViewer.Core
     /// </summary>
     public static class ItemTableBuilder
     {
-        private static IItemNameProvider _itemNameProvider;
+        private static IItemNameProvider? _itemNameProvider;
         private static ILogger? _logger;
 
         /// <summary>
         /// Sets the item name provider to use for displaying item names
         /// </summary>
         /// <param name="itemNameProvider">The item name provider</param>
-        public static void SetItemNameProvider(IItemNameProvider itemNameProvider)
+        public static void SetItemNameProvider(IItemNameProvider? itemNameProvider)
         {
             _itemNameProvider = itemNameProvider;
         }
