@@ -1,1 +1,35 @@
-# TSMViewer
+# TSM Auction Data Viewer
+
+A WPF application for viewing Trade Skill Master auction data.
+
+## Features
+
+- View auction item data from TSM's AppData.lua files
+- Search and filter items by name
+- Detailed item information display
+- Gold/silver/copper price formatting
+- Responsive UI with data binding
+
+## Project Structure
+
+```
+TsmViewer.sln
+├── TsmViewer.Core/    parsing (AppDataParser, Base36), ItemTableBuilder, HistoryStore (SQLite),
+│                      PathLocator, SettingsManager, item-name providers
+├── TsmViewer.App/     WPF UI (MainWindow, SettingsDialog, converters, FileLogger)
+└── TsmViewer.Tests/   xUnit tests (incl. a real-file smoke test that skips without a WoW install)
+```
+
+## Requirements
+
+- .NET SDK matching the projects' target framework (currently `net11.0`)
+- Windows (WPF)
+
+## Usage
+
+The app auto-detects `AppData.lua` under `C:\Program Files (x86)\World of Warcraft\*\Interface\AddOns\TradeSkillMaster_AppHelper\`
+(you pick one if several exist), or use File > Open / Settings. Pick a realm, search by name or item ID,
+sort by any column, export the current view to CSV (raw copper plus gold-decimal columns).
+The file is watched and reloaded automatically; every load saves a snapshot to `%APPDATA%\TsmViewer\history.db`
+so the History tab's price chart builds up over time. Logs: `%APPDATA%\TsmViewer\logs\`.
+The app only ever reads the WoW folder.

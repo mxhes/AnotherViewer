@@ -1,0 +1,80 @@
+using System;
+using System.IO;
+using System.Text.Json;
+
+namespace TsmViewer.Core
+{
+    /// <summary>
+    /// Manages application settings
+    /// </summary>
+    public static class SettingsManager
+    {
+        private static readonly string _settingsDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "TsmViewer");
+
+        private static readonly string _settingsFilePath = Path.Combine(_settingsDirectory, "settings.json");
+
+        /// <summary>
+        /// Gets the current settings
+        /// </summary>
+        public static Settings CurrentSettings { get; private set; } = new Settings();
+
+        /// <summary>
+        /// Loads settings from file
+        /// </summary>
+        public static void LoadSettings()
+        {
+            try
+            {
+                if (File.Exists(_settingsFilePath))
+                {
+                    var json = File.ReadAllText(_settingsFilePath);
+                    var settings = JsonSerializer.Deserialize<Settings>(json);
+                    if (settings != null)
+                    {
+                        CurrentSettings = settings;
+                    }
+                }
+            }
+            catch
+            {
+                // If we can't load settings, use defaults
+                CurrentSettings = new Settings();
+            }
+        }
+
+        /// <summary>
+        /// Saves settings to file
+        /// </summary>
+        public static void SaveSettings()
+        {
+            try
+            {
+                Directory.CreateDirectory(_settingsDirectory);
+                var json = JsonSerializer.Serialize(CurrentSettings, new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(_settingsFilePath, json);
+            }
+            catch
+            {
+                // If we can't save settings, ignore
+            }
+        }
+    }
+
+    /// <summary>
+    /// Application settings
+    /// </summary>
+    public class Settings
+    {
+        /// <summary>
+        /// Gets or sets the path to the TSM AppData.lua file
+        /// </summary>
+        public string TsmAppDataPath { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Gets or sets the path to the item names CSV file
+        /// </summary>
+        public string ItemNamesCsvPath { get; set; } = string.Empty;
+    }
+}

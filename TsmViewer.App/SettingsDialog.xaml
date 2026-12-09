@@ -1,0 +1,45 @@
+<Window x:Class="TsmViewer.App.SettingsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Settings" Height="300" Width="500" WindowStartupLocation="CenterOwner">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="TSM Auction Data Viewer Settings" FontWeight="Bold" FontSize="16" Margin="0,0,0,10"/>
+
+        <StackPanel Grid.Row="1" Margin="0,0,0,10">
+            <TextBlock Text="TSM AppData File Path:" FontWeight="Bold" Margin="0,0,0,5"/>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="TsmPathTextBox" Grid.Column="0" Text="{Binding TsmAppDataPath}" Margin="0,0,5,0"/>
+                <Button Grid.Column="1" Content="Browse..." Click="BrowseTsmPath_Click" Width="80"/>
+            </Grid>
+        </StackPanel>
+
+        <StackPanel Grid.Row="2" Margin="0,0,0,10">
+            <TextBlock Text="Item Names CSV File Path:" FontWeight="Bold" Margin="0,0,0,5"/>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="ItemNamesPathTextBox" Grid.Column="0" Text="{Binding ItemNamesCsvPath}" Margin="0,0,5,0"/>
+                <Button Grid.Column="1" Content="Browse..." Click="BrowseItemNamesPath_Click" Width="80"/>
+            </Grid>
+        </StackPanel>
+
+        <StackPanel Grid.Row="4" HorizontalAlignment="Right" Orientation="Horizontal">
+            <Button Content="OK" Width="75" Height="25" Click="OkButton_Click" Margin="0,0,10,0"/>
+            <Button Content="Cancel" Width="75" Height="25" Click="CancelButton_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>
