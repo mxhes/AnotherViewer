@@ -431,6 +431,11 @@ namespace TsmViewer.Core.ViewModels
 
         // ---------- export ----------
 
+        private IReadOnlyList<ItemRow> _selectedRows = Array.Empty<ItemRow>();
+
+        /// <summary>The rows highlighted in the Items grid (the window reports its selection here).</summary>
+        public void SetSelectedRows(IEnumerable<ItemRow> rows) => _selectedRows = rows.ToList();
+
         private void ExportItems()
         {
             try
@@ -438,9 +443,11 @@ namespace TsmViewer.Core.ViewModels
                 var path = _dialogs.PickSaveFile("CSV files (*.csv)|*.csv|All files (*.*)|*.*", "tsm_items.csv");
                 if (path == null) return;
 
+                // Two or more highlighted rows mean "export these"; otherwise everything shown
+                bool selectedOnly = _selectedRows.Count > 1;
                 using (var writer = new StreamWriter(path, false, new UTF8Encoding(true)))
-                    ItemsCsv.Write(writer, _filteredItems);
-                _dialogs.Info("Data exported successfully!", "Export Complete");
+                    ItemsCsv.Write(writer, selectedOnly ? _selectedRows : _filteredItems);
+                _dialogs.Info(selectedOnly ? $"Exported {_selectedRows.Count} selected rows." : "Data exported successfully!", "Export Complete");
             }
             catch (Exception ex)
             {
@@ -456,10 +463,12 @@ namespace TsmViewer.Core.ViewModels
                 var path = _dialogs.PickSaveFile("CSV files (*.csv)|*.csv|All files (*.*)|*.*", "tsm_analysis.csv");
                 if (path == null) return;
 
+                var selected = Analysis.SelectedRows;
+                bool selectedOnly = selected.Count > 1;
                 int count;
                 using (var writer = new StreamWriter(path, false, new UTF8Encoding(true)))
-                    count = AnalysisCsv.Write(writer, Analysis.Rows);
-                _dialogs.Info($"Exported {count} rows.", "Export Complete");
+                    count = AnalysisCsv.Write(writer, selectedOnly ? selected : Analysis.Rows);
+                _dialogs.Info(selectedOnly ? $"Exported {count} selected rows." : $"Exported {count} rows.", "Export Complete");
             }
             catch (Exception ex)
             {

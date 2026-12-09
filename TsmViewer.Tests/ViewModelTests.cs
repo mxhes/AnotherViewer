@@ -381,6 +381,57 @@ namespace TsmViewer.Tests
         }
 
         [Fact]
+        public async Task ExportItems_WithSeveralSelected_WritesOnlyThose()
+        {
+            _loader.Handler = _ => Task.FromResult(Result(Sample()));
+            var vm = Vm();
+            await vm.LoadAsync(FakeFile(), true);
+            vm.SetSelectedRows(new[] { vm.FilteredItems[0], vm.FilteredItems[2] });
+
+            _dialogs.SavePath = Path.Combine(_dir, "selected.csv");
+            vm.ExportItemsCommand.Execute(null);
+
+            var lines = File.ReadAllLines(_dialogs.SavePath);
+            Assert.Equal(3, lines.Length);                   // header + the two selected
+            Assert.Contains("2 selected", _dialogs.Infos.Single());
+        }
+
+        [Fact]
+        public async Task ExportItems_WithOneOrNoneSelected_WritesTheWholeFilteredList()
+        {
+            _loader.Handler = _ => Task.FromResult(Result(Sample()));
+            var vm = Vm();
+            await vm.LoadAsync(FakeFile(), true);
+            _dialogs.SavePath = Path.Combine(_dir, "all.csv");
+
+            vm.SetSelectedRows(Array.Empty<ItemRow>());
+            vm.ExportItemsCommand.Execute(null);
+            Assert.Equal(vm.FilteredItems.Count + 1, File.ReadAllLines(_dialogs.SavePath).Length);
+
+            vm.SetSelectedRows(new[] { vm.FilteredItems[0] });   // a single click is not a selection to export
+            vm.ExportItemsCommand.Execute(null);
+            Assert.Equal(vm.FilteredItems.Count + 1, File.ReadAllLines(_dialogs.SavePath).Length);
+        }
+
+        [Fact]
+        public async Task ExportAnalysis_WithSeveralSelected_WritesOnlyThose()
+        {
+            _loader.Handler = _ => Task.FromResult(Result(Sample()));
+            var vm = Vm();
+            await vm.LoadAsync(FakeFile(), true);
+            vm.Analysis.MinSoldPerDay = 0; vm.Analysis.MinMarketGold = 0; vm.Analysis.OnlyProfitable = false; vm.Analysis.HideFlagged = false;
+            await vm.Analysis.UpdateAsync(vm.FilteredItems.ToList(), "Realm-A");
+            Assert.True(vm.Analysis.Rows.Count >= 3);
+            vm.Analysis.SetSelectedRows(new[] { vm.Analysis.Rows[0], vm.Analysis.Rows[1] });
+
+            _dialogs.SavePath = Path.Combine(_dir, "analysis_selected.csv");
+            vm.ExportAnalysisCommand.Execute(null);
+
+            Assert.Equal(3, File.ReadAllLines(_dialogs.SavePath).Length);
+            Assert.Contains("2 selected", _dialogs.Infos.Single());
+        }
+
+        [Fact]
         public async Task ExportAnalysis_WritesTheShownRows()
         {
             _loader.Handler = _ => Task.FromResult(Result(Sample()));

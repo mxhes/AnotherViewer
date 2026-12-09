@@ -65,6 +65,12 @@ namespace TsmViewer.Core.ViewModels
         public void Dispose() => _searchDebounce.Dispose();
 
         public IReadOnlyList<ItemAnalysis> Rows { get => _rows; private set => SetProperty(ref _rows, value); }
+
+        private IReadOnlyList<ItemAnalysis> _selectedRows = Array.Empty<ItemAnalysis>();
+
+        /// <summary>The rows highlighted in the grid (the window reports its selection here); exports use them when there are several.</summary>
+        public IReadOnlyList<ItemAnalysis> SelectedRows => _selectedRows;
+        public void SetSelectedRows(IEnumerable<ItemAnalysis> rows) => _selectedRows = rows.ToList();
         public string Status { get => _status; private set => SetProperty(ref _status, value); }
         public bool IsBusy { get => _isBusy; private set => SetProperty(ref _isBusy, value); }
         public string? SortPath => _sortPath;
