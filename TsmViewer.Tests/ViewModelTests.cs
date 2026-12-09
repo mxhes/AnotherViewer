@@ -1,0 +1,328 @@
+using System;
+using System.Collections.Generic;
+using System.Data.SQLite;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Xunit;
+using TsmViewer.Core;
+using TsmViewer.Core.Models;
+using TsmViewer.Core.ViewModels;
+
+namespace TsmViewer.Tests
+{
+    internal sealed class FakeDialogs : IUserDialogs
+    {
+        public List<string> Warnings { get; } = new();
+        public List<string> Infos { get; } = new();
+        public List<string> Errors { get; } = new();
+        public bool ConfirmAnswer { get; set; } = true;
+        public string? SavePath { get; set; }
+        public bool SettingsAccepted { get; set; }
+        public int SettingsShown { get; private set; }
+
+        public void Info(string message, string title) => Infos.Add(message);
+        public void Warning(string message, string title) => Warnings.Add(message);
+        public void Error(string message, string title) => Errors.Add(message);
+        public bool Confirm(string message, string title) => ConfirmAnswer;
+        public string? PickOpenFile(string filter) => null;
+        public string? PickSaveFile(string filter, string defaultFileName) => SavePath;
+        public string? ChooseFile(IReadOnlyList<string> candidates) => candidates.FirstOrDefault();
+        public bool ShowSettings() { SettingsShown++; return SettingsAccepted; }
+    }
+
+    internal sealed class FakeLoader : IItemDataLoader
+    {
+        public Func<string, Task<LoadResult>> Handler { get; set; } = _ => throw new InvalidOperationException("not set");
+        public int Calls { get; private set; }
+        public Task<LoadResult> LoadAsync(string filePath) { Calls++; return Handler(filePath); }
+    }
+
+    public class MainViewModelTests : IDisposable
+    {
+        private readonly string _dir = Path.Combine(Path.GetTempPath(), "tsmv_vm_" + Guid.NewGuid().ToString("N"));
+        private readonly FakeDialogs _dialogs = new();
+        private readonly FakeLoader _loader = new();
+
+        public MainViewModelTests() { Directory.CreateDirectory(_dir); }
+        public void Dispose() { SQLiteConnection.ClearAllPools(); try { Directory.Delete(_dir, true); } catch { } }
+
+        private static ItemRow Row(string key, string scope, long? minBuyout, string name)
+        {
+            var values = new Dictionary<string, long?>();
+            if (minBuyout.HasValue) values["minBuyout"] = minBuyout;
+            var row = new ItemRow(key, values) { Scope = scope };
+            row.SetItemNameProvider(new Names(name));
+            return row;
+        }
+
+        private sealed class Names : IItemNameProvider
+        {
+            private readonly string _n; public Names(string n) { _n = n; }
+            public bool TryGetName(string itemKey, out string name) { name = _n; return true; }
+        }
+
+        private static LoadResult Result(IEnumerable<ItemRow> items, params Dataset[] datasets) =>
+            new(new ParseResult(datasets.ToList(), 0), items.ToList());
+
+        private static Dataset Data(string tag, string scope, long time) =>
+            new(tag, scope, time, new[] { "minBuyout" }, new List<DatasetRow>());
+
+        private string FakeFile()
+        {
+            var f = Path.Combine(_dir, "AppData.lua");
+            File.WriteAllText(f, "x");
+            return f;
+        }
+
+        private MainViewModel Vm(HistoryStore? store = null) =>
+            new(_loader, _dialogs, store, null, TimeSpan.FromMilliseconds(5), TimeSpan.FromMilliseconds(5));
+
+        private static IEnumerable<ItemRow> Sample() => new[]
+        {
+            Row("1", "Realm-A", 500, "Iron Sword"), Row("2", "Realm-A", null, "Copper Bar"),
+            Row("3", "Realm-A", 100, "Silver Sword"), Row("4", "Realm-B", 999, "Other Realm Item"),
+        };
+
+        [Fact]
+        public async Task Load_ShowsFirstRealm_AndFiltersBySearch()
+        {
+            _loader.Handler = _ => Task.FromResult(Result(Sample()));
+            var vm = Vm();
+            await vm.LoadAsync(FakeFile(), true);
+
+            Assert.Equal(new[] { "Realm-A", "Realm-B" }, vm.Realms);
+            Assert.Equal("Realm-A", vm.SelectedRealm);
+            Assert.Equal(3, vm.FilteredItems.Count);
+
+            vm.SearchText = "sword";
+            vm.ApplyFilter();
+            Assert.Equal(new[] { "1", "3" }, vm.FilteredItems.Select(i => i.ItemKey).OrderBy(x => x));
+
+            vm.SearchText = "2";                    // matches item key too
+            vm.ApplyFilter();
+            Assert.Equal(new[] { "2" }, vm.FilteredItems.Select(i => i.ItemKey));
+
+            vm.SelectedRealm = "Realm-B";
+            Assert.Empty(vm.FilteredItems);                  // the search "2" still applies in the other realm
+
+            vm.SearchText = string.Empty; vm.ApplyFilter();
+            Assert.Equal(new[] { "4" }, vm.FilteredItems.Select(i => i.ItemKey));
+        }
+
+        [Fact]
+        public async Task Sort_SurvivesSearchRealmSwitchAndReload()
+        {
+            _loader.Handler = _ => Task.FromResult(Result(Sample()));
+            var vm = Vm();
+            var file = FakeFile();
+            await vm.LoadAsync(file, true);
+
+            Assert.True(vm.SortBy("MinBuyout"));
+            Assert.Equal(new[] { "3", "1", "2" }, vm.FilteredItems.Select(i => i.ItemKey));   // nulls last
+
+            Assert.True(vm.SortBy("MinBuyout"));                                              // same column: descending
+            Assert.Equal(new[] { "1", "3", "2" }, vm.FilteredItems.Select(i => i.ItemKey));
+
+            await vm.LoadAsync(file, true);                                                   // reload keeps the sort
+            Assert.Equal(new[] { "1", "3", "2" }, vm.FilteredItems.Select(i => i.ItemKey));
+
+            vm.SearchText = "sword"; vm.ApplyFilter();
+            Assert.Equal(new[] { "1", "3" }, vm.FilteredItems.Select(i => i.ItemKey));
+
+            Assert.False(vm.SortBy("NotAColumn"));
+        }
+
+        [Fact]
+        public async Task RequestDuringLoad_IsQueuedNotDropped()
+        {
+            var gate = new TaskCompletionSource<LoadResult>();
+            int call = 0;
+            _loader.Handler = _ => ++call == 1 ? gate.Task : Task.FromResult(Result(Sample()));
+            var vm = Vm();
+            var file = FakeFile();
+
+            var first = vm.LoadAsync(file, true);
+            Assert.True(vm.IsLoading);
+            await vm.LoadAsync(file, true);                  // arrives mid-load
+            Assert.Equal(1, _loader.Calls);
+
+            gate.SetResult(Result(Sample()));
+            await first;
+            await Task.Delay(200);                           // queued reload runs after the first one
+            Assert.Equal(2, _loader.Calls);
+            Assert.False(vm.IsLoading);
+        }
+
+        [Fact]
+        public async Task Errors_OnlyInterruptWhenUserTriggered()
+        {
+            _loader.Handler = _ => throw new InvalidDataException("No TSM datasets were found in this file.");
+            var vm = Vm();
+            var file = FakeFile();
+
+            await vm.LoadAsync(file, interactive: false);
+            Assert.Empty(_dialogs.Warnings);
+            Assert.Contains("incomplete", vm.BottomStatusText);
+
+            await vm.LoadAsync(file, interactive: true);
+            Assert.Single(_dialogs.Warnings);
+            Assert.False(vm.IsLoading);                      // a failure must not leave the loader locked
+        }
+
+        [Fact]
+        public async Task StaleNotice_UsesOnlyTheSelectedRealmsOwnData()
+        {
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            long old = now - 3 * 86400;
+            _loader.Handler = _ => Task.FromResult(Result(Sample(),
+                Data("AUCTIONDB_NON_COMMODITY_DATA", "Realm-A", old),
+                Data("AUCTIONDB_NON_COMMODITY_DATA", "Realm-B", now),
+                Data("AUCTIONDB_REGION_STAT", "Forever-EU", now),
+                Data("APP_INFO", "Global", now)));
+            var vm = Vm();
+            await vm.LoadAsync(FakeFile(), true);
+
+            Assert.True(vm.IsStale);                         // Realm-A is old, fresh region/APP_INFO/other realm don't hide it
+            vm.SelectedRealm = "Realm-B";
+            Assert.False(vm.IsStale);
+        }
+
+        [Fact]
+        public async Task Selection_IsRestoredAfterReload_WithTheNewRowObject()
+        {
+            int call = 0;
+            _loader.Handler = _ => Task.FromResult(Result(new[] { Row("1", "Realm-A", ++call * 100, "Iron Sword") }));
+            var vm = Vm();
+            var file = FakeFile();
+            await vm.LoadAsync(file, true);
+            vm.SelectedItem = vm.FilteredItems[0];
+            Assert.Equal(100, vm.Detail.Item!.MinBuyout);
+
+            await vm.LoadAsync(file, true);
+            Assert.Equal(200, vm.Detail.Item!.MinBuyout);    // details show the refreshed values
+
+            vm.SelectedItem = null;                          // the grid clears it on re-bind: ignored
+            Assert.NotNull(vm.SelectedItem);
+        }
+
+        [Fact]
+        public async Task ExportItems_WritesTheFilteredList()
+        {
+            _loader.Handler = _ => Task.FromResult(Result(Sample()));
+            var vm = Vm();
+            await vm.LoadAsync(FakeFile(), true);
+            vm.SearchText = "iron"; vm.ApplyFilter();
+
+            _dialogs.SavePath = Path.Combine(_dir, "items.csv");
+            vm.ExportItemsCommand.Execute(null);
+
+            var lines = File.ReadAllLines(_dialogs.SavePath);
+            Assert.Equal(2, lines.Length);                   // header + Iron Sword
+            Assert.Contains("Iron Sword", lines[1]);
+            Assert.Single(_dialogs.Infos);
+        }
+
+        [Fact]
+        public async Task Settings_ReloadOnlyWhenAccepted()
+        {
+            _loader.Handler = _ => Task.FromResult(Result(Sample()));
+            var vm = Vm();
+            await vm.LoadAsync(FakeFile(), true);
+            int before = _loader.Calls;
+
+            _dialogs.SettingsAccepted = false;
+            await vm.SettingsCommand.ExecuteAsync(null);
+            Assert.Equal(before, _loader.Calls);
+
+            _dialogs.SettingsAccepted = true;
+            await vm.SettingsCommand.ExecuteAsync(null);
+            Assert.Equal(before + 1, _loader.Calls);
+        }
+
+        // ---------- item detail ----------
+
+        private HistoryStore TempStore(out string path)
+        {
+            path = Path.Combine(_dir, "h_" + Guid.NewGuid().ToString("N") + ".db");
+            return new HistoryStore(path);
+        }
+
+        [Fact]
+        public void Detail_BuildsOverview_FieldChoices_AndChartMessages()
+        {
+            using var store = TempStore(out _);
+            var detail = new ItemDetailViewModel(store, _dialogs);
+            Assert.Equal("Select an item to view its history.", detail.ChartMessage);
+
+            var item = new ItemRow("12207", new Dictionary<string, long?>
+                { ["minBuyout"] = 208, ["numAuctions"] = 211, ["regionSalePercent"] = 653 }) { Scope = "Realm-A" };
+            detail.Show(item);
+
+            Assert.Equal(3, detail.Overview.Count);
+            Assert.Equal("2s 8c", detail.Overview.Single(r => r.Field == "minBuyout").FormattedValue);
+            Assert.Equal(string.Empty, detail.Overview.Single(r => r.Field == "numAuctions").FormattedValue);
+            Assert.Equal((653 / 1000.0).ToString("0.###"), detail.Overview.Single(r => r.Field == "regionSalePercent").FormattedValue);
+            Assert.Contains("Item Key: 12207", detail.RawText);
+            Assert.Contains("No stored history", detail.ChartMessage);
+
+            foreach (var o in detail.FieldOptions) o.IsChecked = false;
+            Assert.Equal("Tick at least one field to draw.", detail.ChartMessage);
+        }
+
+        [Fact]
+        public void Detail_TogglingFieldsAndOptions_RedrawsTheChart()
+        {
+            using var store = TempStore(out _);
+            store.InsertDatasetValues(new List<Dataset>
+            {
+                new("T", "Realm-A", 1_800_000_000, new[] { "minBuyout", "numAuctions" }, new List<DatasetRow> { new("1", new long[] { 100, 5 }) }),
+                new("T", "Realm-A", 1_800_003_600, new[] { "minBuyout", "numAuctions" }, new List<DatasetRow> { new("1", new long[] { 120, 6 }) }),
+            });
+            var detail = new ItemDetailViewModel(store, _dialogs);
+            int redraws = 0;
+            detail.ChartChanged += (_, _) => redraws++;
+
+            detail.Show(new ItemRow("1", new Dictionary<string, long?> { ["minBuyout"] = 1, ["numAuctions"] = 1 }) { Scope = "Realm-A" });
+            Assert.Equal(new[] { "minBuyout" }, detail.ChartSeries.Select(s => s.Field));   // defaults only
+            Assert.Equal(string.Empty, detail.ChartMessage);
+
+            int before = redraws;
+            detail.FieldOptions.Single(o => o.Field == "numAuctions").IsChecked = true;
+            Assert.Equal(2, detail.ChartSeries.Count);
+            Assert.True(redraws > before);
+
+            detail.Normalize = true;
+            Assert.All(detail.ChartSeries, s => Assert.Equal(ChartAxis.Index, s.Axis));
+
+            // ticked fields stay ticked for the next item
+            detail.Show(new ItemRow("2", new Dictionary<string, long?> { ["numAuctions"] = 1 }) { Scope = "Realm-A" });
+            Assert.True(detail.FieldOptions.Single().IsChecked);
+        }
+
+        [Fact]
+        public void Detail_ClearHistory_AsksFirst_AndExportWritesFile()
+        {
+            using var store = TempStore(out _);
+            store.InsertDatasetValues(new List<Dataset>
+            {
+                new("T", "Realm-A", 1_800_000_000, new[] { "minBuyout" }, new List<DatasetRow> { new("1", new long[] { 100 }) }),
+            });
+            var detail = new ItemDetailViewModel(store, _dialogs);
+            detail.Show(new ItemRow("1", new Dictionary<string, long?> { ["minBuyout"] = 1 }) { Scope = "Realm-A" });
+
+            _dialogs.SavePath = Path.Combine(_dir, "hist.csv");
+            detail.ExportHistoryCommand.Execute(null);
+            Assert.Equal(2, File.ReadAllLines(_dialogs.SavePath).Length);
+
+            _dialogs.ConfirmAnswer = false;
+            detail.ClearHistoryCommand.Execute(null);
+            Assert.Equal(1, store.CountPoints());
+
+            _dialogs.ConfirmAnswer = true;
+            detail.ClearHistoryCommand.Execute(null);
+            Assert.Equal(0, store.CountPoints());
+            Assert.Contains("No stored history", detail.ChartMessage);
+        }
+    }
+}

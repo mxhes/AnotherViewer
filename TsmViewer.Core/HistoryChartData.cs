@@ -59,6 +59,8 @@ namespace TsmViewer.Core
         public static string DisplayName(string field)
         {
             if (string.IsNullOrEmpty(field)) return string.Empty;
+            if (field == "regionSalePercent") return "Region Sale Rate";
+            if (field == "regionSoldPerDay") return "Region Sold/Day";
             var sb = new StringBuilder();
             for (int i = 0; i < field.Length; i++)
             {
