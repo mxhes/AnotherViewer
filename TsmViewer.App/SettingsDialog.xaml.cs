@@ -21,7 +21,8 @@ namespace TsmViewer.App
             _originalSettings = new Settings
             {
                 TsmAppDataPath = SettingsManager.CurrentSettings.TsmAppDataPath,
-                ItemNamesCsvPath = SettingsManager.CurrentSettings.ItemNamesCsvPath
+                ItemNamesCsvPath = SettingsManager.CurrentSettings.ItemNamesCsvPath,
+                ItemMetaCsvPath = SettingsManager.CurrentSettings.ItemMetaCsvPath
             };
             DataContext = SettingsManager.CurrentSettings;
         }
@@ -65,8 +66,8 @@ namespace TsmViewer.App
                 ? $"Your game build ({build}) will be requested so the names match your client."
                 : "Your game build could not be detected; the newest published table will be used.";
             var confirm = MessageBox.Show(this,
-                "This downloads the item table (ItemSparse) from wago.tools and saves the item names to:\n\n" +
-                destination + "\n\n" +
+                "This downloads the item tables (ItemSparse and Item) from wago.tools and saves the item names and item data (quality, class, vendor price) to:\n\n" +
+                destination + "\n" + ItemNamesDownloader.DefaultMetaDestination + "\n\n" +
                 buildLine + "\n\nNothing else is sent. Continue?",
                 "Download item names", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (confirm != MessageBoxResult.Yes)
@@ -83,7 +84,10 @@ namespace TsmViewer.App
 
                 ItemNamesPathTextBox.Text = result.Path;
                 SettingsManager.CurrentSettings.ItemNamesCsvPath = result.Path;   // don't wait for focus loss
+                if (result.MetaCount > 0 && result.MetaPath != null)
+                    SettingsManager.CurrentSettings.ItemMetaCsvPath = result.MetaPath;
                 DownloadStatusTextBlock.Text = $"Saved {result.NameCount:N0} item names" +
+                    (result.MetaCount > 0 ? $" and {result.MetaCount:N0} item records" : " (item data was not available)") +
                     (result.BuildVersion != null ? $" (build {result.BuildVersion})" : "") + ". Click OK to apply.";
             }
             catch (OperationCanceledException)
@@ -117,6 +121,7 @@ namespace TsmViewer.App
             // Revert to original settings
             SettingsManager.CurrentSettings.TsmAppDataPath = _originalSettings.TsmAppDataPath;
             SettingsManager.CurrentSettings.ItemNamesCsvPath = _originalSettings.ItemNamesCsvPath;
+            SettingsManager.CurrentSettings.ItemMetaCsvPath = _originalSettings.ItemMetaCsvPath;
             DialogResult = false;
             Close();
         }
