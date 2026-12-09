@@ -168,6 +168,10 @@
                                             <Setter.Value>
                                                 <ContextMenu>
                                                     <MenuItem Header="Add to watchlist" Command="{Binding PlacementTarget.Tag.AddToWatchlistCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                    <Separator/>
+                                                    <MenuItem Header="Copy item name" Command="{Binding PlacementTarget.Tag.CopyItemNameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                    <MenuItem Header="Copy Wowhead link" Command="{Binding PlacementTarget.Tag.CopyItemLinkCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                    <MenuItem Header="Open on Wowhead" Command="{Binding PlacementTarget.Tag.OpenOnWowheadCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                 </ContextMenu>
                                             </Setter.Value>
                                         </Setter>
@@ -241,6 +245,10 @@
                                             <Setter.Value>
                                                 <ContextMenu>
                                                     <MenuItem Header="Add to watchlist" Command="{Binding PlacementTarget.Tag.AddToWatchlistCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Item}"/>
+                                                    <Separator/>
+                                                    <MenuItem Header="Copy item name" Command="{Binding PlacementTarget.Tag.CopyItemNameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Item}"/>
+                                                    <MenuItem Header="Copy Wowhead link" Command="{Binding PlacementTarget.Tag.CopyItemLinkCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Item}"/>
+                                                    <MenuItem Header="Open on Wowhead" Command="{Binding PlacementTarget.Tag.OpenOnWowheadCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Item}"/>
                                                 </ContextMenu>
                                             </Setter.Value>
                                         </Setter>

@@ -37,7 +37,7 @@ namespace TsmViewer.App
                     MessageBoxButton.OK, MessageBoxImage.Warning);
             }
 
-            _vm = new MainViewModel(new ItemDataLoader(store, _logger), new WpfUserDialogs(), store, _logger);
+            _vm = new MainViewModel(new ItemDataLoader(store, _logger), new WpfUserDialogs(), store, _logger, shell: new WpfShellActions(_logger));
             DataContext = _vm;
 
             _vm.PropertyChanged += OnViewModelPropertyChanged;

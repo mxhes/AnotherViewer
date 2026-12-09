@@ -46,6 +46,7 @@ namespace TsmViewer.Core.ViewModels
         private string _statusToolTip = string.Empty;
         private bool _isStale;
         private readonly ICollectorProbe _collectorProbe;
+        private readonly IShellActions _shell;
         private long _newestRealmData;
         private string _dataAgeText = string.Empty;
         private bool _collectorRunning;
@@ -53,9 +54,10 @@ namespace TsmViewer.Core.ViewModels
         private bool _sortDescending;
 
         public MainViewModel(IItemDataLoader loader, IUserDialogs dialogs, HistoryStore? store, ILogger? logger = null,
-            TimeSpan? searchDelay = null, TimeSpan? watchDelay = null, ICollectorProbe? collectorProbe = null)
+            TimeSpan? searchDelay = null, TimeSpan? watchDelay = null, ICollectorProbe? collectorProbe = null, IShellActions? shell = null)
         {
             _loader = loader;
+            _shell = shell ?? new NoShellActions();
             _collectorProbe = collectorProbe ?? new MutexCollectorProbe();
             _dialogs = dialogs;
             _logger = logger;
@@ -63,6 +65,15 @@ namespace TsmViewer.Core.ViewModels
             Analysis = new AnalysisViewModel(store, logger);
             Watchlist = new WatchlistViewModel(store, logger);
             Alerts = new AlertsViewModel(store, logger);
+            CopyItemNameCommand = new RelayCommand<ItemRow>(
+                item => { var row = item ?? _selectedItem; if (row != null) _shell.CopyText(row.Name); },
+                item => (item ?? _selectedItem) != null);
+            CopyItemLinkCommand = new RelayCommand<ItemRow>(
+                item => { var url = ItemLinks.WowheadUrl((item ?? _selectedItem)?.ItemKey); if (url != null) _shell.CopyText(url); },
+                item => ItemLinks.WowheadUrl((item ?? _selectedItem)?.ItemKey) != null);
+            OpenOnWowheadCommand = new RelayCommand<ItemRow>(
+                item => { var url = ItemLinks.WowheadUrl((item ?? _selectedItem)?.ItemKey); if (url != null) _shell.OpenUrl(url); },
+                item => ItemLinks.WowheadUrl((item ?? _selectedItem)?.ItemKey) != null);
             AddToWatchlistCommand = new RelayCommand<ItemRow>(item => Watchlist.Add(item ?? _selectedItem!), item => (item ?? _selectedItem) != null);
 
             _searchDebounce = new Debouncer(searchDelay ?? TimeSpan.FromMilliseconds(250), ApplyFilter);
@@ -78,6 +89,9 @@ namespace TsmViewer.Core.ViewModels
         public AnalysisViewModel Analysis { get; }
         public WatchlistViewModel Watchlist { get; }
         public AlertsViewModel Alerts { get; }
+        public IRelayCommand<ItemRow> CopyItemNameCommand { get; }
+        public IRelayCommand<ItemRow> CopyItemLinkCommand { get; }
+        public IRelayCommand<ItemRow> OpenOnWowheadCommand { get; }
 
         /// <summary>Watches the given item (or the selected one when no parameter is passed).</summary>
         public IRelayCommand<ItemRow> AddToWatchlistCommand { get; }
