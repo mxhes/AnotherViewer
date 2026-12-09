@@ -18,9 +18,11 @@ namespace AnotherViewer.Core.Crafting
         {
             var result = new List<Recipe>();
             var seen = new HashSet<int>();
-            foreach (var fields in CsvRecordReader.Read(reader))
+            string? line;
+            while ((line = reader.ReadLine()) != null)
             {
-                var recipe = Parse(fields);
+                // line by line: a stray quote can only damage its own line
+                var recipe = line.Length == 0 ? null : Parse(SplitLine(line));
                 if (recipe != null && seen.Add(recipe.SpellId))
                     result.Add(recipe);
             }
@@ -47,6 +49,31 @@ namespace AnotherViewer.Core.Crafting
                 count++;
             }
             return count;
+        }
+
+        /// <summary>Splits one line; an unterminated quote makes the line unusable (empty list).</summary>
+        private static List<string> SplitLine(string line)
+        {
+            var fields = new List<string>();
+            var sb = new StringBuilder();
+            bool quoted = false;
+            for (int i = 0; i < line.Length; i++)
+            {
+                char ch = line[i];
+                if (quoted)
+                {
+                    if (ch != '"') sb.Append(ch);
+                    else if (i + 1 < line.Length && line[i + 1] == '"') { sb.Append('"'); i++; }
+                    else quoted = false;
+                }
+                else if (ch == '"') quoted = true;
+                else if (ch == ',') { fields.Add(sb.ToString()); sb.Clear(); }
+                else sb.Append(ch);
+            }
+            if (quoted)
+                return new List<string>();
+            fields.Add(sb.ToString());
+            return fields;
         }
 
         private static Recipe? Parse(List<string> f)
@@ -77,7 +104,8 @@ namespace AnotherViewer.Core.Crafting
 
         private static string Quote(string text)
         {
-            if (text.IndexOfAny(new[] { ',', '"', '\n', '\r' }) < 0)
+            text = text.Replace("\r", " ").Replace("\n", " ");   // one recipe per line
+            if (text.IndexOfAny(new[] { ',', '"' }) < 0)
                 return text;
             var sb = new StringBuilder("\"");
             sb.Append(text.Replace("\"", "\"\""));

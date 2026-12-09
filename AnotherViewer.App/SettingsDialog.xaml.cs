@@ -23,6 +23,7 @@ namespace AnotherViewer.App
         {
             _settings = settings;
             InitializeComponent();
+            Closed += (_, _) => _closing.Cancel();
             _originalSettings = new Settings
             {
                 TsmAppDataPath = _settings.Current.TsmAppDataPath,
@@ -90,12 +91,13 @@ namespace AnotherViewer.App
                 return;
 
             DownloadNamesButton.IsEnabled = false;
-            DownloadStatusTextBlock.Foreground = System.Windows.Media.Brushes.Gray;
+            DownloadStatusTextBlock.Foreground = (System.Windows.Media.Brush)FindResource("MutedTextBrush");
             DownloadStatusTextBlock.Text = "Downloading...";
             try
             {
                 var progress = new Progress<long>(b => DownloadStatusTextBlock.Text = $"Downloading... {b / 1024 / 1024.0:F1} MB");
-                using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
+                cts.CancelAfter(TimeSpan.FromMinutes(3));
                 var result = await new ItemNamesDownloader().DownloadAsync(build, destination, progress, cts.Token);
 
                 ItemNamesPathTextBox.Text = result.Path;
@@ -108,12 +110,12 @@ namespace AnotherViewer.App
             }
             catch (OperationCanceledException)
             {
-                DownloadStatusTextBlock.Foreground = System.Windows.Media.Brushes.Firebrick;
+                DownloadStatusTextBlock.Foreground = (System.Windows.Media.Brush)FindResource("BadTextBrush");
                 DownloadStatusTextBlock.Text = "Download timed out.";
             }
             catch (Exception ex)
             {
-                DownloadStatusTextBlock.Foreground = System.Windows.Media.Brushes.Firebrick;
+                DownloadStatusTextBlock.Foreground = (System.Windows.Media.Brush)FindResource("BadTextBrush");
                 DownloadStatusTextBlock.Text = ex is System.Net.Http.HttpRequestException
                     ? $"Download failed: {ex.Message} Check your internet connection or download the CSV manually."
                     : $"Download failed: {ex.Message}";
@@ -123,6 +125,9 @@ namespace AnotherViewer.App
                 DownloadNamesButton.IsEnabled = true;
             }
         }
+
+        // cancelled when the dialog closes, so a download finishing later cannot change settings Cancel just restored
+        private readonly CancellationTokenSource _closing = new();
 
         private async void DownloadRecipes_Click(object sender, RoutedEventArgs e)
         {
@@ -142,12 +147,13 @@ namespace AnotherViewer.App
                 return;
 
             DownloadRecipesButton.IsEnabled = false;
-            RecipesStatusTextBlock.Foreground = System.Windows.Media.Brushes.Gray;
+            RecipesStatusTextBlock.Foreground = (System.Windows.Media.Brush)FindResource("MutedTextBrush");
             RecipesStatusTextBlock.Text = "Downloading...";
             try
             {
                 var progress = new Progress<long>(b => RecipesStatusTextBlock.Text = $"Downloading... {b / 1024 / 1024.0:F1} MB");
-                using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
+                cts.CancelAfter(TimeSpan.FromMinutes(3));
                 var result = await new RecipesDownloader().DownloadAsync(build, destination, progress, cts.Token);
 
                 RecipesPathTextBox.Text = result.Path;
@@ -157,12 +163,12 @@ namespace AnotherViewer.App
             }
             catch (OperationCanceledException)
             {
-                RecipesStatusTextBlock.Foreground = System.Windows.Media.Brushes.Firebrick;
+                RecipesStatusTextBlock.Foreground = (System.Windows.Media.Brush)FindResource("BadTextBrush");
                 RecipesStatusTextBlock.Text = "Download timed out.";
             }
             catch (Exception ex)
             {
-                RecipesStatusTextBlock.Foreground = System.Windows.Media.Brushes.Firebrick;
+                RecipesStatusTextBlock.Foreground = (System.Windows.Media.Brush)FindResource("BadTextBrush");
                 RecipesStatusTextBlock.Text = ex is System.Net.Http.HttpRequestException
                     ? $"Download failed: {ex.Message} Check your internet connection and try again."
                     : $"Download failed: {ex.Message}";

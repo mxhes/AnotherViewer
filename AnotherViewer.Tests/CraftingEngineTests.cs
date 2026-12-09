@@ -239,5 +239,45 @@ namespace AnotherViewer.Tests
             var r = Run(R(count: 5), rows).Results.Single();
             Assert.Equal(r.Profit!.Value / 5.0 * 50, r.ProfitPerDay!.Value, 6);
         }
+
+        private sealed class ThreadNames : IItemNameProvider
+        {
+            public bool TryGetName(string itemKey, out string name) { name = itemKey == "9999" ? "Rune Thread" : "Item " + itemKey; return true; }
+        }
+
+        [Fact]
+        public void Compute_NamesAMaterialThatHasNoAuctionRow_FromTheNameProvider()
+        {
+            var rows = Standard();
+            rows[0].SetItemNameProvider(new ThreadNames());
+            var r = Run(R(mats: new[] { (2770, 2), (9999, 1) }), rows).Results.Single();
+
+            Assert.True(r.Incomplete);
+            Assert.Equal("Rune Thread", r.Materials.Single(m => m.ItemId == 9999).Name);
+            Assert.Equal("Unpriced", r.Materials.Single(m => m.ItemId == 9999).Note);
+            Assert.Equal("", r.Materials.Single(m => m.ItemId == 2770).Note);
+        }
+
+        [Fact]
+        public void Compute_ProductValuedFromTheRegion_IsNotedAsSuch()
+        {
+            var rows = new[] { Row("2770", minBuyout: 1000), Row("2771", minBuyout: 500), Row("2840", regionValue: 10000) };
+            var r = Run(R(), rows).Results.Single();
+
+            Assert.True(r.ValueFromRegion);
+            Assert.Contains("Region price", r.NoteText);
+            Assert.False(Run(R(), Standard()).Results.Single().ValueFromRegion);
+        }
+
+        [Fact]
+        public void Compute_ReusedAnalysis_IsUsedInsteadOfAnalysingAgain()
+        {
+            var rows = Standard();
+            var first = CraftingEngine.Compute(new[] { R() }, rows, "Realm-A", MaterialPriceBasis.MinBuyout, null, DateTimeOffset.UnixEpoch);
+            var changed = first.Analysis.ToDictionary(kv => kv.Key, kv => kv.Value with { SoldPerDay = 7 });
+            var again = CraftingEngine.Compute(new[] { R() }, rows, "Realm-A", MaterialPriceBasis.MarketValue, null, DateTimeOffset.UnixEpoch, changed);
+
+            Assert.Equal(7, again.Results.Single().SoldPerDay);
+        }
     }
 }

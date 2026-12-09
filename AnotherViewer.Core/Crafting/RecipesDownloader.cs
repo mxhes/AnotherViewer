@@ -74,6 +74,9 @@ namespace AnotherViewer.Core.Crafting
             }
         }
 
+        /// <summary>The five tables total a few MB; anything near this size is not the table that was asked for.</summary>
+        public const long MaxTableBytes = 50L * 1024 * 1024;
+
         private async Task<(string Text, long Bytes)> FetchAsync(Uri uri, IProgress<long>? progress, CancellationToken cancellationToken)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
@@ -83,7 +86,7 @@ namespace AnotherViewer.Core.Crafting
                 throw new InvalidDataException("The server returned a web page instead of the CSV table.");
 
             await using var network = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            var counting = new ItemNamesDownloader.CountingStream(network, ItemNamesDownloader.MaxBytes, progress, cancellationToken);
+            var counting = new ItemNamesDownloader.CountingStream(network, MaxTableBytes, progress, cancellationToken);
             using var reader = new StreamReader(counting, new UTF8Encoding(false), true);
             var text = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
             return (text, counting.BytesRead);

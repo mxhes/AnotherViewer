@@ -337,6 +337,40 @@ namespace AnotherViewer.Tests
             Assert.Null(vm.SelectedRecipe);
             Assert.StartsWith("Crafting failed", vm.Status);
         }
+        private sealed class GatedNames : IItemNameProvider
+        {
+            public readonly System.Threading.ManualResetEventSlim Gate = new(false);
+            public bool TryGetName(string itemKey, out string name) { Gate.Wait(); name = "Item " + itemKey; return true; }
+        }
+
+        [Fact]
+        public async Task AnOlderRunThatFinishesLast_NeverOverwritesTheNewerOne()
+        {
+            WriteRecipes(Recipes());
+            var vm = Vm();
+            var gated = new GatedNames();
+            var older = Items("Realm-A", 1000);
+            foreach (var row in older) row.SetItemNameProvider(gated);
+
+            var first = vm.UpdateAsync(older, "Realm-A");          // blocks inside the calculation
+            await vm.UpdateAsync(Items("Realm-B", 2000), "Realm-B");
+            gated.Gate.Set();                                       // now the older run finishes, after the newer one
+            await first;
+
+            Assert.Equal(4000, vm.Rows.Single().Cost);
+        }
+
+        [Fact]
+        public async Task Status_FormatsLargeCountsWithSeparators()
+        {
+            var many = Enumerable.Range(1, 1234).Select(i => new Recipe(i, "R" + i, 164, "Blacksmithing", 5000 + i, 1, new[] { new RecipeMaterial(2770, 1) })).ToList();
+            WriteRecipes(many);
+            var vm = Vm();
+            await vm.UpdateAsync(Items(), "Realm-A");
+
+            Assert.Contains($"{1234:N0} recipes", vm.Status);
+        }
+
     }
 
     public class MainViewModelCraftingTests : IDisposable

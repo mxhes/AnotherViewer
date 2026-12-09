@@ -115,6 +115,10 @@ namespace AnotherViewer.Core.ViewModels
             return _idle;
         }
 
+        private IReadOnlyList<ItemRow>? _cacheItems;
+        private string? _cacheScope;
+        private IReadOnlyDictionary<string, AnotherViewer.Core.Analysis.ItemAnalysis>? _cacheAnalysis;
+
         private async Task RunAsync(IReadOnlyList<ItemRow> items, string scope)
         {
             int version = ++_version;
@@ -124,16 +128,18 @@ namespace AnotherViewer.Core.ViewModels
                 var path = _settings.Current.RecipesCsvPath;
                 var basis = _priceBasis;
                 var now = _clock();
+                var reuse = ReferenceEquals(_cacheItems, items) && _cacheScope == scope ? _cacheAnalysis : null;
                 var (recipes, run) = await Task.Run(() =>
                 {
                     var loaded = LoadRecipes(path);
-                    return (loaded, CraftingEngine.Compute(loaded, items, scope, basis, _store, now));
+                    return (loaded, CraftingEngine.Compute(loaded, items, scope, basis, _store, now, reuse));
                 });
                 if (version != _version)
                     return;   // a newer request superseded this one
 
                 HasRecipes = recipes.Count > 0;
                 _all = run.Results.ToList();
+                _cacheItems = items; _cacheScope = scope; _cacheAnalysis = run.Analysis;
 
                 var choices = new List<ProfessionChoice> { ProfessionChoice.All };
                 choices.AddRange(_all.Select(r => r.Recipe).GroupBy(r => r.ProfessionId)
@@ -148,8 +154,8 @@ namespace AnotherViewer.Core.ViewModels
                 {
                     int priced = _all.Count(r => !r.Incomplete);
                     int incomplete = _all.Count - priced;
-                    Status = $"{_all.Count + run.WithoutProductValue} recipes; {priced} fully priced; {incomplete} with unpriced materials; " +
-                             $"{run.WithoutProductValue} left out (no product value).";
+                    Status = $"{_all.Count + run.WithoutProductValue:N0} recipes; {priced:N0} fully priced; {incomplete:N0} with unpriced materials; " +
+                             $"{run.WithoutProductValue:N0} left out (no product value).";
                 }
                 ApplyFilter();
             }

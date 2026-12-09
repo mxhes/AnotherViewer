@@ -10,7 +10,11 @@ namespace AnotherViewer.Core.Crafting
     public enum MaterialPriceBasis { MinBuyout, MarketValue }
 
     /// <summary>One material line of a recipe at the current prices; a null price means the item has no usable price.</summary>
-    public sealed record MaterialCost(int ItemId, string Name, int Count, long? UnitPrice, long? LineTotal, int? Quality = null);
+    public sealed record MaterialCost(int ItemId, string Name, int Count, long? UnitPrice, long? LineTotal, int? Quality = null)
+    {
+        /// <summary>"Unpriced" when the item has no usable auction house price.</summary>
+        public string Note => UnitPrice.HasValue ? string.Empty : "Unpriced";
+    }
 
     /// <summary>
     /// A recipe worked out at the current prices. When a material has no price the recipe is <see cref="Incomplete"/>
@@ -29,7 +33,8 @@ namespace AnotherViewer.Core.Crafting
         double? ProfitPerDay,
         AnalysisFlags Flags,
         bool Incomplete,
-        int? Quality = null)
+        int? Quality = null,
+        bool ValueFromRegion = false)
     {
         /// <summary>True when a flag marks the product's numbers as untrustworthy (see <see cref="AnalysisFlags"/>).</summary>
         public bool IsHidden => (Flags & AnalysisFlags.Untrusted) != 0;
@@ -41,13 +46,14 @@ namespace AnotherViewer.Core.Crafting
         /// <summary>The auction house's 5% of <see cref="GrossValue"/> (as rounded in <see cref="Revenue"/>).</summary>
         public long? AuctionCut => GrossValue.HasValue && Revenue.HasValue ? GrossValue.Value - Revenue.Value : null;
         /// <summary>A short note for the grid: unpriced materials first, then the flags.</summary>
-        public string NoteText => Incomplete ? (FlagsText.Length == 0 ? "Unpriced materials" : "Unpriced materials, " + FlagsText) : FlagsText;
+        public string NoteText => string.Join(", ", new[] { Incomplete ? "Unpriced materials" : "", ValueFromRegion ? "Region price" : "", FlagsText }.Where(t => t.Length > 0));
         public string ProfessionName => Recipe.Profession;
         public string RecipeName => Recipe.Name;
     }
 
     /// <summary>The results plus how many recipes were left out because their product has no value.</summary>
-    public sealed record CraftingRun(IReadOnlyList<CraftResult> Results, int WithoutProductValue);
+    public sealed record CraftingRun(IReadOnlyList<CraftResult> Results, int WithoutProductValue,
+        IReadOnlyDictionary<string, ItemAnalysis>? Analysis = null);
 
     public static class CraftingEngine
     {
@@ -56,7 +62,8 @@ namespace AnotherViewer.Core.Crafting
         /// of the recipes is kept.
         /// </summary>
         public static CraftingRun Compute(IReadOnlyList<Recipe> recipes, IReadOnlyList<ItemRow> realmItems, string scope,
-            MaterialPriceBasis basis, HistoryStore? store, DateTimeOffset now)
+            MaterialPriceBasis basis, HistoryStore? store, DateTimeOffset now,
+            IReadOnlyDictionary<string, ItemAnalysis>? reuseAnalysis = null)
         {
             var rows = new Dictionary<int, ItemRow>();
             foreach (var row in realmItems)
@@ -71,9 +78,12 @@ namespace AnotherViewer.Core.Crafting
                 .Where(row => row != null && ValueOf(row) != null)
                 .Distinct()
                 .ToList()!;
-            var analysis = productRows.Count == 0
-                ? new Dictionary<string, ItemAnalysis>()
+            // an earlier analysis of the same items is reused (it does not depend on the material price basis)
+            IReadOnlyDictionary<string, ItemAnalysis> analysis =
+                reuseAnalysis != null && productRows.All(row => reuseAnalysis.ContainsKey(row!.ItemKey)) ? reuseAnalysis
+                : productRows.Count == 0 ? new Dictionary<string, ItemAnalysis>()
                 : AnalysisEngine.Analyze(productRows!, scope, store, now).ToDictionary(a => a.ItemKey, a => a);
+            var names = realmItems.Select(r => r.NameProvider).FirstOrDefault(p => p != null);
 
             var results = new List<CraftResult>(recipes.Count);
             int without = 0;
@@ -94,7 +104,7 @@ namespace AnotherViewer.Core.Crafting
                     long? unit = row == null ? null : PositiveOrNull(basis == MaterialPriceBasis.MinBuyout ? row.MinBuyout : row.MarketValue);
                     long? line = unit.HasValue ? unit.Value * m.Count : null;
                     if (line == null) incomplete = true; else cost += line.Value;
-                    materials.Add(new MaterialCost(m.ItemId, row?.Name ?? $"Item {m.ItemId}", m.Count, unit, line, row?.Quality));
+                    materials.Add(new MaterialCost(m.ItemId, row?.Name ?? NameOf(names, m.ItemId), m.Count, unit, line, row?.Quality));
                 }
 
                 long revenue = (long)Math.Round(recipe.ProductCount * value * (1 - AnalysisEngine.AuctionHouseCut));
@@ -105,10 +115,13 @@ namespace AnotherViewer.Core.Crafting
                 double? perDay = profit.HasValue && a?.SoldPerDay is double sold ? profit.Value / (double)recipe.ProductCount * sold : null;
 
                 results.Add(new CraftResult(recipe, product.Name, materials, totalCost, value, revenue, profit, margin,
-                    a?.SoldPerDay, perDay, a?.Flags ?? AnalysisFlags.None, incomplete, product.Quality));
+                    a?.SoldPerDay, perDay, a?.Flags ?? AnalysisFlags.None, incomplete, product.Quality, PositiveOrNull(product.MarketValue) == null));
             }
-            return new CraftingRun(results, without);
+            return new CraftingRun(results, without, analysis);
         }
+
+        private static string NameOf(IItemNameProvider? names, int itemId) =>
+            names != null && names.TryGetName(itemId.ToString(), out var name) && !string.IsNullOrWhiteSpace(name) ? name : $"Item {itemId}";
 
         /// <summary>Market value, falling back to the region market value; none when neither is positive.</summary>
         private static long? ValueOf(ItemRow row) => PositiveOrNull(row.MarketValue) ?? PositiveOrNull(row.RegionMarketValue);

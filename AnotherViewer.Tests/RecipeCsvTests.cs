@@ -86,5 +86,17 @@ namespace AnotherViewer.Tests
             Assert.Empty(RecipeCsv.Read(new StringReader(string.Empty)));
             Assert.Empty(RecipeCsv.Read(new StringReader(RecipeCsv.Header + "\n")));
         }
+
+        [Fact]
+        public void Read_AStrayQuote_DamagesOnlyItsOwnLine()
+        {
+            var text = string.Join("\n", RecipeCsv.Header,
+                "1,Good One,164,Blacksmithing,2840,1,2770:2",
+                "2,Bad \"Name,164,Blacksmithing,2841,1,2770:2",
+                "3,Good Two,164,Blacksmithing,2842,1,2771:1") + "\n";
+            var recipes = RecipeCsv.Read(new StringReader(text));
+
+            Assert.Equal(new[] { 1, 3 }, recipes.Select(r => r.SpellId));
+        }
     }
 }

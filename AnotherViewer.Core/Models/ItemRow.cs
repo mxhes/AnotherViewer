@@ -127,6 +127,9 @@ namespace AnotherViewer.Core.Models
         /// Sets the item name provider for this row
         /// </summary>
         /// <param name="itemNameProvider">The item name provider to use</param>
+        /// <summary>The provider that names this row (and any other item), when one is set.</summary>
+        public IItemNameProvider? NameProvider => _itemNameProvider;
+
         public void SetItemNameProvider(IItemNameProvider? itemNameProvider)
         {
             _itemNameProvider = itemNameProvider;

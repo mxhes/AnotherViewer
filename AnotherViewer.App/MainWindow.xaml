@@ -392,6 +392,18 @@
 
                             <StackPanel Grid.Row="1" Margin="10,6,10,4" Orientation="Horizontal">
                                 <TextBlock Text="{Binding Crafting.Status}" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                <TextBlock Text="  Calculating..." Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Crafting.IsBusy}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                                 <Button Content="Open Settings" Margin="12,0,0,0" Padding="10,2" Command="{Binding SettingsCommand}"
                                         ToolTip="The recipe download is in the Settings dialog">
                                     <Button.Style>
@@ -411,6 +423,15 @@
                                       ItemsSource="{Binding Crafting.Rows}" SelectedItem="{Binding Crafting.SelectedRecipe, Mode=TwoWay}"
                                       SelectionMode="Single" CanUserSortColumns="True" Sorting="CraftingGrid_Sorting"
                                       EnableRowVirtualization="True">
+                                <DataGrid.Style>
+                                    <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Crafting.HasRecipes}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DataGrid.Style>
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="*" MinWidth="220" SortMemberPath="Name">
                                         <DataGridTextColumn.ElementStyle>
@@ -470,8 +491,22 @@
                                             <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" Header="Count" Binding="{Binding Count}" Width="70" MinWidth="60"/>
                                             <local:PriceColumn Header="Unit price" Binding="{Binding UnitPrice}" Width="110" MinWidth="95"/>
                                             <local:PriceColumn Header="Line total" Binding="{Binding LineTotal}" Width="110" MinWidth="95"/>
+                                            <DataGridTextColumn Header="Note" Binding="{Binding Note}" Width="90" MinWidth="70"/>
                                         </DataGrid.Columns>
                                     </DataGrid>
+                                    <TextBlock Foreground="{DynamicResource WarnTextBrush}" TextWrapping="Wrap" Margin="0,0,0,4"
+                                               Text="Some materials have no auction house price (vendor items, for example), so the cost and profit of this recipe are unknown.">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Crafting.SelectedRecipe.Incomplete}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                     <WrapPanel>
                                         <TextBlock Text="Materials " Foreground="{DynamicResource MutedTextBrush}"/>
                                         <local:PriceText Amount="{Binding Crafting.SelectedRecipe.Cost}"/>
