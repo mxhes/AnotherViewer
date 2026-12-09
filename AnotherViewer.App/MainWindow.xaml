@@ -334,6 +334,7 @@
                                             </Style>
                                         </DataGridTextColumn.ElementStyle>
                                     </DataGridTextColumn>
+                                    <local:SparklineColumn Header="Price 7d" Binding="{Binding Stats.Spark}" Width="110" MinWidth="100"/>
                                     <DataGridTextColumn Header="Flags" Binding="{Binding FlagsText}" Width="170" MinWidth="149"/>
                                 </DataGrid.Columns>
                             </DataGrid>

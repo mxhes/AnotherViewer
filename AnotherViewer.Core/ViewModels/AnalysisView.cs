@@ -55,6 +55,7 @@ namespace AnotherViewer.Core.ViewModels
             new AnalysisColumn("Volatility", "Volatility"),
             new AnalysisColumn("ZScore", "z-score"),
             new AnalysisColumn("Trend", "Trend/day"),
+            new AnalysisColumn("Sparkline", "Price 7d"),
             new AnalysisColumn("Flags", "Flags"),
         };
 
@@ -113,7 +114,7 @@ namespace AnotherViewer.Core.ViewModels
                 return null;
 
             bool sortOk = view.SortPath is "Name" or "ItemKey"
-                || (AnalysisColumns.IsKnown(view.SortPath ?? string.Empty) && view.SortPath != "Flags");
+                || (AnalysisColumns.IsKnown(view.SortPath ?? string.Empty) && view.SortPath is not ("Flags" or "Sparkline"));
 
             return view with
             {
