@@ -11,7 +11,7 @@ Agreed 2026-12-09. Not scheduled; pulled in when wanted.
 ## UI
 
 - Column chooser, saved filters and presets (e.g. "Profitable, >=5 sold/day, >=50g")
-- Multi-select export; export the Analysis table
+- Multi-select export
 - Chart: hover tooltips, zoom/pan, volume overlay, min/mean/max bands, compare series
 - Sparklines in the Analysis grid
 - Dark theme

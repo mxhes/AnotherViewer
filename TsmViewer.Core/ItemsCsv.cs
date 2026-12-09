@@ -51,7 +51,7 @@ namespace TsmViewer.Core
             return count;
         }
 
-        private static void WriteLine(TextWriter writer, List<string> fields)
+        internal static void WriteLine(TextWriter writer, List<string> fields)
         {
             for (int i = 0; i < fields.Count; i++)
             {
