@@ -22,7 +22,8 @@ namespace TsmViewer.App
             {
                 TsmAppDataPath = SettingsManager.CurrentSettings.TsmAppDataPath,
                 ItemNamesCsvPath = SettingsManager.CurrentSettings.ItemNamesCsvPath,
-                ItemMetaCsvPath = SettingsManager.CurrentSettings.ItemMetaCsvPath
+                ItemMetaCsvPath = SettingsManager.CurrentSettings.ItemMetaCsvPath,
+                ToastsEnabled = SettingsManager.CurrentSettings.ToastsEnabled
             };
             DataContext = SettingsManager.CurrentSettings;
         }
@@ -122,6 +123,7 @@ namespace TsmViewer.App
             SettingsManager.CurrentSettings.TsmAppDataPath = _originalSettings.TsmAppDataPath;
             SettingsManager.CurrentSettings.ItemNamesCsvPath = _originalSettings.ItemNamesCsvPath;
             SettingsManager.CurrentSettings.ItemMetaCsvPath = _originalSettings.ItemMetaCsvPath;
+            SettingsManager.CurrentSettings.ToastsEnabled = _originalSettings.ToastsEnabled;
             DialogResult = false;
             Close();
         }

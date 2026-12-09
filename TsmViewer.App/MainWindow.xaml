@@ -76,6 +76,12 @@
                                 Visibility="{Binding IsStale, Converter={StaticResource BoolToVisibility}}">
                             <TextBlock Text="Data older than 24h" Foreground="#8A5A00" FontWeight="SemiBold" FontSize="12"/>
                         </Border>
+                        <Border Background="#E6F0FF" BorderBrush="#7BA7E6" BorderThickness="1" CornerRadius="9" Padding="8,1" Margin="12,0,0,0"
+                                VerticalAlignment="Center" Visibility="{Binding Alerts.HasUnread, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="#1D4F91">
+                                <Hyperlink Click="AlertsBanner_Click"><Run Text="{Binding Alerts.BannerText, Mode=OneWay}"/></Hyperlink>
+                            </TextBlock>
+                        </Border>
                     </StackPanel>
                 </Border>
 
@@ -259,6 +265,30 @@
                                     <TextBlock Text="(thin markets are skipped)" VerticalAlignment="Center" Margin="15,0,0,0" Foreground="{StaticResource MutedTextBrush}"/>
                                 </WrapPanel>
                             </Border>
+                        </Grid>
+                    </TabItem>
+
+                    <TabItem x:Name="AlertsTab" Header="Alerts">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <Border Grid.Row="0" BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,0,0,1" Background="{StaticResource PanelBrush}">
+                                <StackPanel Orientation="Horizontal" Margin="10,6,10,6">
+                                    <Button Content="Mark all read" Width="110" Height="26" Command="{Binding Alerts.MarkAllReadCommand}"/>
+                                    <TextBlock Text="Alerts are recorded by the collector while the viewer is closed. Double-click one to open the item." VerticalAlignment="Center" Margin="15,0,0,0" Foreground="{StaticResource MutedTextBrush}"/>
+                                </StackPanel>
+                            </Border>
+                            <DataGrid x:Name="AlertsGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False"
+                                      ItemsSource="{Binding Alerts.Alerts}" SelectionMode="Single" MouseDoubleClick="AlertsGrid_MouseDoubleClick">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Time" Binding="{Binding CreatedUtc, StringFormat='{}{0:g}', Converter={StaticResource LocalTimeConverter}}" Width="140"/>
+                                    <DataGridTextColumn Header="Type" Binding="{Binding Kind}" Width="70"/>
+                                    <DataGridTextColumn Header="Message" Binding="{Binding Message}" Width="*"/>
+                                    <DataGridCheckBoxColumn Header="Read" Binding="{Binding IsRead, Mode=OneWay}" Width="60"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
                         </Grid>
                     </TabItem>
 

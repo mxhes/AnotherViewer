@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using TsmViewer.Core.Alerts;
 using TsmViewer.Core.Models;
 
 namespace TsmViewer.Core.ViewModels
@@ -56,6 +57,7 @@ namespace TsmViewer.Core.ViewModels
             Detail = new ItemDetailViewModel(store, dialogs, logger);
             Analysis = new AnalysisViewModel(store, logger);
             Watchlist = new WatchlistViewModel(store, logger);
+            Alerts = new AlertsViewModel(store, logger);
             AddToWatchlistCommand = new RelayCommand<ItemRow>(item => Watchlist.Add(item ?? _selectedItem!), item => (item ?? _selectedItem) != null);
 
             _searchDebounce = new Debouncer(searchDelay ?? TimeSpan.FromMilliseconds(250), ApplyFilter);
@@ -70,6 +72,7 @@ namespace TsmViewer.Core.ViewModels
         public ItemDetailViewModel Detail { get; }
         public AnalysisViewModel Analysis { get; }
         public WatchlistViewModel Watchlist { get; }
+        public AlertsViewModel Alerts { get; }
 
         /// <summary>Watches the given item (or the selected one when no parameter is passed).</summary>
         public IRelayCommand<ItemRow> AddToWatchlistCommand { get; }
@@ -246,6 +249,7 @@ namespace TsmViewer.Core.ViewModels
                 ApplyFilter();
                 RefreshAnalysis();
                 Watchlist.Reload((scope, key) => _all.FirstOrDefault(i => i.Scope == scope && i.ItemKey == key)?.Name);
+                Alerts.Refresh();
 
                 if (previous.ItemKey != null)
                 {
@@ -322,6 +326,18 @@ namespace TsmViewer.Core.ViewModels
                 ? _all
                 : _all.Where(i => i.Scope == _selectedRealm).ToList();
             _ = Analysis.UpdateAsync(realmItems, _selectedRealm);
+        }
+
+        /// <summary>Opens the item an alert is about in the detail view (says so in the status bar if it is gone).</summary>
+        public void OpenAlert(AlertRecord alert)
+        {
+            var item = _all.FirstOrDefault(i => i.Scope == alert.Scope && i.ItemKey == alert.ItemKey);
+            if (item == null)
+            {
+                BottomStatusText = "That item is no longer in the loaded data.";
+                return;
+            }
+            SelectedItem = item;
         }
 
         /// <summary>Opens an item from the analysis table in the detail view.</summary>
