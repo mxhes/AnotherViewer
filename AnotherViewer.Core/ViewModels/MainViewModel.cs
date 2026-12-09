@@ -53,9 +53,12 @@ namespace AnotherViewer.Core.ViewModels
         private string? _sortPath;
         private bool _sortDescending;
 
+        private readonly SettingsManager _settings;
+
         public MainViewModel(IItemDataLoader loader, IUserDialogs dialogs, HistoryStore? store, ILogger? logger = null,
-            TimeSpan? searchDelay = null, TimeSpan? watchDelay = null, ICollectorProbe? collectorProbe = null, IShellActions? shell = null, IAnalysisViewStore? analysisViewStore = null)
+            TimeSpan? searchDelay = null, TimeSpan? watchDelay = null, ICollectorProbe? collectorProbe = null, IShellActions? shell = null, IAnalysisViewStore? analysisViewStore = null, SettingsManager? settings = null)
         {
+            _settings = settings ?? new SettingsManager(null);
             _loader = loader;
             _shell = shell ?? new NoShellActions();
             _collectorProbe = collectorProbe ?? new MutexCollectorProbe();
@@ -197,7 +200,7 @@ namespace AnotherViewer.Core.ViewModels
             {
                 StatusText = "Loading data...";
 
-                string? path = SettingsManager.CurrentSettings.TsmAppDataPath;
+                string? path = _settings.Current.TsmAppDataPath;
                 if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
                 {
                     var candidates = PathLocator.FindAllAppDataFiles(_logger);
@@ -210,8 +213,8 @@ namespace AnotherViewer.Core.ViewModels
 
                     if (path != null)
                     {
-                        SettingsManager.CurrentSettings.TsmAppDataPath = path;
-                        SettingsManager.SaveSettings();
+                        _settings.Current.TsmAppDataPath = path;
+                        _settings.Save();
                     }
                 }
 
@@ -244,7 +247,7 @@ namespace AnotherViewer.Core.ViewModels
             if (!_dialogs.ShowSettings())
                 return Task.CompletedTask;
 
-            var configured = SettingsManager.CurrentSettings.TsmAppDataPath;
+            var configured = _settings.Current.TsmAppDataPath;
             if (!string.IsNullOrEmpty(configured) && File.Exists(configured))
                 return LoadAsync(configured, interactive: true);
             return string.IsNullOrEmpty(_currentFilePath) ? Task.CompletedTask : LoadAsync(_currentFilePath, interactive: true);

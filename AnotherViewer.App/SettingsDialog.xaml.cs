@@ -16,19 +16,22 @@ namespace AnotherViewer.App
     {
         private readonly Settings _originalSettings;
 
-        public SettingsDialog()
+        private readonly SettingsManager _settings;
+
+        public SettingsDialog(SettingsManager settings)
         {
+            _settings = settings;
             InitializeComponent();
             _originalSettings = new Settings
             {
-                TsmAppDataPath = SettingsManager.CurrentSettings.TsmAppDataPath,
-                ItemNamesCsvPath = SettingsManager.CurrentSettings.ItemNamesCsvPath,
-                ItemMetaCsvPath = SettingsManager.CurrentSettings.ItemMetaCsvPath,
-                ToastsEnabled = SettingsManager.CurrentSettings.ToastsEnabled,
-                Theme = SettingsManager.CurrentSettings.Theme
+                TsmAppDataPath = _settings.Current.TsmAppDataPath,
+                ItemNamesCsvPath = _settings.Current.ItemNamesCsvPath,
+                ItemMetaCsvPath = _settings.Current.ItemMetaCsvPath,
+                ToastsEnabled = _settings.Current.ToastsEnabled,
+                Theme = _settings.Current.Theme
             };
             ThemeManager.Attach(this);
-            DataContext = SettingsManager.CurrentSettings;
+            DataContext = _settings.Current;
         }
 
         private void ThemeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -69,7 +72,7 @@ namespace AnotherViewer.App
         private async void DownloadNames_Click(object sender, RoutedEventArgs e)
         {
             var build = ItemNamesDownloader.ResolveBuildVersion(
-                string.IsNullOrWhiteSpace(TsmPathTextBox.Text) ? SettingsManager.CurrentSettings.TsmAppDataPath : TsmPathTextBox.Text);
+                string.IsNullOrWhiteSpace(TsmPathTextBox.Text) ? _settings.Current.TsmAppDataPath : TsmPathTextBox.Text);
             var destination = ItemNamesDownloader.DefaultDestination;
 
             // Network access only ever happens on an explicit yes
@@ -94,9 +97,9 @@ namespace AnotherViewer.App
                 var result = await new ItemNamesDownloader().DownloadAsync(build, destination, progress, cts.Token);
 
                 ItemNamesPathTextBox.Text = result.Path;
-                SettingsManager.CurrentSettings.ItemNamesCsvPath = result.Path;   // don't wait for focus loss
+                _settings.Current.ItemNamesCsvPath = result.Path;   // don't wait for focus loss
                 if (result.MetaCount > 0 && result.MetaPath != null)
-                    SettingsManager.CurrentSettings.ItemMetaCsvPath = result.MetaPath;
+                    _settings.Current.ItemMetaCsvPath = result.MetaPath;
                 DownloadStatusTextBlock.Text = $"Saved {result.NameCount:N0} item names" +
                     (result.MetaCount > 0 ? $" and {result.MetaCount:N0} item records" : " (item data was not available)") +
                     (result.BuildVersion != null ? $" (build {result.BuildVersion})" : "") + ". Click OK to apply.";
@@ -122,7 +125,7 @@ namespace AnotherViewer.App
         private void OkButton_Click(object sender, RoutedEventArgs e)
         {
             // Save settings
-            SettingsManager.SaveSettings();
+            _settings.Save();
             DialogResult = true;
             Close();
         }
@@ -130,11 +133,11 @@ namespace AnotherViewer.App
         private void CancelButton_Click(object sender, RoutedEventArgs e)
         {
             // Revert to original settings
-            SettingsManager.CurrentSettings.TsmAppDataPath = _originalSettings.TsmAppDataPath;
-            SettingsManager.CurrentSettings.ItemNamesCsvPath = _originalSettings.ItemNamesCsvPath;
-            SettingsManager.CurrentSettings.ItemMetaCsvPath = _originalSettings.ItemMetaCsvPath;
-            SettingsManager.CurrentSettings.ToastsEnabled = _originalSettings.ToastsEnabled;
-            SettingsManager.CurrentSettings.Theme = _originalSettings.Theme;
+            _settings.Current.TsmAppDataPath = _originalSettings.TsmAppDataPath;
+            _settings.Current.ItemNamesCsvPath = _originalSettings.ItemNamesCsvPath;
+            _settings.Current.ItemMetaCsvPath = _originalSettings.ItemMetaCsvPath;
+            _settings.Current.ToastsEnabled = _originalSettings.ToastsEnabled;
+            _settings.Current.Theme = _originalSettings.Theme;
             ThemeManager.Apply(ThemeChoices.Parse(_originalSettings.Theme));   // undo the live preview
             DialogResult = false;
             Close();

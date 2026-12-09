@@ -23,9 +23,10 @@ namespace AnotherViewer.App
             InitializeComponent();
 
             SetupLogging();
-            SettingsManager.LoadSettings();
+            var settings = new SettingsManager(SettingsManager.DefaultFilePath);
+            settings.Load();
             ThemeManager.Attach(this);
-            ThemeManager.Apply(ThemeChoices.Parse(SettingsManager.CurrentSettings.Theme));
+            ThemeManager.Apply(ThemeChoices.Parse(settings.Current.Theme));
 
             HistoryStore? store = null;
             try
@@ -39,7 +40,7 @@ namespace AnotherViewer.App
                     MessageBoxButton.OK, MessageBoxImage.Warning);
             }
 
-            _vm = new MainViewModel(new ItemDataLoader(store, _logger), new WpfUserDialogs(), store, _logger, shell: new WpfShellActions(_logger), analysisViewStore: new SettingsAnalysisViewStore());
+            _vm = new MainViewModel(new ItemDataLoader(store, _logger, settings), new WpfUserDialogs(settings), store, _logger, shell: new WpfShellActions(_logger), analysisViewStore: new SettingsAnalysisViewStore(settings), settings: settings);
             DataContext = _vm;
             _vm.Analysis.ColumnsChanged += (_, _) => ApplyAnalysisColumnVisibility();
             ApplyAnalysisColumnVisibility();

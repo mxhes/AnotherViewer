@@ -5,55 +5,53 @@ using System.Text.Json;
 namespace AnotherViewer.Core
 {
     /// <summary>
-    /// Manages application settings
+    /// Holds one set of application settings and the file they are saved to. Pass the instance to whatever needs the
+    /// settings; there is no global copy. A null file path keeps the settings in memory only (used by tests).
     /// </summary>
-    public static class SettingsManager
+    public sealed class SettingsManager
     {
-        private static readonly string _settingsDirectory = Path.Combine(
+        /// <summary>The settings file the viewer and the collector share (in %APPDATA%\TsmViewer, kept from before the rename).</summary>
+        public static string DefaultFilePath { get; } = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "TsmViewer");
+            "TsmViewer", "settings.json");
 
-        private static readonly string _settingsFilePath = Path.Combine(_settingsDirectory, "settings.json");
+        private readonly string? _filePath;
 
-        /// <summary>
-        /// Gets the current settings
-        /// </summary>
-        public static Settings CurrentSettings { get; private set; } = new Settings();
+        public SettingsManager(string? filePath) { _filePath = filePath; }
 
-        /// <summary>
-        /// Loads settings from file
-        /// </summary>
-        public static void LoadSettings()
+        /// <summary>Gets the current settings (replaced by <see cref="Load"/>).</summary>
+        public Settings Current { get; private set; } = new Settings();
+
+        /// <summary>Loads settings from the file; defaults if it is missing or damaged. Without a file nothing changes.</summary>
+        public void Load()
         {
+            if (_filePath == null)
+                return;
             try
             {
-                if (File.Exists(_settingsFilePath))
+                if (File.Exists(_filePath))
                 {
-                    var json = File.ReadAllText(_settingsFilePath);
-                    var settings = JsonSerializer.Deserialize<Settings>(json);
+                    var settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(_filePath));
                     if (settings != null)
-                    {
-                        CurrentSettings = settings;
-                    }
+                        Current = settings;
                 }
             }
             catch
             {
                 // If we can't load settings, use defaults
-                CurrentSettings = new Settings();
+                Current = new Settings();
             }
         }
 
-        /// <summary>
-        /// Saves settings to file
-        /// </summary>
-        public static void SaveSettings()
+        /// <summary>Saves settings to the file; failures are ignored. Without a file nothing happens.</summary>
+        public void Save()
         {
+            if (_filePath == null)
+                return;
             try
             {
-                Directory.CreateDirectory(_settingsDirectory);
-                var json = JsonSerializer.Serialize(CurrentSettings, new JsonSerializerOptions { WriteIndented = true });
-                File.WriteAllText(_settingsFilePath, json);
+                Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
+                File.WriteAllText(_filePath, JsonSerializer.Serialize(Current, new JsonSerializerOptions { WriteIndented = true }));
             }
             catch
             {

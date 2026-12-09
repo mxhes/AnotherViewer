@@ -15,6 +15,7 @@ namespace AnotherViewer.Core
         private readonly string _file;
         private readonly HistoryStore _store;
         private readonly ILogger _logger;
+        private readonly ItemTableBuilder _builder;
         private string? _lastSignature;
         private DateTimeOffset _lastThinned = DateTimeOffset.MinValue;
 
@@ -24,8 +25,10 @@ namespace AnotherViewer.Core
         /// <summary>Told about new alerts after a snapshot is stored (e.g. Windows toasts); null = alerts are only stored.</summary>
         public IAlertNotifier? Notifier { get; set; }
 
-        public SnapshotCollector(string file, HistoryStore store, ILogger logger)
+        /// <param name="builder">Builds the item table alerts are evaluated on (give it a name provider to get readable alert messages).</param>
+        public SnapshotCollector(string file, HistoryStore store, ILogger logger, ItemTableBuilder? builder = null)
         {
+            _builder = builder ?? new ItemTableBuilder();
             _file = file;
             _store = store;
             _logger = logger;
@@ -103,7 +106,7 @@ namespace AnotherViewer.Core
                     return;
                 }
 
-                var rows = ItemTableBuilder.BuildItemTable(datasets);
+                var rows = _builder.BuildItemTable(datasets);
                 var result = AlertEvaluator.Evaluate(rows, watches, scan, active);
                 _store.SaveEvaluation(result.Alerts, result.ActiveKeys, DateTimeOffset.UtcNow);
 

@@ -1,3 +1,4 @@
+using AnotherViewer.Core;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -9,6 +10,10 @@ namespace AnotherViewer.App
     /// <summary>WPF implementation of the dialogs the view models ask for.</summary>
     public sealed class WpfUserDialogs : IUserDialogs
     {
+        private readonly SettingsManager _settings;
+
+        public WpfUserDialogs(SettingsManager settings) { _settings = settings; }
+
         private static Window? Owner => Application.Current?.MainWindow;
 
         public void Info(string message, string title) =>
@@ -92,7 +97,7 @@ namespace AnotherViewer.App
 
         public bool ShowSettings()
         {
-            var dialog = new SettingsDialog { Owner = Owner };
+            var dialog = new SettingsDialog(_settings) { Owner = Owner };
             return dialog.ShowDialog() == true;
         }
     }

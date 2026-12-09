@@ -15,7 +15,7 @@ namespace AnotherViewer.Tests
             var result = Core.AppDataParser.ParseFile(path);
             Assert.NotEmpty(result.Datasets);
 
-            var rows = Core.ItemTableBuilder.BuildItemTable(result.Datasets);
+            var rows = new Core.ItemTableBuilder().BuildItemTable(result.Datasets);
             Assert.NotEmpty(rows);
             Assert.DoesNotContain(rows, r => r.ItemKey == "APP_INFO");
             // Region data must attach to realm rows rather than create its own scope

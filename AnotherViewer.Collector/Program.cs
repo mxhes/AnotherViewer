@@ -18,7 +18,8 @@ namespace AnotherViewer.Collector
         private static int Main(string[] args)
         {
             var options = Options.Parse(args);
-            SettingsManager.LoadSettings();
+            var settings = new SettingsManager(SettingsManager.DefaultFilePath);
+            settings.Load();
 
             var logDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TsmViewer", "logs");
@@ -29,7 +30,7 @@ namespace AnotherViewer.Collector
 
             if (options.TestToast)
             {
-                new ToastNotifier(logger).Show(new ToastMessage("AnotherViewer", "Test notification from the collector"));
+                new ToastNotifier(logger, settings).Show(new ToastMessage("AnotherViewer", "Test notification from the collector"));
                 Thread.Sleep(3000);   // give the toast time to reach the shell before the process exits
                 return 0;
             }
@@ -44,7 +45,7 @@ namespace AnotherViewer.Collector
 
             try
             {
-                var file = options.File ?? ResolveDataFile(logger);
+                var file = options.File ?? ResolveDataFile(logger, settings);
                 if (file == null)
                 {
                     logger.LogError("No AppData.lua found. Open the viewer once to choose it, or pass --file.");
@@ -56,8 +57,8 @@ namespace AnotherViewer.Collector
                     : new HistoryStore(logger);
 
                 var retention = new RetentionPolicy(
-                    SettingsManager.CurrentSettings.HistoryFullResolutionDays,
-                    SettingsManager.CurrentSettings.HistoryDailyDays);
+                    settings.Current.HistoryFullResolutionDays,
+                    settings.Current.HistoryDailyDays);
                 if (!retention.IsValid)
                 {
                     logger.LogWarning("Invalid retention settings; using defaults (7 days full, 90 days daily)");
@@ -65,9 +66,9 @@ namespace AnotherViewer.Collector
                 }
 
                 // Names make alert messages readable (the viewer's richer name sources are not needed here)
-                ItemTableBuilder.SetItemNameProvider(new CsvItemNameProvider(SettingsManager.CurrentSettings.ItemNamesCsvPath));
+                var builder = new ItemTableBuilder(new CsvItemNameProvider(settings.Current.ItemNamesCsvPath));
 
-                var collector = new SnapshotCollector(file, store, logger) { Retention = retention, Notifier = new ToastNotifier(logger) };
+                var collector = new SnapshotCollector(file, store, logger, builder) { Retention = retention, Notifier = new ToastNotifier(logger, settings) };
                 collector.CollectIfChanged();
                 collector.ThinIfDue();
 
@@ -90,10 +91,10 @@ namespace AnotherViewer.Collector
             }
         }
 
-        private static string? ResolveDataFile(ILogger logger)
+        private static string? ResolveDataFile(ILogger logger, SettingsManager settings)
         {
-            SettingsManager.LoadSettings();
-            var configured = SettingsManager.CurrentSettings.TsmAppDataPath;
+            settings.Load();
+            var configured = settings.Current.TsmAppDataPath;
             if (!string.IsNullOrWhiteSpace(configured) && File.Exists(configured))
                 return configured;
 

@@ -39,8 +39,7 @@ namespace AnotherViewer.Tests
         public void Builder_Item15510_HasRealValues_AndAppInfoIsNotAnItem()
         {
             var c = "select(2, ...).LoadData(\"APP_INFO\",\"Global\",[[return {version=\"1\",lastSync=5}]]) --<A>\n" + Data;
-            Core.ItemTableBuilder.SetItemNameProvider(null!);
-            var rows = Core.ItemTableBuilder.BuildItemTable(Core.AppDataParser.ParseContent(c).Datasets);
+            var rows = new Core.ItemTableBuilder().BuildItemTable(Core.AppDataParser.ParseContent(c).Datasets);
             Assert.DoesNotContain(rows, r => r.ItemKey == "APP_INFO");
             var row = rows.Single(r => r.ItemKey == "15510");
             Assert.Equal(472, row.MinBuyout);
@@ -58,7 +57,7 @@ namespace AnotherViewer.Tests
                 new("AUCTIONDB_REGION_STAT", "Forever-EU", 1, new[] { "regionMarketValue" },
                     new() { new DatasetRow("15510", new long[] { 900 }) })
             };
-            var rows = Core.ItemTableBuilder.BuildItemTable(ds);
+            var rows = new Core.ItemTableBuilder().BuildItemTable(ds);
             var row = Assert.Single(rows);
             Assert.Equal("Normal-Horde", row.Scope);
             Assert.Equal(100, row.MinBuyout);

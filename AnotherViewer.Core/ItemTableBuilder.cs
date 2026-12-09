@@ -9,33 +9,19 @@ namespace AnotherViewer.Core
     /// <summary>
     /// Builds item tables by merging datasets from the same scope
     /// </summary>
-    public static class ItemTableBuilder
+    public sealed class ItemTableBuilder
     {
-        private static IItemNameProvider? _itemNameProvider;
-        private static IItemMetaProvider? _itemMetaProvider;
-        private static ILogger? _logger;
+        private readonly IItemNameProvider? _itemNameProvider;
+        private readonly IItemMetaProvider? _itemMetaProvider;
+        private readonly ILogger? _logger;
 
-        /// <summary>Sets the provider for quality/class/vendor price (null = no metadata).</summary>
-        public static void SetItemMetaProvider(IItemMetaProvider? provider)
-        {
-            _itemMetaProvider = provider;
-        }
-
-        /// <summary>
-        /// Sets the item name provider to use for displaying item names
-        /// </summary>
-        /// <param name="itemNameProvider">The item name provider</param>
-        public static void SetItemNameProvider(IItemNameProvider? itemNameProvider)
+        /// <param name="itemNameProvider">Gives rows their display names (null = names stay as item keys).</param>
+        /// <param name="itemMetaProvider">Quality, class and vendor price for rows (null = no metadata).</param>
+        /// <param name="logger">Optional logger.</param>
+        public ItemTableBuilder(IItemNameProvider? itemNameProvider = null, IItemMetaProvider? itemMetaProvider = null, ILogger? logger = null)
         {
             _itemNameProvider = itemNameProvider;
-        }
-
-        /// <summary>
-        /// Sets the logger to use for logging operations
-        /// </summary>
-        /// <param name="logger">The logger to use</param>
-        public static void SetLogger(ILogger? logger)
-        {
+            _itemMetaProvider = itemMetaProvider;
             _logger = logger;
         }
 
@@ -48,7 +34,7 @@ namespace AnotherViewer.Core
         /// </summary>
         /// <param name="datasets">List of datasets to merge</param>
         /// <returns>List of merged item rows</returns>
-        public static List<ItemRow> BuildItemTable(List<Dataset> datasets)
+        public List<ItemRow> BuildItemTable(List<Dataset> datasets)
         {
             if (datasets == null || datasets.Count == 0)
                 return new List<ItemRow>();
@@ -85,7 +71,7 @@ namespace AnotherViewer.Core
             public Dictionary<string, string> FieldScopes { get; } = new();
         }
 
-        private static List<ItemRow> BuildScope(string scope, List<Dataset> primary, List<Dataset> region)
+        private List<ItemRow> BuildScope(string scope, List<Dataset> primary, List<Dataset> region)
         {
             // key -> accumulated values; insertion order preserved by the parallel list
             var builders = new Dictionary<string, RowBuilder>();
