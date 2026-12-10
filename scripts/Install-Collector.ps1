@@ -35,8 +35,16 @@ Get-Process TsmViewer.Collector -ErrorAction SilentlyContinue | Stop-Process -Fo
 foreach ($old in @($legacy, $oldTarget)) {
     if (Test-Path $old) { Remove-Item $old -Recurse -Force -ErrorAction SilentlyContinue }
 }
-dotnet publish $project -c Release -o $target --nologo
-if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
+# Publish next to the install and swap it in: publishing over the old folder would leave stale files behind (for example
+# the self-contained host files of a release install, which make Windows look for .NET inside the folder and fail), and a
+# failed publish must not destroy the working install.
+$staging = "$target.publish"
+Remove-Item $staging -Recurse -Force -ErrorAction SilentlyContinue
+dotnet publish $project -c Release -o $staging --nologo
+if ($LASTEXITCODE -ne 0) { Remove-Item $staging -Recurse -Force -ErrorAction SilentlyContinue; throw 'dotnet publish failed' }
+Remove-Item $target -Recurse -Force -ErrorAction SilentlyContinue
+if (Test-Path $target) { throw "Could not clear $target (is something still running from it?)" }
+Move-Item $staging $target
 
 $exe = Join-Path $target 'AnotherViewer.Collector.exe'
 $user = "$env:USERDOMAIN\$env:USERNAME"
