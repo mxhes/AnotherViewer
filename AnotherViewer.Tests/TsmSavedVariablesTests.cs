@@ -34,6 +34,25 @@ namespace AnotherViewer.Tests
         }
 
         [Fact]
+        public void Parse_ReadsKnownRecipes()
+        {
+            var crafts = "[\"f@Horde - Normal@internalData@crafts\"] = {\n"
+                + "[\"c:1249958\"] = {\n[\"mats\"] = {\n[\"i:2770\"] = 2,\n},\n[\"players\"] = {\n[\"Main\"] = true,\n[\"Bank\"] = true,\n},\n},\n"
+                + "[\"c:77\"] = {\n[\"players\"] = {\n[\"Bank\"] = true,\n},\n},\n},\n"
+                + "[\"f@Alliance - Normal@internalData@crafts\"] = {\n[\"c:5\"] = {\n[\"players\"] = {\n[\"Elf\"] = true,\n},\n},\n},\n";
+            var content = Fixture();
+            content = content.Substring(0, content.LastIndexOf('}')) + crafts + "}\n";
+
+            var data = TsmSavedVariables.Parse(content);
+
+            var horde = data.KnownRecipes["Horde - Normal"];
+            Assert.Equal(new[] { 77, 1249958 }, horde.Keys.OrderBy(k => k));
+            Assert.Equal(new[] { "Bank", "Main" }, horde[1249958].OrderBy(n => n));
+            Assert.Equal(new[] { "Elf" }, data.KnownRecipes["Alliance - Normal"][5]);
+            Assert.Equal(0, data.SkippedEntries);
+        }
+
+        [Fact]
         public void Parse_ReadsAllRecordKinds()
         {
             var data = TsmSavedVariables.Parse(Fixture());

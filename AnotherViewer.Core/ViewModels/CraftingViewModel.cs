@@ -7,6 +7,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using AnotherViewer.Core.Analysis;
 using AnotherViewer.Core.Crafting;
+using AnotherViewer.Core.Export;
+using AnotherViewer.Core.Ledger;
 using AnotherViewer.Core.Models;
 
 namespace AnotherViewer.Core.ViewModels
@@ -15,6 +17,12 @@ namespace AnotherViewer.Core.ViewModels
     public sealed record ProfessionChoice(int? Id, string Name)
     {
         public static ProfessionChoice All { get; } = new(null, "All professions");
+    }
+
+    /// <summary>A shopping list entry with its recipe's name, for the list in the window.</summary>
+    public sealed record ShoppingListItem(ShoppingEntry Entry, string Name)
+    {
+        public string Text => $"{Entry.Crafts} x {Name}";
     }
 
     /// <summary>
@@ -55,17 +63,40 @@ namespace AnotherViewer.Core.ViewModels
         private bool _onlyProfitable = true;
         private bool _hideFlagged = true;
         private bool _hideIncomplete = true;
+        private bool _craftIntermediates;
+        private bool _onlyKnown;
         private MaterialPriceBasis _priceBasis = MaterialPriceBasis.MinBuyout;
         private IReadOnlyList<ProfessionChoice> _professionChoices = new[] { ProfessionChoice.All };
         private ProfessionChoice _selectedProfession = ProfessionChoice.All;
         private string? _sortPath = "Profit";
         private bool _sortDescending = true;
         private Task _idle = Task.CompletedTask;
+        private readonly IShellActions _shell;
+
+        // TSM's file, read once per write time
+        private string? _tsmFile;
+        private DateTime _tsmTime;
+        private TsmSavedData? _tsmData;
+
+        // what the shopping list is worked out from, kept from the last calculation
+        private IReadOnlyList<Recipe> _recipes = Array.Empty<Recipe>();
+        private CraftPlanner? _planner;
+        private IReadOnlyDictionary<int, ItemRow> _rowsById = new Dictionary<int, ItemRow>();
+        private IReadOnlyDictionary<int, int> _owned = new Dictionary<int, int>();
+        private IReadOnlyList<ShoppingEntry> _shoppingEntries = Array.Empty<ShoppingEntry>();
+        private ShoppingPlan _shoppingPlan = new(Array.Empty<CraftStep>(), Array.Empty<BuyLine>(), 0, false);
+        private string _shoppingNote = string.Empty;
+        private string _shoppingStatus = string.Empty;
+        private MaterialCost? _selectedMaterial;
 
         public CraftingViewModel(SettingsManager settings, HistoryStore? store, ILogger? logger = null,
-            Func<DateTimeOffset>? clock = null, TimeSpan? searchDelay = null)
+            Func<DateTimeOffset>? clock = null, TimeSpan? searchDelay = null, IShellActions? shell = null)
         {
+            _shell = shell ?? new NoShellActions();
             _settings = settings;
+            _craftIntermediates = settings.Current.CraftIntermediates;
+            _onlyKnown = settings.Current.OnlyKnownRecipes;
+            _shoppingEntries = settings.Current.ShoppingList.ToList();
             _store = store;
             _logger = logger;
             _clock = clock ?? (() => DateTimeOffset.UtcNow);
@@ -90,13 +121,135 @@ namespace AnotherViewer.Core.ViewModels
         public bool SortDescending => _sortDescending;
 
         /// <summary>The recipe whose materials are shown in the breakdown.</summary>
-        public CraftResult? SelectedRecipe { get => _selected; set => SetProperty(ref _selected, value); }
+        public CraftResult? SelectedRecipe
+        {
+            get => _selected;
+            set { if (SetProperty(ref _selected, value)) SelectedMaterial = null; }
+        }
+
+        /// <summary>The material picked in a breakdown; when it is crafted, <see cref="SubMaterials"/> shows what it is made from.</summary>
+        public MaterialCost? SelectedMaterial
+        {
+            get => _selectedMaterial;
+            set { if (SetProperty(ref _selectedMaterial, value)) OnPropertyChanged(nameof(SubMaterials)); }
+        }
+
+        /// <summary>The materials of one craft of the selected crafted material (one level deeper); empty when it is bought.</summary>
+        public IReadOnlyList<MaterialCost> SubMaterials =>
+            _selectedMaterial?.Via is { } via && _planner != null ? _planner.MaterialsOf(via, NameOf) : Array.Empty<MaterialCost>();
+
+        private string NameOf(int itemId) => _rowsById.TryGetValue(itemId, out var row) ? row.Name : $"Item {itemId}";
+
+        // ---- shopping list ----
+
+        public IReadOnlyList<ShoppingEntry> ShoppingEntries { get => _shoppingEntries; private set => SetProperty(ref _shoppingEntries, value); }
+        public ShoppingPlan ShoppingPlan { get => _shoppingPlan; private set => SetProperty(ref _shoppingPlan, value); }
+        /// <summary>A hint under the list, e.g. that owned items could not be subtracted.</summary>
+        public string ShoppingNote => _shoppingNote;
+        public string ShoppingStatus { get => _shoppingStatus; private set => SetProperty(ref _shoppingStatus, value); }
+
+        /// <summary>The list entries with the recipe's name, for display.</summary>
+        public IReadOnlyList<ShoppingListItem> ShoppingItems =>
+            _shoppingEntries.Select(e => new ShoppingListItem(e, _recipes.FirstOrDefault(r => r.SpellId == e.SpellId)?.Name ?? $"Spell {e.SpellId}")).ToList();
+
+        public void AddToShoppingList(CraftResult recipe, int crafts)
+        {
+            if (recipe == null || crafts <= 0)
+                return;
+            var list = _shoppingEntries.ToList();
+            int i = list.FindIndex(e => e.SpellId == recipe.Recipe.SpellId);
+            if (i >= 0) list[i] = list[i] with { Crafts = (int)Math.Min((long)list[i].Crafts + crafts, 1_000_000) };
+            else list.Add(new ShoppingEntry(recipe.Recipe.SpellId, Math.Min(crafts, 1_000_000)));
+            SetShoppingEntries(list);
+        }
+
+        public void RemoveFromShoppingList(ShoppingEntry entry) => SetShoppingEntries(_shoppingEntries.Where(e => e.SpellId != entry.SpellId).ToList());
+
+        public void ClearShoppingList() => SetShoppingEntries(new List<ShoppingEntry>());
+
+        /// <summary>Copies the materials still to buy as a TSM shopping search, each at its unit buy price at most.</summary>
+        public void CopyShoppingSearch()
+        {
+            var items = _shoppingPlan.Buy.Where(b => b.ToBuy > 0).Select(b => new TsmExportItem(b.ItemId.ToString(), b.UnitPrice)).ToList();
+            int count = TsmExport.CountExportable(items.Select(i => i.ItemKey));
+            if (count == 0)
+            {
+                ShoppingStatus = "Nothing to buy.";
+                return;
+            }
+            _shell.CopyText(TsmExport.ShoppingString(items));
+            ShoppingStatus = $"Copied {count} items as a TSM shopping search";
+        }
+
+        private void SetShoppingEntries(List<ShoppingEntry> list)
+        {
+            _settings.Current.ShoppingList = list;
+            _settings.Save();
+            ShoppingEntries = list;
+            OnPropertyChanged(nameof(ShoppingItems));
+            RebuildShopping();
+        }
+
+        // after a recipes re-download a spell id may be gone; only when recipes are loaded at all
+        private void DropUnknownShoppingEntries()
+        {
+            var entries = _settings.Current.ShoppingList.ToList();
+            if (_recipes.Count > 0)
+            {
+                var spells = _recipes.Select(r => r.SpellId).ToHashSet();
+                int before = entries.Count;
+                entries = entries.Where(e => spells.Contains(e.SpellId)).ToList();
+                if (entries.Count != before)
+                {
+                    _settings.Current.ShoppingList = entries;
+                    _settings.Save();
+                }
+            }
+            ShoppingEntries = entries;
+            OnPropertyChanged(nameof(ShoppingItems));
+        }
+
+        private void RebuildShopping()
+        {
+            ShoppingPlan = _planner == null
+                ? new ShoppingPlan(Array.Empty<CraftStep>(), Array.Empty<BuyLine>(), 0, false)
+                : ShoppingList.Build(_shoppingEntries, _recipes, _planner, _owned, NameOf);
+        }
 
         public string SearchText { get => _searchText; set { if (SetProperty(ref _searchText, value ?? string.Empty)) _searchDebounce.Trigger(); } }
         public double MinSoldPerDay { get => _minSoldPerDay; set { if (SetProperty(ref _minSoldPerDay, AnalysisViews.CleanAmount(value))) ApplyFilter(); } }
         public bool OnlyProfitable { get => _onlyProfitable; set { if (SetProperty(ref _onlyProfitable, value)) ApplyFilter(); } }
         public bool HideFlagged { get => _hideFlagged; set { if (SetProperty(ref _hideFlagged, value)) ApplyFilter(); } }
         public bool HideIncomplete { get => _hideIncomplete; set { if (SetProperty(ref _hideIncomplete, value)) ApplyFilter(); } }
+
+        /// <summary>Materials cost the cheaper of buying and crafting them; changing it recalculates and is remembered.</summary>
+        public bool CraftIntermediates
+        {
+            get => _craftIntermediates;
+            set
+            {
+                if (!SetProperty(ref _craftIntermediates, value)) return;
+                _settings.Current.CraftIntermediates = value;
+                _settings.Save();
+                _idle = RunAsync(_items, _scope);
+            }
+        }
+
+        /// <summary>Only recipes a character of the selected realm and faction knows (from TSM's file); remembered.</summary>
+        public bool OnlyKnownRecipes
+        {
+            get => _onlyKnown;
+            set
+            {
+                if (!SetProperty(ref _onlyKnown, value)) return;
+                _settings.Current.OnlyKnownRecipes = value;
+                _settings.Save();
+                _idle = RunAsync(_items, _scope);
+            }
+        }
+
+        /// <summary>The WoW AppData.lua path, used to find TSM's TradeSkillMaster.lua next to it.</summary>
+        public string? AppDataPath { get; set; }
 
         /// <summary>Which price the materials are bought at; changing it recalculates.</summary>
         public MaterialPriceBasis PriceBasis
@@ -135,16 +288,36 @@ namespace AnotherViewer.Core.ViewModels
                 var basis = _priceBasis;
                 var now = _clock();
                 var reuse = ReferenceEquals(_cacheItems, items) && _cacheScope == scope ? _cacheAnalysis : null;
-                var (recipes, run) = await Task.Run(() =>
+                bool craftInter = _craftIntermediates, onlyKnown = _onlyKnown;
+                var work = await Task.Run(() =>
                 {
                     var loaded = LoadRecipes(path);
-                    return (loaded, CraftingEngine.Compute(loaded, items, scope, basis, _store, now, reuse));
+                    var (tsm, tsmNote) = LoadTsm();
+                    var known = onlyKnown ? ShoppingList.KnownSpellIds(tsm, scope) : null;
+                    var byId = CraftingEngine.RowsById(items);
+                    var planner = new CraftPlanner(loaded, byId, basis, craftInter, known);
+                    var computed = CraftingEngine.Compute(loaded, items, scope, basis, _store, now, reuse, planner);
+                    return (Recipes: loaded, Run: computed, Tsm: tsm, TsmNote: tsmNote, Known: known, Planner: planner, ById: (IReadOnlyDictionary<int, ItemRow>)byId);
                 });
                 if (version != _version)
                     return;   // a newer request superseded this one
 
+                var recipes = work.Recipes;
+                var run = work.Run;
+                bool knownMissing = onlyKnown && work.Tsm == null;
+                _recipes = recipes;
+                _planner = work.Planner;
+                _rowsById = work.ById;
+                _owned = ShoppingList.Owned(work.Tsm, scope);
+                _shoppingNote = work.Tsm == null ? "TradeSkillMaster.lua not found: owned items are not subtracted." : string.Empty;
+                OnPropertyChanged(nameof(ShoppingNote));
+                DropUnknownShoppingEntries();
+                RebuildShopping();
+
                 HasRecipes = recipes.Count > 0;
-                _all = run.Results.ToList();
+                _all = knownMissing ? new List<CraftResult>()
+                    : onlyKnown ? run.Results.Where(r => work.Known!.Contains(r.Recipe.SpellId)).ToList()
+                    : run.Results.ToList();
                 _cacheItems = items; _cacheScope = scope; _cacheAnalysis = run.Analysis;
 
                 var choices = new List<ProfessionChoice> { ProfessionChoice.All };
@@ -156,6 +329,8 @@ namespace AnotherViewer.Core.ViewModels
 
                 if (!HasRecipes)
                     Status = "No recipe data yet. Download it in Settings.";
+                else if (knownMissing)
+                    Status = "Only recipes you know: TradeSkillMaster.lua not found.";
                 else
                 {
                     int priced = _all.Count(r => !r.Incomplete);
@@ -181,6 +356,31 @@ namespace AnotherViewer.Core.ViewModels
             {
                 if (version == _version)
                     IsBusy = false;
+            }
+        }
+
+        // TSM's file (null when it is not found or unreadable), re-read only when it changes
+        private (TsmSavedData? Data, string Note) LoadTsm()
+        {
+            string? appData = !string.IsNullOrWhiteSpace(AppDataPath) ? AppDataPath : _settings.Current.TsmAppDataPath;
+            string? file = TsmSavedVariables.FindFile(appData, _settings.Current.TsmSavedVariablesPath);
+            if (file == null)
+                return (null, "TradeSkillMaster.lua not found.");
+            try
+            {
+                var time = File.GetLastWriteTimeUtc(file);
+                if (_tsmData == null || _tsmFile != file || _tsmTime != time)
+                {
+                    _tsmData = TsmSavedVariables.ReadFile(file);
+                    _tsmFile = file;
+                    _tsmTime = time;
+                }
+                return (_tsmData, string.Empty);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger?.LogWarning(ex, "Could not read {File}", file);
+                return (null, $"Could not read {file}.");
             }
         }
 
