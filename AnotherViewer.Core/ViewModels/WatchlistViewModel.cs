@@ -84,6 +84,12 @@ namespace AnotherViewer.Core.ViewModels
         }
 
         public ObservableCollection<WatchRowViewModel> Rows { get; } = new();
+
+        private IReadOnlyList<WatchRowViewModel> _selectedRows = Array.Empty<WatchRowViewModel>();
+
+        /// <summary>The rows highlighted in the grid (the window reports its selection here).</summary>
+        public IReadOnlyList<WatchRowViewModel> SelectedRows => _selectedRows;
+        public void SetSelectedRows(IEnumerable<WatchRowViewModel> rows) => _selectedRows = rows.ToList();
         public IRelayCommand<ItemRow> AddCommand { get; }
         public IRelayCommand<WatchRowViewModel> RemoveCommand { get; }
 

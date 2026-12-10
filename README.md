@@ -121,6 +121,15 @@ The recipes come from wago.tools for your game build: open **Settings** and use 
 
 *Materials at* chooses whether materials are priced at the minimum buyout (default, what you would pay now) or the market value. The product is valued at its market value, falling back to the region value. A recipe with a material that has no auction house price is **incomplete**: it is hidden by default (and its profit is never shown), because a missing price must not look cheap. Items that only vendors sell have no auction price, so such recipes show up as incomplete. Filters work like the Analysis tab (minimum region sales per day, only profitable, hide flagged, profession). Not covered: cooldowns, skill levels, recipes you know, and crafting a material yourself.
 
+## Export to TSM
+
+Right-click selected rows in the Items, Analysis, Crafting or Watchlist grid and choose **Copy as TSM group** or **Copy as TSM shopping search**. The text goes to the clipboard and the status bar says what was copied. Without a multi-selection (or when you right-click a row outside it) only the clicked row is used.
+
+- **Group**: paste it in TSM under *Groups > Import*. The items land in the group `AnotherViewer` > `<name>`, where the name is `Items`, `Analysis - <view>`, `Crafting - <first recipe>` (plus `and N more`) or `Watchlist`.
+- **Shopping search**: paste it in TSM's *Shopping* search box; only auctions at or below each item's max price are shown. The max price per grid: Items none; Analysis the market value (the region's when the realm has none) times 0.95, the flip break-even; Crafting the unit price each material was costed at (the Crafting grid exports the *materials* of the selected recipes); Watchlist the "Alert below" price.
+
+Pets and anything else TSM cannot import are skipped; if nothing is exportable, nothing is copied. Nothing is written to the WoW folder: the app only reads it.
+
 ## Analysis views
 
 A **view** is a named setup of the Analysis tab: the filters (min sold/day, min market value, only profitable, hide flagged, class), the sort and which columns are shown. Pick one from the **View** dropdown to apply all of it at once; "(modified)" appears when you have changed something since, and **Reset** puts the view back as saved. **Save as...** stores the current setup under a name (saving over one of your own views asks first), **Delete** removes one of yours (after asking), and **Columns** shows or hides columns (the Name column is always shown). Built-in examples: *Default*, *Quick flips*, *High volume* and *Dips*; they cannot be changed or deleted. Your views and the last one used are kept in `%APPDATA%\TsmViewer\settings.json`; search text and the realm are not part of a view.

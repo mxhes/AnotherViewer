@@ -9,6 +9,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using AnotherViewer.Core.Alerts;
+using AnotherViewer.Core.Analysis;
+using AnotherViewer.Core.Crafting;
+using AnotherViewer.Core.Export;
 using AnotherViewer.Core.Models;
 
 namespace AnotherViewer.Core.ViewModels
@@ -87,6 +90,8 @@ namespace AnotherViewer.Core.ViewModels
                 item => { var url = ItemLinks.WowheadUrl((item ?? _selectedItem)?.ItemKey); if (url != null) _shell.OpenUrl(url); },
                 item => ItemLinks.WowheadUrl((item ?? _selectedItem)?.ItemKey) != null);
             AddToWatchlistCommand = new RelayCommand<ItemRow>(item => Watchlist.Add(item ?? _selectedItem!), item => (item ?? _selectedItem) != null);
+            CopyTsmGroupCommand = new RelayCommand<object>(row => CopyTsm(row, shopping: false), IsTsmExportRow);
+            CopyTsmShoppingCommand = new RelayCommand<object>(row => CopyTsm(row, shopping: true), IsTsmExportRow);
 
             _searchDebounce = new Debouncer(searchDelay ?? TimeSpan.FromMilliseconds(250), ApplyFilter);
             _watchDebounce = new Debouncer(watchDelay ?? TimeSpan.FromSeconds(1), () => _ = LoadAsync(_currentFilePath, interactive: false));
@@ -112,6 +117,12 @@ namespace AnotherViewer.Core.ViewModels
 
         /// <summary>Watches the given item (or the selected one when no parameter is passed).</summary>
         public IRelayCommand<ItemRow> AddToWatchlistCommand { get; }
+
+        /// <summary>Copies the selected rows of the right-clicked grid as a TSM group import string. The parameter is the clicked row.</summary>
+        public IRelayCommand<object> CopyTsmGroupCommand { get; }
+
+        /// <summary>Copies the selected rows of the right-clicked grid as a TSM shopping search with a max price per item.</summary>
+        public IRelayCommand<object> CopyTsmShoppingCommand { get; }
 
         public IAsyncRelayCommand RefreshCommand { get; }
         public IAsyncRelayCommand OpenCommand { get; }
@@ -559,6 +570,62 @@ namespace AnotherViewer.Core.ViewModels
                 _dialogs.Error($"Error exporting data: {ex.Message}", "Error");
             }
         }
+
+        // ---------- export to TSM ----------
+
+        private static bool IsTsmExportRow(object? row) => row is ItemRow or ItemAnalysis or CraftResult or WatchRowViewModel;
+
+        // The selection when it contains the clicked row, otherwise just the clicked row (as Explorer does)
+        private static IReadOnlyList<T> RowsToExport<T>(IReadOnlyList<T> selected, T clicked) where T : class =>
+            selected.Any(r => ReferenceEquals(r, clicked)) ? selected : new[] { clicked };
+
+        private void CopyTsm(object? clicked, bool shopping)
+        {
+            string groupName;
+            var items = new List<TsmExportItem>();
+            switch (clicked)
+            {
+                case ItemRow item:
+                    groupName = "Items";
+                    items.AddRange(RowsToExport(_selectedRows, item).Select(r => new TsmExportItem(r.ItemKey, null)));
+                    break;
+                case ItemAnalysis analysis:
+                    groupName = "Analysis - " + Analysis.SelectedView.Name;
+                    items.AddRange(RowsToExport(Analysis.SelectedRows, analysis).Select(r => new TsmExportItem(r.Item.ItemKey, BreakEvenPrice(r))));
+                    break;
+                case CraftResult craft:
+                    var recipes = RowsToExport(Crafting.SelectedRows, craft);
+                    groupName = "Crafting - " + recipes[0].Recipe.Name + (recipes.Count > 1 ? $" and {recipes.Count - 1} more" : "");
+                    items.AddRange(recipes.SelectMany(r => r.Materials).Select(m => new TsmExportItem(m.ItemId.ToString(), m.UnitPrice)));
+                    break;
+                case WatchRowViewModel watch:
+                    groupName = "Watchlist";
+                    items.AddRange(RowsToExport(Watchlist.SelectedRows, watch).Select(r => new TsmExportItem(r.ItemKey, WatchMaxPrice(r))));
+                    break;
+                default:
+                    return;
+            }
+
+            int count = TsmExport.CountExportable(items.Select(i => i.ItemKey));
+            if (count == 0)
+            {
+                BottomStatusText = "Nothing to export: the selected rows have no items TSM can import.";
+                return;
+            }
+
+            _shell.CopyText(shopping ? TsmExport.ShoppingString(items) : TsmExport.GroupString(groupName, items.Select(i => i.ItemKey)));
+            BottomStatusText = $"Copied {count} {(count == 1 ? "item" : "items")} as a TSM {(shopping ? "shopping search" : "group")}";
+        }
+
+        // Flip break-even: market value (the region's when the realm has none) less the 5% auction cut
+        private static long? BreakEvenPrice(ItemAnalysis row)
+        {
+            long? market = row.MarketValue > 0 ? row.MarketValue : row.RegionMarketValue > 0 ? row.RegionMarketValue : null;
+            return market.HasValue ? (long)Math.Floor(market.Value * 0.95) : null;
+        }
+
+        private static long? WatchMaxPrice(WatchRowViewModel row) =>
+            row.BelowGold.HasValue && row.BelowGold.Value >= 0 ? (long)Math.Round(row.BelowGold.Value * 10000) : null;
 
         // ---------- file watching ----------
 

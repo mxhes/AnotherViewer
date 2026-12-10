@@ -75,6 +75,12 @@ namespace AnotherViewer.Core.ViewModels
         /// <summary>Completes when the latest recalculation has finished (for tests and for callers that must wait).</summary>
         public Task Idle => _idle;
 
+        private IReadOnlyList<CraftResult> _selectedRows = Array.Empty<CraftResult>();
+
+        /// <summary>The rows highlighted in the grid (the window reports its selection here).</summary>
+        public IReadOnlyList<CraftResult> SelectedRows => _selectedRows;
+        public void SetSelectedRows(IEnumerable<CraftResult> rows) => _selectedRows = rows.ToList();
+
         public IReadOnlyList<CraftResult> Rows { get => _rows; private set => SetProperty(ref _rows, value); }
         public string Status { get => _status; private set => SetProperty(ref _status, value); }
         public bool IsBusy { get => _isBusy; private set => SetProperty(ref _isBusy, value); }
