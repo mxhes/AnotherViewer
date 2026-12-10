@@ -1,21 +1,26 @@
 # Backlog
 
-Agreed 2026-12-09, triaged 2026-12-10. Planned items have a design in `docs/superpowers/specs/` and an implementation
-plan in `docs/superpowers/plans/` (all dated 2026-12-10), written so a separate session can implement them.
+Agreed 2026-12-09, triaged 2026-12-10. Each planned item has a design in `docs/superpowers/specs/` and an
+implementation plan in `docs/superpowers/plans/` (all dated 2026-12-10).
 
-## Planned (implement in this order)
+## Done (2026-12-10)
 
-| # | Item | Plan | Needs first |
-|---|------|------|-------------|
-| 1 | **Export to TSM:** group import and shopping strings from the grids' context menus | `2026-12-10-tsm-export.md` | – |
-| 2+10 | **Ledger and wealth:** real profit and loss per item from TSM's accounting, net worth over time | `2026-12-10-ledger-wealth.md` | – |
-| 4 | **Vendor flips:** columns, view and alert rule | `2026-12-10-vendor-flips.md` | – |
-| 3 | **Disenchant value** (no milling/prospecting in this game): columns and view, from TSM's tables read at runtime | `2026-12-10-disenchant-value.md` | vendor flips |
-| 6 | **Crafting depth** (reduced): craft-or-buy intermediates, recipes you know, shopping list for N crafts | `2026-12-10-crafting-depth.md` | ledger Task 1, export Task 1 |
-| 5 | **Collector tray icon** (Discord/ntfy dropped: a toast is enough) | `2026-12-10-collector-tray.md` | – |
-| 12 | **First-time install from the release zip:** the viewer installs itself; uninstall from Help | `2026-12-10-first-install.md` | – |
-| 8 | **History chart:** rolling typical range and the model's forecast | `2026-12-10-chart-range-forecast.md` | – |
-| 13 | **Signed updates:** own ECDSA signature, key in a GitHub secret | `2026-12-10-signed-updates.md` | the maintainer creates the key (plan Task 3) |
+| # | Item | Plan | PR |
+|---|------|------|----|
+| 1 | **Export to TSM:** group import and shopping strings from the grids' context menus | `2026-12-10-tsm-export.md` | #36 |
+| 2+10 | **Ledger and wealth:** real profit and loss per item from TSM's accounting, net worth over time | `2026-12-10-ledger-wealth.md` | #37 |
+| 4 | **Vendor flips:** columns, view and alert rule | `2026-12-10-vendor-flips.md` | #38 |
+| 3 | **Disenchant value:** columns and view, from TSM's tables read at runtime | `2026-12-10-disenchant-value.md` | #39 |
+| 6 | **Crafting depth:** craft-or-buy intermediates, recipes you know, shopping list for N crafts | `2026-12-10-crafting-depth.md` | #40 |
+| 5 | **Collector tray icon** | `2026-12-10-collector-tray.md` | #41 |
+| 12 | **First-time install from the release zip;** uninstall from Help | `2026-12-10-first-install.md` | #42 |
+| 8 | **History chart:** rolling typical range and the model's forecast | `2026-12-10-chart-range-forecast.md` | #43 |
+
+## Deferred
+
+- **Signed updates** (13, `2026-12-10-signed-updates.md`): implemented in draft PR #44, not merged. It waits for the
+  maintainer to create the signing key and the `RELEASE_SIGNING_KEY` secret (plan Task 3); merging it without the
+  public key in `UpdateSignature.TrustedKeys` would make every viewer refuse every update.
 
 ## Later (needs more collected history)
 
