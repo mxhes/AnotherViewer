@@ -25,7 +25,11 @@ jobs:
         id: ver
         shell: pwsh
         run: |
-          if ($env:GITHUB_REF_TYPE -eq 'tag') { $v = $env:GITHUB_REF_NAME.TrimStart('v') } else { $v = '0.0.0-dev' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $v = $env:GITHUB_REF_NAME.TrimStart('v')
+            # X.Y.Z or X.Y.Z-label (a prerelease); anything else would produce a release the viewer cannot read
+            if ($v -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "Tag '$env:GITHUB_REF_NAME' is not vX.Y.Z or vX.Y.Z-label" }
+          } else { $v = '0.0.0-dev' }
           "version=$v" >> $env:GITHUB_OUTPUT
           "zip=AnotherViewer-v$v-win-x64.zip" >> $env:GITHUB_OUTPUT
 
@@ -54,7 +58,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $zip = '${{ steps.ver.outputs.zip }}'
-          gh release create $env:GITHUB_REF_NAME $zip "$zip.sha256" --title $env:GITHUB_REF_NAME --generate-notes
+          # a tag with a label (v1.2.0-beta) is a prerelease: the viewer ignores those and GitHub's "latest" skips them
+          $flags = @()
+          if ($env:GITHUB_REF_NAME -match '-') { $flags += '--prerelease' }
+          gh release create $env:GITHUB_REF_NAME $zip "$zip.sha256" --title $env:GITHUB_REF_NAME --generate-notes @flags
 
       - name: Keep the files from a dry run
         if: github.ref_type != 'tag'
