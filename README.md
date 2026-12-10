@@ -40,6 +40,7 @@ The app only ever reads the WoW folder.
 
 History only builds while something records snapshots. `AnotherViewer.Collector` does this without the viewer:
 `powershell -File scripts\Install-Collector.ps1` publishes it and starts it at every logon (`-Remove` uninstalls it).
+The collector shows a tray icon (hover: last snapshot time). Double-click opens the viewer; the right-click menu has the status line, **Open viewer**, **Check now**, **Windows notifications** (the same switch as in the viewer's settings), **Pause collecting** (no snapshots, thinning or alerts until unticked or the collector restarts; not saved), **Open logs folder** and **Exit** (stops the collector until the next logon). `--no-tray` runs it without an icon; `--once` and `--test-toast` never show one. Re-run `scripts\Install-Collector.ps1` after updating to deploy it.
 It logs to `%APPDATA%\TsmViewer\logs\collector-*.log`; log files not written to for 30 days are deleted. It re-reads `settings.json` before every collection, so choosing another `AppData.lua`, new item names or new retention settings in the viewer takes effect without restarting it, and if no `AppData.lua` exists yet at logon it keeps looking instead of exiting.
 
 History is thinned automatically (once a day, by the collector): the last 7 days stay at full resolution, up to 90 days keep one point per day, and older data keeps one point per week. Change the day counts with `HistoryFullResolutionDays` / `HistoryDailyDays` in `%APPDATA%\TsmViewer\settings.json`.
