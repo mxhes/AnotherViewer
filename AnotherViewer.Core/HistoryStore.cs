@@ -363,6 +363,20 @@ namespace AnotherViewer.Core
             return result;
         }
 
+        /// <summary>Every stored series grouped by scope and field, with the number of items that have it.</summary>
+        public List<(string scope, string field, long items)> ListSeries()
+        {
+            var result = new List<(string, string, long)>();
+            using var connection = new SQLiteConnection(_connectionString);
+            connection.Open();
+            using var command = new SQLiteCommand(
+                "SELECT scope, field, COUNT(*) FROM series GROUP BY scope, field ORDER BY scope, field", connection);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+                result.Add((reader.GetString(0), reader.GetString(1), reader.GetInt64(2)));
+            return result;
+        }
+
         /// <summary>
         /// Deletes all stored history points.
         /// </summary>
