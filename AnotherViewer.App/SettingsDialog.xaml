@@ -72,6 +72,8 @@
                       ToolTip="Asks GitHub for a newer release shortly after start and once a day. Nothing about you is sent."/>
             <CheckBox Content="Install updates automatically" IsChecked="{Binding AutoInstallUpdates}" Margin="0,4,0,0"
                       ToolTip="Downloads a newer release in the background and installs it when you close the viewer."/>
+            <CheckBox Content="Keep full history (never thin)" IsChecked="{Binding KeepFullHistory}" Margin="0,8,0,0"
+                      ToolTip="The collector keeps every snapshot instead of thinning old data to daily and weekly points. The database keeps growing (check %APPDATA%\TsmViewer\history.db). Useful for building data to analyse or train on. Takes effect when the collector restarts; data already thinned cannot be restored."/>
         </StackPanel>
 
         <StackPanel Grid.Row="5" HorizontalAlignment="Right" Orientation="Horizontal">

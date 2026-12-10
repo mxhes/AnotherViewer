@@ -13,6 +13,18 @@ namespace AnotherViewer.Core
         public const long SecondsPerDay = 86400;
         public const long SecondsPerWeek = 7 * SecondsPerDay;
 
+        /// <summary>
+        /// The policy the collector should apply for these settings: null (never thin) when
+        /// <see cref="Settings.KeepFullHistory"/> is on, the defaults when the configured day counts are invalid.
+        /// </summary>
+        public static RetentionPolicy? FromSettings(Settings settings)
+        {
+            if (settings.KeepFullHistory)
+                return null;
+            var policy = new RetentionPolicy(settings.HistoryFullResolutionDays, settings.HistoryDailyDays);
+            return policy.IsValid ? policy : new RetentionPolicy();
+        }
+
         public bool IsValid => FullResolutionDays >= 1 && DailyDays > FullResolutionDays;
 
         /// <summary>Points older than this (aligned to a day boundary) are thinned to daily.</summary>
