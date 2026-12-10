@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using System.Windows.Forms;
+using Microsoft.Win32;
 using Microsoft.Extensions.Logging;
 using AnotherViewer.Core;
 using AnotherViewer.Core.Alerts;
@@ -10,12 +12,14 @@ namespace AnotherViewer.Collector
     /// Headless history collector. Watches TSM's AppData.lua and saves every new snapshot into the
     /// shared history database (%APPDATA%\TsmViewer\history.db) while the viewer is closed.
     ///
-    /// Usage: AnotherViewer.Collector [--file &lt;AppData.lua&gt;] [--db &lt;history.db&gt;] [--once] [--poll-minutes N] [--test-toast]
+    /// Usage: AnotherViewer.Collector [--file &lt;AppData.lua&gt;] [--db &lt;history.db&gt;] [--once] [--poll-minutes N] [--test-toast] [--no-tray]
     /// --test-toast shows one Windows toast and exits (to check that notifications work).
+    /// A tray icon (status, open viewer, check now, pause, exit) is shown unless --once, --test-toast or --no-tray is given.
     /// Read-only on the WoW folder. No network access.
     /// </summary>
     internal static class Program
     {
+        [STAThread]
         private static int Main(string[] args)
         {
             var options = Options.Parse(args);
@@ -48,8 +52,14 @@ namespace AnotherViewer.Collector
             using var onInterrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, c => { c.Cancel = true; stop.Cancel(); });
             using var onTerminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, c => { c.Cancel = true; stop.Cancel(); });
 
-            try
+            var status = new CollectorStatus();
+            using var checkNow = new AutoResetEvent(false);   // Check now while still looking for AppData.lua
+            SnapshotCollector? collector = null;
+
+            int Work()
             {
+              try
+              {
                 var file = options.File ?? ResolveDataFile(logger, settings);
                 if (file == null)
                 {
@@ -62,9 +72,11 @@ namespace AnotherViewer.Collector
                     // exiting, or nothing would be recorded until the next logon
                     logger.LogWarning("No AppData.lua found yet; looking again every {Minutes} min (choose it in the viewer, or pass --file)",
                         options.PollMinutes);
+                    status.Waiting();
+                    var waitHandles = new[] { stop.Token.WaitHandle, checkNow };
                     while (file == null)
                     {
-                        if (stop.Token.WaitHandle.WaitOne(TimeSpan.FromMinutes(options.PollMinutes)))
+                        if (WaitHandle.WaitAny(waitHandles, TimeSpan.FromMinutes(options.PollMinutes)) == 0)
                             return 0;
                         file = ResolveDataFile(logger, settings);
                     }
@@ -81,7 +93,8 @@ namespace AnotherViewer.Collector
                 string metaPath = settings.Current.ItemMetaCsvPath;
                 var builder = ItemTableBuilder.FromCsv(namesPath, metaPath);
 
-                var collector = new SnapshotCollector(file, store, logger, builder) { Notifier = new ToastNotifier(logger, settings) };
+                collector = new SnapshotCollector(file, store, logger, builder) { Notifier = new ToastNotifier(logger, settings), Status = status };
+                var active = collector;
                 string? retentionText = null;
                 void ApplyRetention()
                 {
@@ -99,51 +112,102 @@ namespace AnotherViewer.Collector
                             logger.LogInformation("Retention changed: {Retention}", text);
                         retentionText = text;
                     }
-                    collector.Retention = retention;
+                    active.Retention = retention;
                 }
                 ApplyRetention();
                 var ledger = new LedgerSync(store, settings, logger);   // TSM accounting and net worth, imported when the file changes
 
                 // The viewer edits settings.json while the collector runs: pick up a new data file, item names and
                 // retention before every collection instead of only at the next logon
-                collector.BeforeCycle = () =>
+                active.BeforeCycle = () =>
                 {
                     settings.Load();
                     ApplyRetention();
-                    ledger.ImportIfChanged(collector.File);   // never throws
+                    ledger.ImportIfChanged(active.File);   // never throws
                     if (options.File == null)
                     {
                         var configured = settings.Current.TsmAppDataPath;
                         if (!string.IsNullOrWhiteSpace(configured) && File.Exists(configured))
-                            collector.Reconfigure(configured);
-                        else if (!File.Exists(collector.File) && PathLocator.FindAllAppDataFiles(logger) is { Count: > 0 } found)
-                            collector.Reconfigure(found[0]);
+                            active.Reconfigure(configured);
+                        else if (!File.Exists(active.File) && PathLocator.FindAllAppDataFiles(logger) is { Count: > 0 } found)
+                            active.Reconfigure(found[0]);
                     }
                     if (!string.Equals(settings.Current.ItemNamesCsvPath, namesPath, StringComparison.OrdinalIgnoreCase)
                         || !string.Equals(settings.Current.ItemMetaCsvPath, metaPath, StringComparison.OrdinalIgnoreCase))
                     {
                         namesPath = settings.Current.ItemNamesCsvPath;
                         metaPath = settings.Current.ItemMetaCsvPath;
-                        collector.Reconfigure(collector.File, ItemTableBuilder.FromCsv(namesPath, metaPath));
+                        active.Reconfigure(active.File, ItemTableBuilder.FromCsv(namesPath, metaPath));
                         logger.LogInformation("Item data reloaded from {Names} and {Meta}", namesPath, metaPath);
                     }
                 };
 
-                ledger.ImportIfChanged(collector.File);
-                collector.CollectIfChanged();
-                collector.ThinIfDue();
+                ledger.ImportIfChanged(active.File);
+                active.CollectIfChanged();
+                active.ThinIfDue();
 
                 if (options.Once)
                     return 0;
 
                 logger.LogInformation("Collector watching {File} (poll every {Minutes} min)", file, options.PollMinutes);
-                collector.Run(TimeSpan.FromMinutes(options.PollMinutes), stop.Token);
+                active.Run(TimeSpan.FromMinutes(options.PollMinutes), stop.Token);
                 return 0;
+              }
+              catch (Exception ex)
+              {
+                logger.LogError(ex, "Collector failed");
+                return 1;
+              }
+            }
+
+            if (options.Once || options.NoTray)
+                return Work();
+
+            // Tray: the message loop runs here (STA), the collection loop on a worker thread
+            CollectorTray? tray = null;
+            try
+            {
+                SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+                tray = new CollectorTray(status,
+                    checkNow: () => { checkNow.Set(); collector?.RequestCheck(); },
+                    setPaused: paused =>
+                    {
+                        if (collector != null) collector.Paused = paused;
+                        else status.Paused = paused;
+                    },
+                    settings, exit: () => stop.Cancel(), logger);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Collector failed");
-                return 1;
+                logger.LogWarning(ex, "Tray icon unavailable; collecting without it");
+                tray?.Dispose();
+                return Work();
+            }
+
+            using (tray)
+            {
+                var sync = SynchronizationContext.Current!;
+                int exitCode = 0;
+                var worker = new Thread(() =>
+                {
+                    try { exitCode = Work(); }
+                    finally
+                    {
+                        // the loop ended (Exit, Ctrl+C, log-off or an error): remove the icon and end the message loop
+                        sync.Post(_ => { tray.Dispose(); Application.ExitThread(); }, null);
+                    }
+                }) { Name = "Collector loop" };
+
+                SessionEndingEventHandler onSessionEnding = (_, _) => stop.Cancel();
+                SystemEvents.SessionEnding += onSessionEnding;
+                Application.ApplicationExit += (_, _) => stop.Cancel();
+                worker.Start();
+                Application.Run();
+                SystemEvents.SessionEnding -= onSessionEnding;
+                stop.Cancel();
+                if (!worker.Join(TimeSpan.FromSeconds(30)))
+                    logger.LogWarning("The collection loop did not stop within 30 s; exiting anyway");
+                return exitCode;
             }
         }
 
@@ -159,12 +223,12 @@ namespace AnotherViewer.Collector
         }
     }
 
-    internal sealed record Options(string? File, string? Database, bool Once, double PollMinutes, bool TestToast = false)
+    internal sealed record Options(string? File, string? Database, bool Once, double PollMinutes, bool TestToast = false, bool NoTray = false)
     {
         public static Options Parse(string[] args)
         {
             string? file = null, db = null;
-            bool once = false, testToast = false;
+            bool once = false, testToast = false, noTray = false;
             double poll = 5;
 
             for (int i = 0; i < args.Length; i++)
@@ -175,12 +239,13 @@ namespace AnotherViewer.Collector
                     case "--db" when i + 1 < args.Length: db = args[++i]; break;
                     case "--once": once = true; break;
                     case "--test-toast": testToast = true; break;
+                    case "--no-tray": noTray = true; break;
                     case "--poll-minutes" when i + 1 < args.Length && double.TryParse(args[i + 1], out var m) && m > 0:
                         poll = m; i++; break;
                 }
             }
 
-            return new Options(file, db, once, poll, testToast);
+            return new Options(file, db, once, poll, testToast, noTray);
         }
     }
 }
