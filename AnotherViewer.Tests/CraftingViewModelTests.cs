@@ -371,6 +371,143 @@ namespace AnotherViewer.Tests
             Assert.Contains($"{1234:N0} recipes", vm.Status);
         }
 
+
+        // ---- crafting depth: toggles, known recipes, shopping list ----
+
+        private sealed class FakeShell : IShellActions
+        {
+            public List<string> Copied { get; } = new();
+            public void CopyText(string text) => Copied.Add(text);
+            public void OpenUrl(string url) { }
+        }
+
+        private string WriteTsm(string content)
+        {
+            var path = Path.Combine(_dir, "TradeSkillMaster.lua");
+            File.WriteAllText(path, content);
+            _settings.Current.TsmSavedVariablesPath = path;
+            return path;
+        }
+
+        private static string TsmWithKnown(params int[] spells) =>
+            "TradeSkillMasterDB = {\n[\"f@Horde - Realm\"] = 1,\n[\"f@Horde - Realm@internalData@crafts\"] = {\n"
+            + string.Concat(spells.Select(sp => $"[\"c:{sp}\"] = {{\n[\"players\"] = {{\n[\"Main\"] = true,\n}},\n}},\n"))
+            + "},\n[\"s@Main - Horde - Realm@internalData@bagQuantity\"] = {\n[\"i:2770\"] = 2,\n},\n}\n";
+
+        [Fact]
+        public async Task Toggles_AreSavedToSettings()
+        {
+            var vm = Vm();
+            Assert.True(vm.CraftIntermediates);
+            Assert.False(vm.OnlyKnownRecipes);
+
+            vm.CraftIntermediates = false;
+            vm.OnlyKnownRecipes = true;
+            await vm.Idle;
+
+            Assert.False(_settings.Current.CraftIntermediates);
+            Assert.True(_settings.Current.OnlyKnownRecipes);
+            var again = Vm();
+            Assert.False(again.CraftIntermediates);
+            Assert.True(again.OnlyKnownRecipes);
+        }
+
+        [Fact]
+        public async Task OnlyKnown_WithoutTsmFile_SaysWhy()
+        {
+            WriteRecipes(Recipes());
+            _settings.Current.OnlyKnownRecipes = true;
+            _settings.Current.TsmSavedVariablesPath = Path.Combine(_dir, "missing.lua");
+            _settings.Current.TsmAppDataPath = string.Empty;
+            var vm = Vm();
+            await vm.UpdateAsync(Items(), "Realm-A");
+
+            Assert.Empty(vm.Rows);
+            Assert.Equal("Only recipes you know: TradeSkillMaster.lua not found.", vm.Status);
+        }
+
+        [Fact]
+        public async Task OnlyKnown_ShowsOnlyTheKnownRecipes()
+        {
+            WriteRecipes(Recipes());
+            WriteTsm(TsmWithKnown(1));
+            _settings.Current.OnlyKnownRecipes = true;
+            var vm = Vm();
+            vm.OnlyProfitable = false; vm.HideIncomplete = false;
+            await vm.UpdateAsync(Items(), "Realm-Horde");
+
+            Assert.Equal(new[] { 1 }, vm.Rows.Select(r => r.Recipe.SpellId).ToArray());
+        }
+
+        [Fact]
+        public async Task ShoppingList_IsSavedAndReloaded_DroppingUnknownSpells()
+        {
+            WriteRecipes(Recipes());
+            var vm = Vm();
+            await vm.UpdateAsync(Items(), "Realm-A");
+            vm.AddToShoppingList(vm.Rows.Single(r => r.Recipe.SpellId == 1), 3);
+            vm.AddToShoppingList(vm.Rows.Single(r => r.Recipe.SpellId == 1), 2);
+            Assert.Equal(new[] { new ShoppingEntry(1, 5) }, _settings.Current.ShoppingList);
+
+            _settings.Current.ShoppingList.Add(new ShoppingEntry(999, 4));   // a spell that vanished in a re-download
+            var reloaded = Vm();
+            await reloaded.UpdateAsync(Items(), "Realm-A");
+
+            Assert.Equal(new[] { new ShoppingEntry(1, 5) }, reloaded.ShoppingEntries);
+            Assert.Equal(new[] { new ShoppingEntry(1, 5) }, _settings.Current.ShoppingList);
+            Assert.Equal(10, reloaded.ShoppingPlan.Buy.Single().ToBuy);   // 2 x 2770 per craft
+        }
+
+        [Fact]
+        public async Task ShoppingList_SubtractsOwned_AndClears()
+        {
+            WriteRecipes(Recipes());
+            WriteTsm(TsmWithKnown(1));
+            var vm = Vm();
+            await vm.UpdateAsync(Items("Realm-Horde"), "Realm-Horde");
+            vm.AddToShoppingList(vm.Rows.Single(r => r.Recipe.SpellId == 1), 3);
+
+            var line = vm.ShoppingPlan.Buy.Single();
+            Assert.Equal(6, line.Needed);
+            Assert.Equal(2, line.Owned);
+            Assert.Equal(4, line.ToBuy);
+
+            vm.ClearShoppingList();
+            Assert.Empty(vm.ShoppingEntries);
+            Assert.Empty(_settings.Current.ShoppingList);
+        }
+
+        [Fact]
+        public async Task CopyShoppingSearch_WritesTheTsmString()
+        {
+            WriteRecipes(Recipes());
+            var shell = new FakeShell();
+            var vm = new CraftingViewModel(_settings, null, shell: shell);
+            await vm.UpdateAsync(Items(), "Realm-A");
+            vm.CopyShoppingSearch();
+            Assert.Empty(shell.Copied);   // nothing on the list yet
+
+            vm.AddToShoppingList(vm.Rows.Single(r => r.Recipe.SpellId == 1), 3);
+            vm.CopyShoppingSearch();
+
+            Assert.Equal(new[] { "i:2770/10s" }, shell.Copied);
+        }
+
+        [Fact]
+        public void Settings_ShoppingList_RoundTrips_AndSkipsDamagedEntries()
+        {
+            var file = Path.Combine(_dir, "settings.json");
+            File.WriteAllText(file, "{\"ShoppingList\":[{\"SpellId\":5,\"Crafts\":2},{\"SpellId\":\"x\"},7,{\"SpellId\":6,\"Crafts\":0}],\"CraftIntermediates\":false}");
+            var m = new SettingsManager(file);
+            m.Load();
+            Assert.Equal(new[] { new ShoppingEntry(5, 2) }, m.Current.ShoppingList);
+            Assert.False(m.Current.CraftIntermediates);
+
+            m.Save();
+            var m2 = new SettingsManager(file);
+            m2.Load();
+            Assert.Equal(new[] { new ShoppingEntry(5, 2) }, m2.Current.ShoppingList);
+        }
     }
 
     public class MainViewModelCraftingTests : IDisposable

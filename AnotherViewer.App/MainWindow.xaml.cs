@@ -222,6 +222,22 @@ namespace AnotherViewer.App
         private void AnalysisGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
             _vm.Analysis.SetSelectedRows(AnalysisGrid.SelectedItems.OfType<AnotherViewer.Core.Analysis.ItemAnalysis>());
 
+        private void AddToShoppingList_Click(object sender, RoutedEventArgs e)
+        {
+            if (_vm.Crafting.SelectedRecipe is { } recipe && int.TryParse(ShoppingCraftsBox.Text.Trim(), out int crafts) && crafts > 0)
+                _vm.Crafting.AddToShoppingList(recipe, crafts);
+        }
+
+        private void RemoveShoppingEntry_Click(object sender, RoutedEventArgs e)
+        {
+            if (((FrameworkElement)sender).Tag is AnotherViewer.Core.ShoppingEntry entry)
+                _vm.Crafting.RemoveFromShoppingList(entry);
+        }
+
+        private void ClearShopping_Click(object sender, RoutedEventArgs e) => _vm.Crafting.ClearShoppingList();
+
+        private void CopyShopping_Click(object sender, RoutedEventArgs e) => _vm.Crafting.CopyShoppingSearch();
+
         private void CraftingGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
             _vm.Crafting.SetSelectedRows(CraftingGrid.SelectedItems.OfType<AnotherViewer.Core.Crafting.CraftResult>());
 

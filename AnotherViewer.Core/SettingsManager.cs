@@ -190,8 +190,8 @@ namespace AnotherViewer.Core
             foreach (var item in doc.RootElement.EnumerateArray())
             {
                 if (item.ValueKind == JsonValueKind.Object
-                    && item.TryGetProperty("SpellId", out var spell) && spell.TryGetInt32(out int spellId)
-                    && item.TryGetProperty("Crafts", out var crafts) && crafts.TryGetInt32(out int n) && n > 0)
+                    && item.TryGetProperty("SpellId", out var spell) && spell.ValueKind == JsonValueKind.Number && spell.TryGetInt32(out int spellId)
+                    && item.TryGetProperty("Crafts", out var crafts) && crafts.ValueKind == JsonValueKind.Number && crafts.TryGetInt32(out int n) && n > 0)
                     list.Add(new ShoppingEntry(spellId, n));
             }
             return list;

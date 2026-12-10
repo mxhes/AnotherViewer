@@ -77,7 +77,7 @@ namespace AnotherViewer.Core.ViewModels
             _logger = logger;
             Detail = new ItemDetailViewModel(store, dialogs, logger);
             Analysis = new AnalysisViewModel(store, logger, viewStore: analysisViewStore, dialogs: dialogs);
-            Crafting = new CraftingViewModel(_settings, store, logger);
+            Crafting = new CraftingViewModel(_settings, store, logger, shell: _shell);
             Ledger = new LedgerViewModel(store, _settings, logger, sync: _ledger);
             Watchlist = new WatchlistViewModel(store, logger);
             Alerts = new AlertsViewModel(store, logger);
@@ -466,6 +466,7 @@ namespace AnotherViewer.Core.ViewModels
                 ? _all
                 : _all.Where(i => i.Scope == _selectedRealm).ToList();
             Ledger.AppDataPath = _currentFilePath;
+            Crafting.AppDataPath = _currentFilePath;
             _ = Ledger.UpdateAsync(realmItems, _selectedRealm);
         }
 
