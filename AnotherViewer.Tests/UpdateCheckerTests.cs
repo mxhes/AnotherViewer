@@ -21,11 +21,12 @@ namespace AnotherViewer.Tests
         private static string Url(string tag, string file) => $"https://github.com/{Repo}/releases/download/{tag}/{file}";
 
         private static string Release(string tag = "v1.2.0", bool draft = false, bool prerelease = false, string body = "Notes here",
-            bool zip = true, bool sha = true, string? zipUrl = null, string? shaUrl = null)
+            bool zip = true, bool sha = true, bool sig = true, string? zipUrl = null, string? shaUrl = null)
         {
             var assets = new List<object>();
             if (zip) assets.Add(new { name = $"AnotherViewer-{tag}-win-x64.zip", browser_download_url = zipUrl ?? Url(tag, $"AnotherViewer-{tag}-win-x64.zip") });
             if (sha) assets.Add(new { name = $"AnotherViewer-{tag}-win-x64.zip.sha256", browser_download_url = shaUrl ?? Url(tag, $"AnotherViewer-{tag}-win-x64.zip.sha256") });
+            if (sig) assets.Add(new { name = $"AnotherViewer-{tag}-win-x64.zip.sig", browser_download_url = Url(tag, $"AnotherViewer-{tag}-win-x64.zip.sig") });
             return JsonSerializer.Serialize(new { tag_name = tag, draft, prerelease, body, assets });
         }
 
@@ -40,6 +41,14 @@ namespace AnotherViewer.Tests
             Assert.Equal(new Uri(Url("v1.2.0", "AnotherViewer-v1.2.0-win-x64.zip.sha256")), info.ChecksumUrl);
             Assert.Equal("Notes here", info.Notes);
         }
+
+        [Fact]
+        public void Check_ReadsTheSigAsset() =>
+            Assert.Equal(new Uri(Url("v1.2.0", "AnotherViewer-v1.2.0-win-x64.zip.sig")), UpdateChecker.ParseRelease(Release(), Current, Repo)!.SignatureUrl);
+
+        [Fact]
+        public void Check_NoSigAsset_SignatureUrlNull() =>
+            Assert.Null(UpdateChecker.ParseRelease(Release(sig: false), Current, Repo)!.SignatureUrl);
 
         [Fact] public void SameVersion_IsIgnored() => Assert.Null(UpdateChecker.ParseRelease(Release("v1.1.0"), Current, Repo));
         [Fact] public void OlderVersion_IsIgnored() => Assert.Null(UpdateChecker.ParseRelease(Release("v1.0.0"), Current, Repo));

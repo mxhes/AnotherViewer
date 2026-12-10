@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -37,11 +38,15 @@ namespace AnotherViewer.Core.Updates
         private readonly string _root;
         private readonly string _repository;
         private readonly TimeSpan _stallTimeout;
+        private readonly IReadOnlyList<string> _trustedKeys;
+        private const string ReadyMarker = "signature-verified";
 
         /// <param name="stallTimeout">How long a connection may deliver nothing before the download is given up (default 2 minutes).</param>
         public UpdateDownloader(HttpClient? http = null, string? rootDirectory = null, string repository = UpdateChecker.DefaultRepository,
-            TimeSpan? stallTimeout = null)
+            TimeSpan? stallTimeout = null,
+            IReadOnlyList<string>? trustedKeys = null)
         {
+            _trustedKeys = trustedKeys ?? UpdateSignature.TrustedKeys;
             _stallTimeout = stallTimeout ?? TimeSpan.FromMinutes(2);
             _http = http ?? SharedClient;
             _root = rootDirectory ?? DefaultRoot;
@@ -61,12 +66,23 @@ namespace AnotherViewer.Core.Updates
         {
             var dir = VersionDirectory(info);
             stagingPath = Path.Combine(dir, "staging");
-            return File.Exists(Path.Combine(dir, "ready")) && File.Exists(Path.Combine(stagingPath, "app", "AnotherViewer.App.exe"));
+            // a folder prepared before signatures existed (its marker lacks the verified flag) is never reused
+            return IsVerifiedReady(Path.Combine(dir, "ready")) && File.Exists(Path.Combine(stagingPath, "app", "AnotherViewer.App.exe"));
+        }
+
+        private static bool IsVerifiedReady(string readyFile)
+        {
+            try { return File.Exists(readyFile) && File.ReadAllText(readyFile).Contains(ReadyMarker, StringComparison.Ordinal); }
+            catch (IOException) { return false; }
         }
 
         public async Task<string> PrepareAsync(UpdateInfo info, IProgress<double>? progress, CancellationToken cancellationToken)
         {
             if (!UpdateChecker.IsAllowedDownloadUrl(info.ZipUrl, _repository) || !UpdateChecker.IsAllowedDownloadUrl(info.ChecksumUrl, _repository))
+                throw new InvalidDataException("The update is not hosted in this project's releases.");
+            if (info.SignatureUrl == null)
+                throw new UpdateSignatureException();   // unsigned release: refused before anything is downloaded
+            if (!UpdateChecker.IsAllowedDownloadUrl(info.SignatureUrl, _repository))
                 throw new InvalidDataException("The update is not hosted in this project's releases.");
 
             var dir = VersionDirectory(info);
@@ -82,6 +98,19 @@ namespace AnotherViewer.Core.Updates
                 if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("The downloaded update does not match its checksum.");
 
+                string signature;
+                try
+                {
+                    signature = await GetTextAsync(info.SignatureUrl, cancellationToken).ConfigureAwait(false);
+                }
+                catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+                {
+                    throw new UpdateSignatureException();   // the release lists a .sig that is not there
+                }
+                using (var signed = File.OpenRead(zipPath))
+                    if (!UpdateSignature.Verify(signed, signature, _trustedKeys))
+                        throw new UpdateSignatureException();
+
                 var staging = Path.Combine(dir, "staging");
                 using (var stream = File.OpenRead(zipPath))
                     ExtractSafely(stream, staging);
@@ -89,7 +118,7 @@ namespace AnotherViewer.Core.Updates
                     throw new InvalidDataException("The update does not contain the viewer.");
 
                 File.Delete(zipPath);
-                File.WriteAllText(Path.Combine(dir, "ready"), info.Version.ToString());
+                File.WriteAllText(Path.Combine(dir, "ready"), info.Version + " " + ReadyMarker);
                 progress?.Report(1.0);
                 return staging;
             }
