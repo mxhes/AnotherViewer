@@ -725,6 +725,27 @@ namespace AnotherViewer.Core
             return command.ExecuteNonQuery();
         }
 
+        /// <summary>Opens a pooled connection to the same database file (for stores that live beside the price history).</summary>
+        internal SQLiteConnection OpenConnection() => Open();
+
+        /// <summary>The newest stored value of <paramref name="field"/> per item key in <paramref name="scope"/>.</summary>
+        public Dictionary<string, long> QueryLatestValues(string scope, string field)
+        {
+            var result = new Dictionary<string, long>(StringComparer.Ordinal);
+            using var connection = Open();
+            using var command = new SQLiteCommand(@"
+                SELECT s.item_key,
+                       (SELECT m.value FROM samples m WHERE m.series_id = s.id ORDER BY m.download_time DESC LIMIT 1)
+                FROM series s WHERE s.scope = @scope AND s.field = @field", connection);
+            command.Parameters.AddWithValue("@scope", scope);
+            command.Parameters.AddWithValue("@field", field);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+                if (!reader.IsDBNull(1))
+                    result[reader.GetString(0)] = reader.GetInt64(1);
+            return result;
+        }
+
         private SQLiteConnection Open()
         {
             var connection = new SQLiteConnection(_connectionString);
