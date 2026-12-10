@@ -4,10 +4,9 @@ using System.IO;
 namespace AnotherViewer.Core.Updates
 {
     /// <summary>
-    /// Tells whether a folder is an installed viewer: its last segment is "app" (the layout Install-App.ps1 and the release
-    /// zip use) and either a sibling folder "collector" exists or the folder sits directly in the install root
-    /// (%USERPROFILE%\AnotherViewer). A Visual Studio / bin\Debug folder, a developer's publish\app or an unzipped download
-    /// is not an install, so it is never overwritten by an update.
+    /// Tells whether a folder is an installed viewer: its last segment is "app" and its parent is the install root
+    /// (%USERPROFILE%\AnotherViewer). A Visual Studio / bin\Debug folder, a developer's publish\app or an unzipped release
+    /// (which also has app and collector side by side) is not an install, so an update never overwrites it in place.
     /// </summary>
     public static class InstallLayout
     {
@@ -29,7 +28,7 @@ namespace AnotherViewer.Core.Updates
             bool hasCollector = Directory.Exists(sibling);
             var root = Path.GetFullPath(installRoot ?? DefaultInstallRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             bool inInstallRoot = string.Equals(parent.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), root, StringComparison.OrdinalIgnoreCase);
-            if (!hasCollector && !inInstallRoot)
+            if (!inInstallRoot)
                 return false;
             appDir = full;
             collectorDir = hasCollector ? sibling : null;

@@ -17,9 +17,31 @@ namespace AnotherViewer.Tests
             var app = Directory.CreateDirectory(Path.Combine(_root, "AnotherViewer", "app")).FullName;
             var collector = Directory.CreateDirectory(Path.Combine(_root, "AnotherViewer", "collector")).FullName;
 
-            Assert.True(InstallLayout.TryResolve(app, out var appDir, out var collectorDir));
+            Assert.True(InstallLayout.TryResolve(app, out var appDir, out var collectorDir, installRoot: Path.GetDirectoryName(app)));
             Assert.Equal(app, appDir);
             Assert.Equal(collector, collectorDir);
+        }
+
+        [Fact]
+        public void TryResolve_UnzippedReleaseWithSiblingCollector_IsNotAnInstall()
+        {
+            var app = Directory.CreateDirectory(Path.Combine(_root, "Downloads", "release", "app")).FullName;
+            Directory.CreateDirectory(Path.Combine(_root, "Downloads", "release", "collector"));
+
+            Assert.False(InstallLayout.TryResolve(app, out _, out _, installRoot: Path.Combine(_root, "AnotherViewer")));
+        }
+
+        [Fact]
+        public void TryResolve_InTheRoot_IsAnInstall_WithCollectorWhenPresent()
+        {
+            var root = Path.Combine(_root, "AnotherViewer");
+            var app = Directory.CreateDirectory(Path.Combine(root, "app")).FullName;
+            Assert.True(InstallLayout.TryResolve(app, out _, out var none, installRoot: root));
+            Assert.Null(none);
+
+            var collector = Directory.CreateDirectory(Path.Combine(root, "collector")).FullName;
+            Assert.True(InstallLayout.TryResolve(app, out _, out var some, installRoot: root));
+            Assert.Equal(collector, some);
         }
 
         [Fact]

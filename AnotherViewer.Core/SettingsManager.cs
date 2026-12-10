@@ -129,6 +129,9 @@ namespace AnotherViewer.Core
         /// </summary>
         public bool AutoInstallUpdates { get; set; } = false;
 
+        /// <summary>Entries "&lt;full folder path&gt;|&lt;version&gt;" of unzipped releases whose install prompt the user switched off.</summary>
+        public List<string> InstallPromptDismissed { get; set; } = new();
+
         /// <summary>"System" (follow Windows), "Light" or "Dark"; see <see cref="ThemeChoices.Parse"/>.</summary>
         [System.Text.Json.Serialization.JsonConverter(typeof(LenientStringConverter))]
         public string Theme { get; set; } = "System";
