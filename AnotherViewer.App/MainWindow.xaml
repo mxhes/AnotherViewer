@@ -568,7 +568,8 @@
                                 </DataGrid.Columns>
                             </DataGrid>
                             <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,1,0,0" Background="{DynamicResource PanelBrush}">
-                                <WrapPanel Margin="10,8,10,8">
+                                <StackPanel>
+                                <WrapPanel Margin="10,8,10,4">
                                     <CheckBox Content="Scan all items for deals" VerticalAlignment="Center" IsChecked="{Binding Watchlist.ScanEnabled}"/>
                                     <TextBlock Text="Min deal %:" VerticalAlignment="Center" Margin="20,0,5,0"/>
                                     <TextBox Width="60" Height="25" Text="{Binding Watchlist.ScanMinDealPercent, UpdateSourceTrigger=LostFocus}"/>
@@ -576,6 +577,16 @@
                                     <TextBox Width="60" Height="25" Text="{Binding Watchlist.ScanMinSoldPerDay, UpdateSourceTrigger=LostFocus}"/>
                                     <TextBlock Text="(thin markets are skipped)" VerticalAlignment="Center" Margin="15,0,0,0" Foreground="{DynamicResource MutedTextBrush}"/>
                                 </WrapPanel>
+                                <WrapPanel Margin="10,4,10,8">
+                                    <CheckBox Content="Alert on model picks" VerticalAlignment="Center" IsChecked="{Binding Watchlist.ModelEnabled}"
+                                              ToolTip="Needs a trained model (model.json, see the README). Alerts when an item's predicted return reaches the minimum. The prediction is a guess."/>
+                                    <TextBlock Text="Min predicted %:" VerticalAlignment="Center" Margin="20,0,5,0"/>
+                                    <TextBox Width="60" Height="25" Text="{Binding Watchlist.ModelMinPercent, UpdateSourceTrigger=LostFocus}"/>
+                                    <TextBlock Text="Max new alerts per update:" VerticalAlignment="Center" Margin="20,0,5,0"/>
+                                    <TextBox Width="60" Height="25" Text="{Binding Watchlist.ModelMaxPerSnapshot, UpdateSourceTrigger=LostFocus}"/>
+                                    <TextBlock Text="(best predictions first; needs a trained model)" VerticalAlignment="Center" Margin="15,0,0,0" Foreground="{DynamicResource MutedTextBrush}"/>
+                                </WrapPanel>
+                                </StackPanel>
                             </Border>
                         </Grid>
                     </TabItem>

@@ -101,6 +101,13 @@ namespace AnotherViewer.Core
                           min_sold_per_day REAL NOT NULL
                         );");
                     Execute(connection, transaction, @"
+                        CREATE TABLE IF NOT EXISTS model_rule (
+                          id                    INTEGER PRIMARY KEY CHECK (id = 1),
+                          enabled               INTEGER NOT NULL,
+                          min_predicted_percent REAL NOT NULL,
+                          max_per_snapshot      INTEGER NOT NULL
+                        );");
+                    Execute(connection, transaction, @"
                         CREATE TABLE IF NOT EXISTS alert (
                           id          INTEGER PRIMARY KEY AUTOINCREMENT,
                           created_utc INTEGER NOT NULL,
@@ -593,6 +600,30 @@ namespace AnotherViewer.Core
             command.Parameters.AddWithValue("@enabled", rule.Enabled ? 1 : 0);
             command.Parameters.AddWithValue("@deal", rule.MinDealPercent);
             command.Parameters.AddWithValue("@sold", rule.MinSoldPerDay);
+            command.ExecuteNonQuery();
+        }
+
+        /// <summary>The global model rule (disabled defaults when none was saved).</summary>
+        public ModelRule GetModelRule()
+        {
+            using var connection = Open();
+            using var command = new SQLiteCommand("SELECT enabled, min_predicted_percent, max_per_snapshot FROM model_rule WHERE id = 1", connection);
+            using var reader = command.ExecuteReader();
+            return reader.Read()
+                ? new ModelRule(reader.GetInt64(0) != 0, reader.GetDouble(1), (int)reader.GetInt64(2))
+                : ModelRule.Default;
+        }
+
+        public void SaveModelRule(ModelRule rule)
+        {
+            using var connection = Open();
+            using var command = new SQLiteCommand(@"
+                INSERT INTO model_rule (id, enabled, min_predicted_percent, max_per_snapshot) VALUES (1, @enabled, @min, @max)
+                ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled,
+                    min_predicted_percent = excluded.min_predicted_percent, max_per_snapshot = excluded.max_per_snapshot", connection);
+            command.Parameters.AddWithValue("@enabled", rule.Enabled ? 1 : 0);
+            command.Parameters.AddWithValue("@min", rule.MinPredictedPercent);
+            command.Parameters.AddWithValue("@max", rule.MaxPerSnapshot);
             command.ExecuteNonQuery();
         }
 
