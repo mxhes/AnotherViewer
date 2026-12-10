@@ -133,6 +133,15 @@ The **Ledger** tab shows what actually happened, from the accounting data TSM ke
 
 The viewer copies the records into `history.db` (the collector does this whenever the TSM file changes, the viewer when it loads data and no collector is running), so the history is kept even after TSM trims its own records, and clearing the price history leaves it alone. Importing the same file again adds nothing. For the collector to import while the viewer is closed, re-run `scripts\Install-Collector.ps1` after updating. TSM only writes its file at logout or `/reload`, so net worth builds up from the first import on, with one point on each day TSM wrote its file.
 
+## Export to TSM
+
+Right-click selected rows in the Items, Analysis, Crafting or Watchlist grid and choose **Copy as TSM group** or **Copy as TSM shopping search**. The text goes to the clipboard and the status bar says what was copied. Without a multi-selection (or when you right-click a row outside it) only the clicked row is used.
+
+- **Group**: paste it in TSM under *Groups > Import*. The items land in the group `AnotherViewer` > `<name>`, where the name is `Items`, `Analysis - <view>`, `Crafting - <first recipe>` (plus `and N more`) or `Watchlist`.
+- **Shopping search**: paste it in TSM's *Shopping* search box; only auctions at or below each item's max price are shown. The max price per grid: Items none; Analysis the market value (the region's when the realm has none) times 0.95, the flip break-even; Crafting the unit price each material was costed at (the Crafting grid exports the *materials* of the selected recipes); Watchlist the "Alert below" price.
+
+Pets and anything else TSM cannot import are skipped; if nothing is exportable, nothing is copied. Nothing is written to the WoW folder: the app only reads it.
+
 ## Analysis views
 
 A **view** is a named setup of the Analysis tab: the filters (min sold/day, min market value, only profitable, hide flagged, class), the sort and which columns are shown. Pick one from the **View** dropdown to apply all of it at once; "(modified)" appears when you have changed something since, and **Reset** puts the view back as saved. **Save as...** stores the current setup under a name (saving over one of your own views asks first), **Delete** removes one of yours (after asking), and **Columns** shows or hides columns (the Name column is always shown). Built-in examples: *Default*, *Quick flips*, *High volume* and *Dips*; they cannot be changed or deleted. Your views and the last one used are kept in `%APPDATA%\TsmViewer\settings.json`; search text and the realm are not part of a view.
