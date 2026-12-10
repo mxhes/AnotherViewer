@@ -51,6 +51,17 @@ History is thinned automatically (once a day, by the collector): the last 7 days
 
 Then start **AnotherViewer** from the Start Menu (or Desktop). Re-run the script after updating the code; `-Remove` uninstalls (settings and history are kept).
 
+## Updates
+
+The viewer looks for a newer release on GitHub 10 seconds after it starts and then once a day (**Help > Check for updates** does it on demand). It sends one plain request to `api.github.com` with a generic user agent; nothing about you is sent. When a newer release exists, a banner appears next to the data-age badge ("Version 1.2.0 is available - Update now"). Pressing it downloads the release, checks its SHA-256, closes the viewer, replaces the viewer and (if you installed it) the collector, and starts both again. Your settings, history and logs in `%APPDATA%\TsmViewer` are never touched, and a failed swap puts the old version back (see `%APPDATA%\TsmViewer\logs\update-*.log`).
+
+Two settings (Settings dialog): **Check for updates** (on by default) and **Install updates automatically** (off by default), which downloads in the background and installs when you next close the viewer, so it never interrupts you.
+
+Updates only replace a real install (the viewer running from a folder named `app`, as `Install-App.ps1` and the release zip lay it out). A viewer started from Visual Studio or `bin\Debug` shows the banner but opens the release page instead. A viewer installed from source reports version `0.0.0-dev`, so it is always offered the newest release.
+
+Limits: the builds are unsigned (Windows may warn on a manual first download), and the checksum catches a corrupted or swapped download, not a compromised repository.
+
+**Releasing (maintainer):** `git tag v1.1.0 && git push origin v1.1.0`. The `release` workflow runs the tests, publishes the viewer and collector self-contained for win-x64, and attaches `AnotherViewer-v1.1.0-win-x64.zip` and its `.sha256` to a GitHub Release. Prereleases and drafts are ignored by the viewer. A manual run of the workflow (Actions tab) builds the zip without publishing it.
 ## Analysis tab
 
 Shows, for the selected realm: **Deal %** (how far the minimum buyout is below market value), **Flip Profit** (market value after the 5% auction house cut minus the minimum buyout), margin, gap to the region value, region sold/day and sale rate. Once the collector has gathered at least 6 snapshots of an item it also shows 24h/7d change, volatility, a z-score against the 7-day average and the trend per day. Filters hide illiquid, very cheap and unprofitable items. Everything is an indicator computed from past data, not a prediction. Double-click a row to open the item's details and price history.
