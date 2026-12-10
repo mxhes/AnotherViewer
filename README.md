@@ -27,6 +27,15 @@ AnotherViewer.sln
 - .NET SDK matching the projects' target framework (currently `net11.0`)
 - Windows (WPF)
 
+## Install for friends
+
+1. Download the release zip from the GitHub releases page and extract it (right-click, *Extract all*); keep the `app` and `collector` folders together.
+2. Double-click `app\AnotherViewer.App.exe`. Windows SmartScreen may say it protected your PC because the files are not signed: click *More info*, then *Run anyway*.
+3. Press **Install**. The viewer copies itself to `%USERPROFILE%\AnotherViewer`, adds a Start Menu and a Desktop shortcut and starts the background collector at every logon (untick what you do not want), then starts the installed copy. No administrator rights are needed. Windows' "downloaded from the internet" mark is removed from the copied files, only after you pressed Install, so the installed viewer starts without another SmartScreen prompt.
+4. Later releases update the installed viewer from inside (see *Updates*). Unzipping a newer release and starting it offers to update the installed copy; *Don't ask again* is remembered per folder and version.
+
+To remove it: **Help > Uninstall…** removes the install folder, the shortcuts and the collector task. Settings, history and logs in `%APPDATA%\TsmViewer` stay unless you tick the box to delete them too.
+
 ## Usage
 
 The app auto-detects `AppData.lua` under `C:\Program Files (x86)\World of Warcraft\*\Interface\AddOns\TradeSkillMaster_AppHelper\`
@@ -45,7 +54,9 @@ It logs to `%APPDATA%\TsmViewer\logs\collector-*.log`; log files not written to 
 
 History is thinned automatically (once a day, by the collector): the last 7 days stay at full resolution, up to 90 days keep one point per day, and older data keeps one point per week. Change the day counts with `HistoryFullResolutionDays` / `HistoryDailyDays` in `%APPDATA%\TsmViewer\settings.json`.
 
-## Starting the app without Visual Studio
+## Starting the app without Visual Studio (for developers)
+
+These scripts build from source; friends use the release zip (see *Install for friends*).
 
 ```powershell
 .\scripts\Install-App.ps1 -Desktop   # publishes to %USERPROFILE%\AnotherViewer\app and adds shortcuts
@@ -59,7 +70,7 @@ The viewer looks for a newer release on GitHub 10 seconds after it starts and th
 
 Two settings (Settings dialog): **Check for updates** (on by default) and **Install updates automatically** (off by default), which downloads in the background and installs when you next close the viewer, so it never interrupts you.
 
-Updates only replace a real install (the viewer running from a folder named `app`, as `Install-App.ps1` and the release zip lay it out). A viewer started from Visual Studio or `bin\Debug` shows the banner but opens the release page instead. A viewer installed from source reports version `0.0.0-dev`, so it is always offered the newest release.
+Updates only replace a real install (the viewer running from the `app` folder of `%USERPROFILE%\AnotherViewer`, as `Install-App.ps1` and the installer lay it out). An unzipped release is not an install: it offers to install itself instead. A viewer started from Visual Studio or `bin\Debug` shows the banner but opens the release page instead. A viewer installed from source reports version `0.0.0-dev`, so it is always offered the newest release.
 
 Limits: the builds are unsigned (Windows may warn on a manual first download), and the checksum catches a corrupted or swapped download, not a compromised repository.
 
