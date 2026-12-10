@@ -29,6 +29,21 @@ namespace AnotherViewer.Tests
         }
 
         [Fact]
+        public void Meta_ReadsItemLevel_AndOldFilesStillLoad()
+        {
+            var p = Provider("id,quality,class,subclass,sellprice,itemlevel\n100,2,4,1,50,23\n101,2,4,1,50,xyz\n");
+            Assert.True(p.TryGetMeta("100", out var m));
+            Assert.Equal(23, m.ItemLevel);
+            Assert.True(p.TryGetMeta("101", out var bad));
+            Assert.Equal(0, bad.ItemLevel);
+
+            var old = Provider("id,quality,class,subclass,sellprice\n100,2,4,1,50\n");
+            Assert.True(old.TryGetMeta("100", out var o));
+            Assert.Equal(0, o.ItemLevel);
+            Assert.Equal(new ItemMeta(2, 4, 1, 50), o);
+        }
+
+        [Fact]
         public void Provider_MapsVariantKeyToBaseItem()
         {
             var p = Provider("id,quality,class,subclass,sellprice\n100,3,4,1,50\n");

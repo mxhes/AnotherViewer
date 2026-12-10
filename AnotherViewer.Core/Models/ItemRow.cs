@@ -104,6 +104,9 @@ namespace AnotherViewer.Core.Models
         /// <summary>Vendor sell price in copper, or null when unknown.</summary>
         public long? VendorSellPrice => Meta?.SellPrice;
 
+        /// <summary>Item level from the item data download; null when unknown (older item data has none).</summary>
+        public int? ItemLevel => Meta == null || Meta.ItemLevel <= 0 ? null : Meta.ItemLevel;
+
         private IItemNameProvider? _itemNameProvider;
 
         /// <summary>

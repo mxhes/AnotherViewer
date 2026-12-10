@@ -7,7 +7,7 @@ A WPF application for viewing Trade Skill Master auction data.
 - View auction item data from TSM's AppData.lua files; search by name or item ID, sort by any column, export to CSV
 - Gold/silver/copper price formatting, item names, quality colours, class filter and vendor price
 - **History:** every load is saved, with a price chart per item (optional min / mean / max lines per series); a background collector keeps recording while the viewer is closed
-- **Analysis:** deal %, flip profit, vendor flips, profit/day, trust flags, trend and z-score indicators
+- **Analysis:** deal %, flip profit, vendor flips, disenchant value, profit/day, trust flags, trend and z-score indicators
 - **Ledger:** what you actually sold and bought per item, and your net worth over time, from TSM's own accounting data
 - **Watchlist and alerts:** price rules and a deal scan, recorded by the collector and shown as in-app alerts and Windows toasts
 
@@ -106,6 +106,12 @@ In Settings, **Download...** fetches the item names and, from the same wago.tool
 
 **Vendor Price** is what a vendor pays for the item and **Vendor Profit** is that price minus the minimum buyout, shown only when positive: buying that listing and selling it to a vendor is a sure profit (no auction house cut, no limit). Both need the item data (Settings > Download...); an item without a vendor price or without auctions has no Vendor Profit. **Only vendor flips** keeps just the items with a Vendor Profit, and the built-in **Vendor flips** view shows them best first, thin markets included. Only the cheapest listing is known to be below the vendor price; the viewer sees the number of auctions, not their prices.
 
+## Analysis: disenchant value
+
+**DE Value** is what disenchanting an armour or weapon piece (green and better) is expected to yield: for each material, the expected amount times its price on the realm (market value, else minimum buyout), summed. **DE Profit** is that value after the 5% auction house cut minus the item's minimum buyout, shown only when positive. **Only disenchant flips** keeps just those items and the built-in **Disenchant flips** view shows them best first; an item's details list the materials. A value stays blank when the item can't be disenchanted, has no known item level, or any of its materials has no price on the realm, so a missing price never counts as zero.
+
+The expected amounts come from TradeSkillMaster's own disenchant tables, which the viewer reads at run time from your TSM install (`Interface\AddOns\TradeSkillMaster\LibTSMData`, read-only; nothing is copied or shipped with the viewer). Item levels come from the item data: if your item data was downloaded before this feature, download it again in Settings. The view's status line tells you when TSM's data or the item levels are missing.
+
 ## Analysis: profit/day and flags
 
 **Profit/day** is flip profit x region sales per day (an upper bound: it uses region volume). **Flags** warn when numbers may mislead: *ThinMarket* (fewer than 3 auctions or under 1 sale per day), *Spike* / *Dip* (price far above / below its 7-day average), *InflatedValue* (market value over 1.5x the 7-day median buyout) and *RegionFallback* (market value missing, region value used). "Hide flagged" (on by default) hides thin, spiking and inflated items.
@@ -150,7 +156,7 @@ Pets and anything else TSM cannot import are skipped; if nothing is exportable, 
 
 ## Analysis views
 
-A **view** is a named setup of the Analysis tab: the filters (min sold/day, min market value, only profitable, hide flagged, class), the sort and which columns are shown. Pick one from the **View** dropdown to apply all of it at once; "(modified)" appears when you have changed something since, and **Reset** puts the view back as saved. **Save as...** stores the current setup under a name (saving over one of your own views asks first), **Delete** removes one of yours (after asking), and **Columns** shows or hides columns (the Name column is always shown). Built-in examples: *Default*, *Quick flips*, *High volume*, *Dips* and *Vendor flips*; they cannot be changed or deleted. Your views and the last one used are kept in `%APPDATA%\TsmViewer\settings.json`; search text and the realm are not part of a view.
+A **view** is a named setup of the Analysis tab: the filters (min sold/day, min market value, only profitable, only vendor/disenchant flips, hide flagged, class), the sort and which columns are shown. Pick one from the **View** dropdown to apply all of it at once; "(modified)" appears when you have changed something since, and **Reset** puts the view back as saved. **Save as...** stores the current setup under a name (saving over one of your own views asks first), **Delete** removes one of yours (after asking), and **Columns** shows or hides columns (the Name column is always shown). Built-in examples: *Default*, *Quick flips*, *High volume*, *Dips*, *Vendor flips* and *Disenchant flips*; they cannot be changed or deleted. Your views and the last one used are kept in `%APPDATA%\TsmViewer\settings.json`; search text and the realm are not part of a view.
 
 The Analysis grid's **Price 7d** column draws a small line of the item's minimum buyout over the last 7 days (at most 24 points): green when the week ends higher than it began, red when lower. Hover for the first, last, low and high price. It needs history, so it fills in as the collector records snapshots; it can be hidden from the Columns menu like any other column.
 

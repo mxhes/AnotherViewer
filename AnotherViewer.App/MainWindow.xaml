@@ -267,6 +267,9 @@
                                     <CheckBox Content="Only vendor flips" VerticalAlignment="Center" Margin="20,0,0,0"
                                               ToolTip="Only items whose minimum buyout is below the price a vendor pays"
                                               IsChecked="{Binding Analysis.OnlyVendorFlips}"/>
+                                    <CheckBox Content="Only disenchant flips" VerticalAlignment="Center" Margin="20,0,0,0"
+                                              ToolTip="Only items whose disenchant materials, after the auction house cut, are worth more than the minimum buyout (needs TSM and item levels)"
+                                              IsChecked="{Binding Analysis.OnlyDisenchantFlips}"/>
                                     <CheckBox Content="Hide flagged" VerticalAlignment="Center" Margin="20,0,0,0"
                                               ToolTip="Hide thin markets, price spikes and inflated market values"
                                               IsChecked="{Binding Analysis.HideFlagged}"/>
@@ -331,6 +334,8 @@
                                     <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Flip Profit" Binding="{Binding FlipProfit}" Width="105" MinWidth="92" SortMemberPath="FlipProfit"/>
                                     <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Vendor Price" Binding="{Binding VendorPrice}" Width="105" MinWidth="92" SortMemberPath="VendorPrice"/>
                                     <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Vendor Profit" Binding="{Binding VendorProfit}" Width="105" MinWidth="92" SortMemberPath="VendorProfit"/>
+                                    <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="DE Value" Binding="{Binding DeValue}" Width="95" MinWidth="82" SortMemberPath="DeValue"/>
+                                    <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="DE Profit" Binding="{Binding DeProfit}" Width="95" MinWidth="82" SortMemberPath="DeProfit"/>
                                     <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Profit/day" Binding="{Binding ProfitPerDayCopper}" Width="105" MinWidth="92" SortMemberPath="ProfitPerDay"/>
                                     <DataGridTextColumn HeaderStyle="{StaticResource NumberHeader}" Header="Model %" Binding="{Binding ModelReturnPercent, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue=''}" Width="80" MinWidth="70" SortMemberPath="ModelReturn">
                                         <DataGridTextColumn.ElementStyle>

@@ -125,7 +125,7 @@ namespace AnotherViewer.Core.ViewModels
         public IRelayCommand ExportHistoryCommand { get; }
         public IRelayCommand ClearHistoryCommand { get; }
 
-        public void Show(ItemRow item)
+        public void Show(ItemRow item, AnotherViewer.Core.Disenchant.DisenchantResult? disenchant = null)
         {
             _item = item;
             OnPropertyChanged(nameof(Item));
@@ -152,6 +152,13 @@ namespace AnotherViewer.Core.ViewModels
                     CopperValue = vendor.ToString(),
                     FormattedValue = PriceFormatter.Format(vendor)
                 }).ToList();
+            if (disenchant != null)
+                Overview = Overview.Append(new FieldOverviewRow
+                {
+                    Field = "Disenchant",
+                    CopperValue = disenchant.Value.ToString(),
+                    FormattedValue = DescribeDisenchant(item, disenchant)
+                }).ToList();
 
             // Raw tab: the dataset tags and download times that fed this row
             var raw = new StringBuilder();
@@ -176,6 +183,13 @@ namespace AnotherViewer.Core.ViewModels
             finally { _rebuilding = false; }
 
             RebuildChart();
+        }
+
+        private static string DescribeDisenchant(ItemRow item, AnotherViewer.Core.Disenchant.DisenchantResult de)
+        {
+            string NameOf(int id) => item.NameProvider != null && item.NameProvider.TryGetName(id.ToString(), out var n) ? n : $"Item {id}";
+            var parts = de.Materials.Select(m => $"{m.Amount.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture)} × {NameOf(m.MaterialId)}");
+            return $"≈ {PriceFormatter.Format(de.Value)}: {string.Join(", ", parts)}";
         }
 
         private void OnFieldToggled(ChartFieldOption option)

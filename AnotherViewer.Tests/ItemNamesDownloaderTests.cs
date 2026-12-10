@@ -125,11 +125,11 @@ namespace AnotherViewer.Tests
         // ---- metadata ----
 
         private const string SparseWithMeta =
-            "ID,OverallQualityID,SellPrice,Display_lang\n" +
-            "15510,4,999,Grunt's Belt\n" +
-            "17,1,0,Plain Sword\n" +
-            "17,5,5,Duplicate Ignored\n" +
-            "abc,1,1,Not An Id\n";
+            "ID,OverallQualityID,SellPrice,ItemLevel,Display_lang\n" +
+            "15510,4,999,25,Grunt's Belt\n" +
+            "17,1,0,3,Plain Sword\n" +
+            "17,5,5,9,Duplicate Ignored\n" +
+            "abc,1,1,1,Not An Id\n";
 
         private const string ItemTable =
             "ID,ClassID,SubclassID,Material\n" +
@@ -153,14 +153,14 @@ namespace AnotherViewer.Tests
         }
 
         [Fact]
-        public void ConvertToMetaCsv_WritesQualityClassSubclassSellPrice()
+        public void ConvertToMetaCsv_WritesQualityClassSubclassSellPriceItemLevel()
         {
             var classes = ItemNamesDownloader.ReadClassTable(new StringReader(ItemTable));
             using var output = new StringWriter();
             int n = ItemNamesDownloader.ConvertToMetaCsv(new StringReader(SparseWithMeta), classes, output);
 
             Assert.Equal(2, n);
-            Assert.Equal("id,quality,class,subclass,sellprice\n15510,4,2,7,999\n17,1,-1,-1,0\n", output.ToString());
+            Assert.Equal("id,quality,class,subclass,sellprice,itemlevel\n15510,4,2,7,999,25\n17,1,-1,-1,0,3\n", output.ToString());
         }
 
         [Fact]
@@ -170,7 +170,7 @@ namespace AnotherViewer.Tests
             int n = ItemNamesDownloader.ConvertToMetaCsv(new StringReader("ID,OverallQualityID\n5,3\n"),
                 new System.Collections.Generic.Dictionary<int, (int, int)>(), output);
             Assert.Equal(1, n);
-            Assert.Equal("id,quality,class,subclass,sellprice\n5,3,-1,-1,0\n", output.ToString());
+            Assert.Equal("id,quality,class,subclass,sellprice,itemlevel\n5,3,-1,-1,0,0\n", output.ToString());
         }
 
         [Fact]
@@ -185,7 +185,7 @@ namespace AnotherViewer.Tests
             Assert.Equal(2, result.MetaCount);
             var metaPath = Path.Combine(_dir, "out", "item_meta.csv");
             Assert.Equal(metaPath, result.MetaPath);
-            Assert.Equal("id,quality,class,subclass,sellprice\n15510,4,2,7,999\n17,1,-1,-1,0\n", File.ReadAllText(metaPath));
+            Assert.Equal("id,quality,class,subclass,sellprice,itemlevel\n15510,4,2,7,999,25\n17,1,-1,-1,0,3\n", File.ReadAllText(metaPath));
             Assert.StartsWith("id,name\n15510,Grunt's Belt", File.ReadAllText(dest));
             Assert.False(File.Exists(metaPath + ".tmp"));
         }
