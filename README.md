@@ -62,6 +62,24 @@ Updates only replace a real install (the viewer running from a folder named `app
 Limits: the builds are unsigned (Windows may warn on a manual first download), and the checksum catches a corrupted or swapped download, not a compromised repository.
 
 **Releasing (maintainer):** `git tag v1.1.0 && git push origin v1.1.0`. The `release` workflow runs the tests, publishes the viewer and collector self-contained for win-x64, and attaches `AnotherViewer-v1.1.0-win-x64.zip` and its `.sha256` to a GitHub Release. Prereleases and drafts are ignored by the viewer. A manual run of the workflow (Actions tab) builds the zip without publishing it.
+## Research tools (training data and backtest)
+
+`AnotherViewer.Research` is a console tool that works on a copy of the history for model experiments. It never needs the WoW folder.
+
+```powershell
+dotnet run --project AnotherViewer.Research -- info                          # scopes and fields in history.db
+dotnet run --project AnotherViewer.Research -- export --horizon 24 --out training.csv
+dotnet run --project AnotherViewer.Research -- backtest --horizon 24 --top 20
+```
+
+Options: `--db file` (default: your history.db), `--realm` / `--region` scope (auto-detected when there is only one), `--horizon` hours (default 24), `--step` hours between snapshots used (default 1), `--top`, `--test-fraction`, `--min-sold`.
+
+**Rows:** one per item and snapshot. The features use only data from that snapshot and earlier (deal % against each reference price, region sales, trailing returns, z-scores, volatility, hour and weekday). The label `net_return` is `min buyout one horizon later x 0.95 / min buyout now - 1`; rows without a snapshot near the horizon have an empty label.
+
+**Backtest:** the newest snapshots are held out (with a gap of one horizon so no training label contains test prices). At each test snapshot a strategy "buys" its top N candidates among items that sell at least `--min-sold` a day, have at least 3 auctions and cost at least 0.5g, and is scored on the realized return (capped at +200%). It is compared with the average candidate and with simple rules (deal %, flip profit/day, mean reversion, random). A trained model has to beat these to be worth anything.
+
+**Limits to keep in mind:** the label assumes you could buy at the snapshot's minimum buyout, but cheap listings are often sniped within minutes of a scan, so deal-based strategies look better than they would be in practice. Items with no listing at the horizon are left out, and a few days of hourly data say very little: wait for weeks of history (see *Keep full history*).
+
 ## Analysis tab
 
 Shows, for the selected realm: **Deal %** (how far the minimum buyout is below market value), **Flip Profit** (market value after the 5% auction house cut minus the minimum buyout), margin, gap to the region value, region sold/day and sale rate. Once the collector has gathered at least 6 snapshots of an item it also shows 24h/7d change, volatility, a z-score against the 7-day average and the trend per day. Filters hide illiquid, very cheap and unprofitable items. Everything is an indicator computed from past data, not a prediction. Double-click a row to open the item's details and price history.
