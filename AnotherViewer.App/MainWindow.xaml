@@ -183,6 +183,9 @@
                                                     <MenuItem Header="Copy item name" Command="{Binding PlacementTarget.Tag.CopyItemNameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                     <MenuItem Header="Copy Wowhead link" Command="{Binding PlacementTarget.Tag.CopyItemLinkCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                     <MenuItem Header="Open on Wowhead" Command="{Binding PlacementTarget.Tag.OpenOnWowheadCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                    <Separator/>
+                                                    <MenuItem Header="Copy as TSM group" Command="{Binding PlacementTarget.Tag.CopyTsmGroupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                    <MenuItem Header="Copy as TSM shopping search" Command="{Binding PlacementTarget.Tag.CopyTsmShoppingCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                 </ContextMenu>
                                             </Setter.Value>
                                         </Setter>
@@ -295,6 +298,9 @@
                                                     <MenuItem Header="Copy item name" Command="{Binding PlacementTarget.Tag.CopyItemNameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Item}"/>
                                                     <MenuItem Header="Copy Wowhead link" Command="{Binding PlacementTarget.Tag.CopyItemLinkCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Item}"/>
                                                     <MenuItem Header="Open on Wowhead" Command="{Binding PlacementTarget.Tag.OpenOnWowheadCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Item}"/>
+                                                    <Separator/>
+                                                    <MenuItem Header="Copy as TSM group" Command="{Binding PlacementTarget.Tag.CopyTsmGroupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                    <MenuItem Header="Copy as TSM shopping search" Command="{Binding PlacementTarget.Tag.CopyTsmShoppingCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                                 </ContextMenu>
                                             </Setter.Value>
                                         </Setter>
@@ -438,8 +444,21 @@
 
                             <DataGrid x:Name="CraftingGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
                                       ItemsSource="{Binding Crafting.Rows}" SelectedItem="{Binding Crafting.SelectedRecipe, Mode=TwoWay}"
-                                      SelectionMode="Single" CanUserSortColumns="True" Sorting="CraftingGrid_Sorting"
+                                      SelectionMode="Extended" SelectionChanged="CraftingGrid_SelectionChanged" CanUserSortColumns="True" Sorting="CraftingGrid_Sorting"
                                       EnableRowVirtualization="True">
+                                <DataGrid.RowStyle>
+                                    <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                        <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                        <Setter Property="ContextMenu">
+                                            <Setter.Value>
+                                                <ContextMenu>
+                                        <MenuItem Header="Copy as TSM group" Command="{Binding PlacementTarget.Tag.CopyTsmGroupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                        <MenuItem Header="Copy as TSM shopping search" Command="{Binding PlacementTarget.Tag.CopyTsmShoppingCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                </ContextMenu>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </DataGrid.RowStyle>
                                 <DataGrid.Style>
                                     <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
                                         <Style.Triggers>
@@ -549,7 +568,20 @@
                             <TextBlock Grid.Row="0" Margin="10,8,10,4" TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}"
                                        Text="Add items with right-click > Add to watchlist (Items or Analysis tab) or the button in the item's details. An alert is recorded once when the minimum buyout goes below / above your price, and again only after it has crossed back. The collector must be running (see README)."/>
                             <DataGrid x:Name="WatchlistGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False"
-                                      ItemsSource="{Binding Watchlist.Rows}" SelectionMode="Single" CanUserDeleteRows="False" RowHeight="30">
+                                      ItemsSource="{Binding Watchlist.Rows}" SelectionMode="Extended" SelectionChanged="WatchlistGrid_SelectionChanged" CanUserDeleteRows="False" RowHeight="30">
+                                <DataGrid.RowStyle>
+                                    <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                        <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                        <Setter Property="ContextMenu">
+                                            <Setter.Value>
+                                                <ContextMenu>
+                                        <MenuItem Header="Copy as TSM group" Command="{Binding PlacementTarget.Tag.CopyTsmGroupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                        <MenuItem Header="Copy as TSM shopping search" Command="{Binding PlacementTarget.Tag.CopyTsmShoppingCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                </ContextMenu>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </DataGrid.RowStyle>
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="200" IsReadOnly="True"/>
                                     <DataGridTextColumn Header="Scope" Binding="{Binding Scope}" Width="130" MinWidth="114" IsReadOnly="True"/>

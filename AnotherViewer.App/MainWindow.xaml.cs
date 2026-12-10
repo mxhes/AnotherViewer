@@ -189,6 +189,12 @@ namespace AnotherViewer.App
         private void AnalysisGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
             _vm.Analysis.SetSelectedRows(AnalysisGrid.SelectedItems.OfType<AnotherViewer.Core.Analysis.ItemAnalysis>());
 
+        private void CraftingGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+            _vm.Crafting.SetSelectedRows(CraftingGrid.SelectedItems.OfType<AnotherViewer.Core.Crafting.CraftResult>());
+
+        private void WatchlistGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+            _vm.Watchlist.SetSelectedRows(WatchlistGrid.SelectedItems.OfType<AnotherViewer.Core.ViewModels.WatchRowViewModel>());
+
         private void ItemsDataGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
             if (ItemsDataGrid.SelectedItem != null)
