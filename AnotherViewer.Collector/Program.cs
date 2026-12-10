@@ -21,8 +21,7 @@ namespace AnotherViewer.Collector
             var settings = new SettingsManager(SettingsManager.DefaultFilePath);
             settings.Load();
 
-            var logDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TsmViewer", "logs");
+            var logDir = FileLoggerProvider.DefaultDirectory;
             using var factory = LoggerFactory.Create(b => b
                 .SetMinimumLevel(LogLevel.Information)
                 .AddProvider(new FileLoggerProvider(logDir, "collector")));
@@ -43,30 +42,86 @@ namespace AnotherViewer.Collector
                 return 0;
             }
 
+            // Ctrl+C, logoff and shutdown stop the loop cleanly instead of killing it mid-write
+            using var stop = new CancellationTokenSource();
+            using var onInterrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, c => { c.Cancel = true; stop.Cancel(); });
+            using var onTerminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, c => { c.Cancel = true; stop.Cancel(); });
+
             try
             {
                 var file = options.File ?? ResolveDataFile(logger, settings);
                 if (file == null)
                 {
-                    logger.LogError("No AppData.lua found. Open the viewer once to choose it, or pass --file.");
-                    return 2;
+                    if (options.Once)
+                    {
+                        logger.LogError("No AppData.lua found. Open the viewer once to choose it, or pass --file.");
+                        return 2;
+                    }
+                    // Started at logon before WoW/TSM is installed or its drive is mounted: keep looking instead of
+                    // exiting, or nothing would be recorded until the next logon
+                    logger.LogWarning("No AppData.lua found yet; looking again every {Minutes} min (choose it in the viewer, or pass --file)",
+                        options.PollMinutes);
+                    while (file == null)
+                    {
+                        if (stop.Token.WaitHandle.WaitOne(TimeSpan.FromMinutes(options.PollMinutes)))
+                            return 0;
+                        file = ResolveDataFile(logger, settings);
+                    }
+                    logger.LogInformation("Found {File}", file);
                 }
 
                 using var store = options.Database != null
                     ? new HistoryStore(options.Database, logger)
                     : new HistoryStore(logger);
 
-                var retention = RetentionPolicy.FromSettings(settings.Current);
-                if (retention == null)
-                    logger.LogInformation("Keep full history is on: history is never thinned");
-                else if (retention.FullResolutionDays != settings.Current.HistoryFullResolutionDays
-                         || retention.DailyDays != settings.Current.HistoryDailyDays)
-                    logger.LogWarning("Invalid retention settings; using defaults (7 days full, 90 days daily)");
-
                 // Names make alert messages readable (the viewer's richer name sources are not needed here)
-                var builder = new ItemTableBuilder(new CsvItemNameProvider(settings.Current.ItemNamesCsvPath));
+                string namesPath = settings.Current.ItemNamesCsvPath;
+                var builder = new ItemTableBuilder(new CsvItemNameProvider(namesPath));
 
-                var collector = new SnapshotCollector(file, store, logger, builder) { Retention = retention, Notifier = new ToastNotifier(logger, settings) };
+                var collector = new SnapshotCollector(file, store, logger, builder) { Notifier = new ToastNotifier(logger, settings) };
+                string? retentionText = null;
+                void ApplyRetention()
+                {
+                    var retention = RetentionPolicy.FromSettings(settings.Current);
+                    string text = retention == null ? "keep full history"
+                        : $"{retention.FullResolutionDays} days full, {retention.DailyDays} days daily";
+                    if (text != retentionText)
+                    {
+                        if (retention == null)
+                            logger.LogInformation("Keep full history is on: history is never thinned");
+                        else if (retention.FullResolutionDays != settings.Current.HistoryFullResolutionDays
+                                 || retention.DailyDays != settings.Current.HistoryDailyDays)
+                            logger.LogWarning("Invalid retention settings; using defaults (7 days full, 90 days daily)");
+                        else if (retentionText != null)
+                            logger.LogInformation("Retention changed: {Retention}", text);
+                        retentionText = text;
+                    }
+                    collector.Retention = retention;
+                }
+                ApplyRetention();
+
+                // The viewer edits settings.json while the collector runs: pick up a new data file, item names and
+                // retention before every collection instead of only at the next logon
+                collector.BeforeCycle = () =>
+                {
+                    settings.Load();
+                    ApplyRetention();
+                    if (options.File == null)
+                    {
+                        var configured = settings.Current.TsmAppDataPath;
+                        if (!string.IsNullOrWhiteSpace(configured) && File.Exists(configured))
+                            collector.Reconfigure(configured);
+                        else if (!File.Exists(collector.File) && PathLocator.FindAllAppDataFiles(logger) is { Count: > 0 } found)
+                            collector.Reconfigure(found[0]);
+                    }
+                    if (!string.Equals(settings.Current.ItemNamesCsvPath, namesPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        namesPath = settings.Current.ItemNamesCsvPath;
+                        collector.Reconfigure(collector.File, new ItemTableBuilder(new CsvItemNameProvider(namesPath)));
+                        logger.LogInformation("Item names reloaded from {Path}", namesPath);
+                    }
+                };
+
                 collector.CollectIfChanged();
                 collector.ThinIfDue();
 
@@ -74,11 +129,6 @@ namespace AnotherViewer.Collector
                     return 0;
 
                 logger.LogInformation("Collector watching {File} (poll every {Minutes} min)", file, options.PollMinutes);
-
-                // Ctrl+C, logoff and shutdown stop the loop cleanly instead of killing it mid-write
-                using var stop = new CancellationTokenSource();
-                using var onInterrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, c => { c.Cancel = true; stop.Cancel(); });
-                using var onTerminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, c => { c.Cancel = true; stop.Cancel(); });
                 collector.Run(TimeSpan.FromMinutes(options.PollMinutes), stop.Token);
                 return 0;
             }

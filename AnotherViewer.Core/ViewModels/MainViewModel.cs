@@ -54,6 +54,12 @@ namespace AnotherViewer.Core.ViewModels
         private bool _sortDescending;
 
         private readonly SettingsManager _settings;
+        private readonly RuleRunner? _rules;
+        private string? _evaluatedSignature;
+        private DateTime _loadedWriteTime;
+
+        // What the current FilteredItems were computed from, so typing more of a search can filter them instead of everything
+        private (List<ItemRow> all, string? realm, int? classId, string? sort, bool descending, string text)? _filterBasis;
 
         public MainViewModel(IItemDataLoader loader, IUserDialogs dialogs, HistoryStore? store, ILogger? logger = null,
             TimeSpan? searchDelay = null, TimeSpan? watchDelay = null, ICollectorProbe? collectorProbe = null, IShellActions? shell = null, IAnalysisViewStore? analysisViewStore = null, SettingsManager? settings = null, UpdateViewModel? updates = null)
@@ -69,6 +75,7 @@ namespace AnotherViewer.Core.ViewModels
             Crafting = new CraftingViewModel(_settings, store, logger);
             Watchlist = new WatchlistViewModel(store, logger);
             Alerts = new AlertsViewModel(store, logger);
+            _rules = store == null ? null : new RuleRunner(store, logger);
             Updates = updates;
             CopyItemNameCommand = new RelayCommand<ItemRow>(
                 item => { var row = item ?? _selectedItem; if (row != null) _shell.CopyText(row.Name); },
@@ -279,6 +286,8 @@ namespace AnotherViewer.Core.ViewModels
             try
             {
                 BottomStatusText = "Loading data...";
+                // taken before reading, so a write during the load still counts as a change for CheckForMissedChanges
+                _loadedWriteTime = LastWriteTime(filePath);
                 var result = await _loader.LoadAsync(filePath);
 
                 var previous = (_selectedItem?.ItemKey, _selectedItem?.Scope);
@@ -293,6 +302,7 @@ namespace AnotherViewer.Core.ViewModels
                 ApplyFilter();
                 RefreshAnalysis();
                 Watchlist.Reload((scope, key) => _all.FirstOrDefault(i => i.Scope == scope && i.ItemKey == key)?.Name);
+                await EvaluateAlertsWithoutCollectorAsync();
                 Alerts.Refresh();
 
                 if (previous.ItemKey != null)
@@ -334,6 +344,52 @@ namespace AnotherViewer.Core.ViewModels
                     _ = LoadAsync(_currentFilePath ?? filePath, interactive: false);
                 }
             }
+        }
+
+        /// <summary>
+        /// The collector checks the alert rules after every snapshot. When it is not running, the viewer does it for the
+        /// snapshots it loads itself, so the watchlist still works while the viewer is open. Each snapshot is checked once.
+        /// </summary>
+        private async Task EvaluateAlertsWithoutCollectorAsync()
+        {
+            if (_rules == null || _collectorProbe.IsRunning())
+                return;
+            var datasets = _datasets.Where(d => d.Tag != "APP_INFO").ToList();
+            var signature = string.Join(";", datasets
+                .OrderBy(d => d.Tag, StringComparer.Ordinal).ThenBy(d => d.Scope, StringComparer.Ordinal)
+                .Select(d => $"{d.Tag}|{d.Scope}|{d.DownloadTime}"));
+            if (datasets.Count == 0 || signature == _evaluatedSignature)
+                return;
+            _evaluatedSignature = signature;
+            var rows = _all;
+            var alerts = await Task.Run(() => _rules.Run(datasets, rows));
+            if (alerts.Count > 0)
+                _logger?.LogInformation("No collector running: the viewer raised {Count} alerts", alerts.Count);
+        }
+
+        /// <summary>
+        /// Safety net for the file watcher (called by a timer): reloads when the file changed without an event arriving,
+        /// e.g. after the watcher stopped on a buffer overflow or a drive that came back, and re-arms a missing watcher.
+        /// </summary>
+        public void CheckForMissedChanges()
+        {
+            var path = _currentFilePath;
+            if (string.IsNullOrEmpty(path) || _isLoading)
+                return;
+            if (_watcher == null)
+                ArmWatcher();
+            var stamp = LastWriteTime(path);
+            if (stamp != default && stamp != _loadedWriteTime)
+            {
+                _logger?.LogInformation("Data file changed without a watcher event; reloading");
+                _ = LoadAsync(path, interactive: false);
+            }
+        }
+
+        private static DateTime LastWriteTime(string path)
+        {
+            try { return File.Exists(path) ? File.GetLastWriteTimeUtc(path) : default; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return default; }
         }
 
         /// <summary>Rebuilds the class drop-down from the loaded items and keeps the selected class if it still exists.</summary>
@@ -390,6 +446,23 @@ namespace AnotherViewer.Core.ViewModels
 
         public void ApplyFilter()
         {
+            var text = _searchText.Trim();
+            bool sortable = ItemSort.CanSort(_sortPath);
+            var basis = (_all, _selectedRealm, _selectedClass.Id, sortable ? _sortPath : null, _sortDescending, text);
+
+            // Typing more of the same search only narrows the result: filter the rows already shown (they are already
+            // in order) instead of filtering and sorting everything again
+            if (text.Length > 0 && _filterBasis is { } prev
+                && ReferenceEquals(prev.all, _all) && prev.realm == _selectedRealm && prev.classId == _selectedClass.Id
+                && prev.sort == basis.Item4 && prev.descending == _sortDescending
+                && text.Contains(prev.text, StringComparison.OrdinalIgnoreCase))
+            {
+                FilteredItems = _filteredItems.Where(i => Matches(i, text)).ToList();
+                _filterBasis = basis;
+                UpdateStatus();
+                return;
+            }
+
             IEnumerable<ItemRow> source = _all;
 
             if (!string.IsNullOrEmpty(_selectedRealm))
@@ -398,20 +471,20 @@ namespace AnotherViewer.Core.ViewModels
             if (_selectedClass.Id is int classId)
                 source = source.Where(i => i.ClassId == classId);
 
-            var text = _searchText.Trim();
             if (text.Length > 0)
-            {
-                // Matches item key (the plain item ID for numeric keys) or name
-                source = source.Where(i =>
-                    i.ItemKey.Contains(text, StringComparison.OrdinalIgnoreCase) ||
-                    i.Name.Contains(text, StringComparison.OrdinalIgnoreCase));
-            }
+                source = source.Where(i => Matches(i, text));
 
-            FilteredItems = ItemSort.CanSort(_sortPath)
+            FilteredItems = sortable
                 ? ItemSort.Sort(source, _sortPath, _sortDescending)
                 : source.ToList();
+            _filterBasis = basis;
             UpdateStatus();
         }
+
+        /// <summary>Matches the item key (the plain item ID for numeric keys) or the name.</summary>
+        private static bool Matches(ItemRow item, string text) =>
+            item.ItemKey.Contains(text, StringComparison.OrdinalIgnoreCase) ||
+            item.Name.Contains(text, StringComparison.OrdinalIgnoreCase);
 
         private void UpdateStatus()
         {

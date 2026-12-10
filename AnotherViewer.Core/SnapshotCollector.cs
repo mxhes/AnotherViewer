@@ -6,28 +6,37 @@ using System.Collections.Generic;
 using Microsoft.Extensions.Logging;
 using AnotherViewer.Core.Alerts;
 using AnotherViewer.Core.Models;
-using AnotherViewer.Core.Training;
 
 namespace AnotherViewer.Core
 {
     /// <summary>Parses the data file and stores a snapshot whenever its dataset timestamps change.</summary>
     public sealed class SnapshotCollector
     {
-        private readonly string _file;
         private readonly HistoryStore _store;
         private readonly ILogger _logger;
-        private readonly ItemTableBuilder _builder;
+        private readonly RuleRunner _rules;
+        private string _file;
+        private ItemTableBuilder _builder;
         private string? _lastSignature;
         private DateTimeOffset _lastThinned = DateTimeOffset.MinValue;
 
         /// <summary>Where the saved model is read from for the model alert rule (the viewer's default location).</summary>
-        public string ModelPath { get; set; } = ModelScorer.DefaultModelPath;
+        public string ModelPath { get => _rules.ModelPath; set => _rules.ModelPath = value; }
 
         /// <summary>Retention policy applied by <see cref="ThinIfDue"/>; null disables thinning.</summary>
         public RetentionPolicy? Retention { get; set; }
 
         /// <summary>Told about new alerts after a snapshot is stored (e.g. Windows toasts); null = alerts are only stored.</summary>
-        public IAlertNotifier? Notifier { get; set; }
+        public IAlertNotifier? Notifier { get => _rules.Notifier; set => _rules.Notifier = value; }
+
+        /// <summary>
+        /// Called by <see cref="Run"/> before every collection, so the host can pick up changed settings (see
+        /// <see cref="Reconfigure"/>). Exceptions are logged and ignored.
+        /// </summary>
+        public Action? BeforeCycle { get; set; }
+
+        /// <summary>The data file currently collected from.</summary>
+        public string File => _file;
 
         /// <param name="builder">Builds the item table alerts are evaluated on (give it a name provider to get readable alert messages).</param>
         public SnapshotCollector(string file, HistoryStore store, ILogger logger, ItemTableBuilder? builder = null)
@@ -36,6 +45,23 @@ namespace AnotherViewer.Core
             _file = file;
             _store = store;
             _logger = logger;
+            _rules = new RuleRunner(store, logger);
+        }
+
+        /// <summary>
+        /// Switches to another data file and/or item table builder (e.g. after the settings changed). A new file is
+        /// collected from at once on the next cycle, and <see cref="Run"/> moves its file watcher to it.
+        /// </summary>
+        public void Reconfigure(string file, ItemTableBuilder? builder = null)
+        {
+            if (!string.Equals(file, _file, StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogInformation("Data file changed: now collecting from {File}", file);
+                _file = file;
+                _lastSignature = null;
+            }
+            if (builder != null)
+                _builder = builder;
         }
 
         /// <summary>Thins old history at most once every 24 hours. Returns the result when it ran.</summary>
@@ -49,6 +75,7 @@ namespace AnotherViewer.Core
             {
                 var result = _store.Thin(Retention, time);
                 _lastThinned = time;
+                _rules.Cache.Clear();   // thinning rewrote old history
                 return result;
             }
             catch (Exception ex)
@@ -92,50 +119,12 @@ namespace AnotherViewer.Core
             }
         }
 
-        /// <summary>
-        /// Checks the watchlist and scan rule against the snapshot just stored, records new alerts and notifies.
-        /// Never throws: a failure here must not turn a stored snapshot into a failed collection.
-        /// </summary>
+        /// <summary>Checks the alert rules against the snapshot just stored. Never throws.</summary>
         private void EvaluateRules(List<Dataset> datasets)
         {
             try
             {
-                var watches = _store.GetWatches();
-                var scan = _store.GetScanRule();
-                var modelRule = _store.GetModelRule();
-                var active = _store.GetActiveRuleKeys();
-                if (watches.Count == 0 && !scan.Enabled && !modelRule.Enabled)
-                {
-                    if (active.Count > 0)
-                        _store.SaveEvaluation(Array.Empty<NewAlert>(), new HashSet<string>(), DateTimeOffset.UtcNow);
-                    return;
-                }
-
-                var rows = _builder.BuildItemTable(datasets);
-                IReadOnlyDictionary<(string scope, string itemKey), double>? scores = null;
-                int horizon = 0;
-                if (modelRule.Enabled)
-                {
-                    var model = TreeModel.TryLoad(ModelPath, out var problem);
-                    if (model == null)
-                        _logger.LogWarning("Model alert rule is on but the model cannot be used: {Problem}", problem);
-                    else
-                    {
-                        scores = ModelScorer.ScoreSnapshot(_store, datasets, model);
-                        horizon = model.HorizonHours;
-                    }
-                }
-                var result = AlertEvaluator.Evaluate(rows, watches, scan, active, modelRule, scores, horizon);
-                _store.SaveEvaluation(result.Alerts, result.ActiveKeys, DateTimeOffset.UtcNow);
-
-                foreach (var alert in result.Alerts)
-                    _logger.LogInformation("Alert ({Kind}) {Scope} {Item}: {Message}", alert.Kind, alert.Scope, alert.ItemKey, alert.Message);
-
-                if (result.Alerts.Count > 0 && Notifier != null)
-                {
-                    try { Notifier.Notify(result.Alerts); }
-                    catch (Exception ex) { _logger.LogWarning(ex, "Alert notification failed"); }
-                }
+                _rules.Run(datasets, _builder.BuildItemTable(datasets));
             }
             catch (Exception ex)
             {
@@ -151,18 +140,30 @@ namespace AnotherViewer.Core
         {
             using var wake = new AutoResetEvent(false);
             FileSystemWatcher? watcher = null;
+            string? watched = null;
 
-            try
+            void Arm()
             {
-                watcher = DataFileWatcher.Watch(_file, () => wake.Set());
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "File watcher unavailable; relying on polling");
+                bool sameFile = string.Equals(watched, _file, StringComparison.OrdinalIgnoreCase);
+                watcher?.Dispose();
+                watcher = null;
+                watched = _file;
+                try
+                {
+                    watcher = DataFileWatcher.Watch(_file, () => wake.Set());
+                    if (watcher == null && !sameFile)   // retried every cycle: say it once per file
+                        _logger.LogWarning("The folder of {File} does not exist; relying on polling", _file);
+                }
+                catch (Exception ex)
+                {
+                    if (!sameFile)
+                        _logger.LogWarning(ex, "File watcher unavailable; relying on polling");
+                }
             }
 
+            Arm();
             var handles = new[] { wake, cancellation.WaitHandle };
-            using (watcher)
+            try
             {
                 while (!cancellation.IsCancellationRequested)
                 {
@@ -177,9 +178,20 @@ namespace AnotherViewer.Core
                         if (next == 1)
                             break;
                     }
+
+                    try { BeforeCycle?.Invoke(); }
+                    catch (Exception ex) { _logger.LogWarning(ex, "Reloading the settings failed"); }
+                    // a new file, or a watcher that could not start (folder missing at the time): watch again
+                    if (!string.Equals(watched, _file, StringComparison.OrdinalIgnoreCase) || watcher == null)
+                        Arm();
+
                     CollectIfChanged();
                     ThinIfDue();
                 }
+            }
+            finally
+            {
+                watcher?.Dispose();
             }
 
             _logger.LogInformation("Collector stopped");

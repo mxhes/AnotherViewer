@@ -41,6 +41,9 @@ namespace AnotherViewer.Core.ViewModels
         private readonly string _modelPath;
         private TreeModel? _model;
         private DateTime _modelStamp;
+        private DateTime _modelFileSeen;                 // the model file's write time at the last analysis (default = none)
+        private IReadOnlyList<ItemRow>? _lastItems;
+        private string? _lastScope;
         private bool _hasModel;
         private string _modelInfo = string.Empty;
         private readonly ILogger? _logger;
@@ -305,6 +308,24 @@ namespace AnotherViewer.Core.ViewModels
             return (rows.Select(r => scores.TryGetValue(r.ItemKey, out var m) ? r with { ModelReturn = m } : r).ToList(), true, info);
         }
 
+        /// <summary>
+        /// Runs the analysis again when the model file was created, replaced or deleted since the last run (called by a
+        /// timer), so a freshly trained model shows up without waiting for new auction data.
+        /// </summary>
+        public Task RefreshIfModelChanged()
+        {
+            if (_lastItems == null || ModelFileStamp() == _modelFileSeen)
+                return Task.CompletedTask;
+            _logger?.LogInformation("Model file changed; analysing again");
+            return UpdateAsync(_lastItems, _lastScope);
+        }
+
+        private DateTime ModelFileStamp()
+        {
+            try { return System.IO.File.Exists(_modelPath) ? System.IO.File.GetLastWriteTimeUtc(_modelPath) : default; }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { return default; }
+        }
+
         /// <summary>The saved model, re-read only when the file changed; null with a reason when there is none to use.</summary>
         private TreeModel? LoadModel(out string? problem)
         {
@@ -338,6 +359,9 @@ namespace AnotherViewer.Core.ViewModels
         /// <summary>Recomputes the indicators for the given realm's items off the UI thread.</summary>
         public async Task UpdateAsync(IReadOnlyList<ItemRow> items, string? scope)
         {
+            _lastItems = items;
+            _lastScope = scope;
+            _modelFileSeen = ModelFileStamp();
             int version = ++_version;
             IsBusy = true;
             try

@@ -26,7 +26,30 @@ namespace AnotherViewer.Core
             watcher.Changed += (_, _) => onChange();
             watcher.Created += (_, _) => onChange();
             watcher.Renamed += (_, _) => onChange();
+            // A buffer overflow or a folder that went away (network drive, removable disk) stops the watcher for good.
+            // Restart it, and report a change because one may have been missed; if it cannot restart, the caller's
+            // periodic check (the collector's poll, the viewer's timer) still notices new data.
+            watcher.Error += (_, _) =>
+            {
+                Restart(watcher);
+                onChange();
+            };
             return watcher;
+        }
+
+        /// <summary>Turns a watcher off and on again; false when it cannot be restarted (e.g. its folder is gone).</summary>
+        public static bool Restart(FileSystemWatcher watcher)
+        {
+            try
+            {
+                watcher.EnableRaisingEvents = false;
+                watcher.EnableRaisingEvents = true;
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or ArgumentException or ObjectDisposedException or UnauthorizedAccessException)
+            {
+                return false;
+            }
         }
     }
 }

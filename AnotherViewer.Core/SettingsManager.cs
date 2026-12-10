@@ -36,12 +36,25 @@ namespace AnotherViewer.Core
                         Current = settings;
                 }
             }
+            catch (IOException)
+            {
+                // Locked for a moment (the viewer is saving it): keep what we have and read it again next time
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Same: not a damaged file, so nothing to back up
+            }
             catch
             {
-                // If we can't load settings, use defaults
+                // Damaged settings: keep a copy before falling back to defaults, because the next Save() overwrites
+                // the file and would otherwise lose the user's paths and views for good
                 Current = new Settings();
+                try { File.Copy(_filePath, BackupPath, overwrite: true); } catch { /* best effort */ }
             }
         }
+
+        /// <summary>Where a settings file that could not be read is copied before the defaults replace it.</summary>
+        public string BackupPath => (_filePath ?? string.Empty) + ".bad";
 
         /// <summary>Saves settings to the file; failures are ignored. Without a file nothing happens.</summary>
         public void Save()
