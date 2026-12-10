@@ -45,6 +45,7 @@ namespace AnotherViewer.Core.ViewModels
             new AnalysisColumn("DealPercent", "Deal %"),
             new AnalysisColumn("FlipProfit", "Flip Profit"),
             new AnalysisColumn("ProfitPerDay", "Profit/day"),
+            new AnalysisColumn("ModelReturn", "Model %"),
             new AnalysisColumn("FlipMarginPercent", "Margin %"),
             new AnalysisColumn("RegionGapPercent", "Vs Region %"),
             new AnalysisColumn("NumAuctions", "Auctions"),

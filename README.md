@@ -72,6 +72,8 @@ dotnet run --project AnotherViewer.Research -- export --horizon 24 --out trainin
 dotnet run --project AnotherViewer.Research -- backtest --horizon 24 --top 20
 ```
 
+The `train` and `score` commands are described below.
+
 Options: `--db file` (default: your history.db), `--realm` / `--region` scope (auto-detected when there is only one), `--horizon` hours (default 24), `--step` hours between snapshots used (default 1), `--top`, `--test-fraction`, `--min-sold`.
 
 **Rows:** one per item and snapshot. The features use only data from that snapshot and earlier (deal % against each reference price, region sales, trailing returns, z-scores, volatility, hour and weekday). The label `net_return` is `min buyout one horizon later x 0.95 / min buyout now - 1`; rows without a snapshot near the horizon have an empty label.
@@ -79,6 +81,15 @@ Options: `--db file` (default: your history.db), `--realm` / `--region` scope (a
 **Backtest:** the newest snapshots are held out (with a gap of one horizon so no training label contains test prices). At each test snapshot a strategy "buys" its top N candidates among items that sell at least `--min-sold` a day, have at least 3 auctions and cost at least 0.5g, and is scored on the realized return (capped at +200%). It is compared with the average candidate and with simple rules (deal %, flip profit/day, mean reversion, random). A trained model has to beat these to be worth anything.
 
 **LightGBM:** `backtest` also trains a LightGBM regression (Microsoft.ML, CPU, a few seconds) on the earlier snapshots and ranks the test candidates by its predicted return. It only trains on rows that pass the same filters as the backtest, uses the capped return as target, holds out the newest training snapshots for early stopping, and prints which features it relied on. It scores nothing until it has about 500 eligible training rows. Turn it off with `--lightgbm false`. It lives in the research tool only; nothing in the viewer or collector uses it yet.
+
+**Using the model in the viewer:** `train` fits the LightGBM model on every row with a known outcome and writes `%APPDATA%\TsmViewer\model.json` (a small JSON file; the viewer needs no machine-learning library to read it):
+
+```powershell
+dotnet run --project AnotherViewer.Research -- train --horizon 24
+dotnet run --project AnotherViewer.Research -- score --top 15      # what the viewer will show, as a list
+```
+
+When that file exists, the Analysis tab gets a **Model %** column: the predicted return after the model's horizon (after the 5% cut), computed for the newest snapshot. It is sorted and hidden like any other column, and the line under the table says when the model was trained. Items the model was not trained on (thin or very cheap markets) get no score. Retrain now and then (the viewer picks up a new file on its next refresh); a model trained on less than two weeks of history is a guess. Delete the file to switch the column off.
 
 **Limits to keep in mind:** the label assumes you could buy at the snapshot's minimum buyout, but cheap listings are often sniped within minutes of a scan, so deal-based strategies look better than they would be in practice. Items with no listing at the horizon are left out, and a few days of hourly data say very little: wait for weeks of history (see *Keep full history*).
 

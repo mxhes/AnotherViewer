@@ -102,6 +102,18 @@ namespace AnotherViewer.Tests
         }
 
         [Fact]
+        public void Region_StatsStayKnownBetweenTheirDailyUpdates()
+        {
+            // The region data was published once, 30 hours before the anchor we look at
+            var region = new Dictionary<string, Dictionary<string, TimeSeries>>
+            {
+                ["regionSoldPerDay"] = new() { ["i:1"] = Series((T0, 3000)) },
+            };
+            var rows = TrainingDataBuilder.Build(Realm("i:1", Hourly(40, _ => 10000)), region, new TrainingOptions(HorizonHours: 24));
+            Assert.Equal(3.0, rows.Single(r => r.Time == T0 + 30 * H).Feature(TrainingFeatures.SoldPerDay), 9);
+        }
+
+        [Fact]
         public void Builder_RejectsInvalidOptions()
         {
             Assert.Throws<ArgumentException>(() =>

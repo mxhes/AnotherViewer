@@ -363,6 +363,21 @@ namespace AnotherViewer.Core
             return result;
         }
 
+        /// <summary>The newest snapshot time stored for any item's <paramref name="field"/> in <paramref name="scope"/>, or null.</summary>
+        public long? GetLatestDownloadTime(string scope, string field)
+        {
+            using var connection = new SQLiteConnection(_connectionString);
+            connection.Open();
+            using var command = new SQLiteCommand(@"
+                SELECT MAX(t) FROM (
+                  SELECT (SELECT MAX(download_time) FROM samples WHERE series_id = s.id) AS t
+                  FROM series s WHERE s.scope = @scope AND s.field = @field)", connection);   // one index seek per series, not a scan
+            command.Parameters.AddWithValue("@scope", scope);
+            command.Parameters.AddWithValue("@field", field);
+            var value = command.ExecuteScalar();
+            return value == null || value is DBNull ? null : Convert.ToInt64(value);
+        }
+
         /// <summary>Every stored series grouped by scope and field, with the number of items that have it.</summary>
         public List<(string scope, string field, long items)> ListSeries()
         {

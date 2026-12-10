@@ -273,6 +273,8 @@
 
                             <StackPanel Grid.Row="1" Margin="10,6,10,4">
                                 <TextBlock Text="{Binding Analysis.Status}" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding Analysis.ModelInfo}" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Visibility="{Binding Analysis.ModelInfo, Converter={StaticResource StringToVisibility}}"/>
                                 <TextBlock Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,2,0,0"
                                            Text="Deal % = how far the minimum buyout is below market value. Flip profit = market value after the 5% auction house cut minus the minimum buyout. Profit/day = flip profit x region sales per day (an upper bound: region volume, not this realm's). Flags warn about thin markets, price spikes and inflated market values. z-score = current price against its 7-day average (negative = cheap compared with recent history). These are indicators from past data, not predictions. Double-click a row for details."/>
                             </StackPanel>
@@ -317,6 +319,13 @@
                                     </DataGridTextColumn>
                                     <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Flip Profit" Binding="{Binding FlipProfit}" Width="105" MinWidth="92" SortMemberPath="FlipProfit"/>
                                     <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Profit/day" Binding="{Binding ProfitPerDayCopper}" Width="105" MinWidth="92" SortMemberPath="ProfitPerDay"/>
+                                    <DataGridTextColumn HeaderStyle="{StaticResource NumberHeader}" Header="Model %" Binding="{Binding ModelReturnPercent, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue=''}" Width="80" MinWidth="70" SortMemberPath="ModelReturn">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource NumberCell}">
+                                                <Setter Property="Foreground" Value="{Binding ModelReturnPercent, Converter={StaticResource SignBrush}}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
                                     <DataGridTextColumn HeaderStyle="{StaticResource NumberHeader}" Header="Margin %" Binding="{Binding FlipMarginPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="75" MinWidth="66" SortMemberPath="FlipMarginPercent">
                                         <DataGridTextColumn.ElementStyle>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource NumberCell}">
