@@ -2,7 +2,7 @@ using System;
 
 namespace AnotherViewer.Core.Alerts
 {
-    public enum AlertKind { Below, Above, Scan, Model }
+    public enum AlertKind { Below, Above, Scan, Model, Vendor }
 
     /// <summary>A watched item: alert when its minimum buyout goes below / above the given copper price.</summary>
     public sealed record WatchRule(string Scope, string ItemKey, long? BelowCopper, long? AboveCopper, bool Enabled);
@@ -11,6 +11,12 @@ namespace AnotherViewer.Core.Alerts
     public sealed record ScanRule(bool Enabled, double MinDealPercent, double MinSoldPerDay)
     {
         public static ScanRule Default { get; } = new(false, 20, 5);
+    }
+
+    /// <summary>One global rule: alert when an item's minimum buyout is at least <paramref name="MinProfitCopper"/> below its vendor sell price.</summary>
+    public sealed record VendorRule(bool Enabled, long MinProfitCopper)
+    {
+        public static VendorRule Default { get; } = new(false, 1000);
     }
 
     /// <summary>

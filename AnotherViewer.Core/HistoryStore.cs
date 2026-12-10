@@ -103,6 +103,12 @@ namespace AnotherViewer.Core
                           min_sold_per_day REAL NOT NULL
                         );");
                     Execute(connection, transaction, @"
+                        CREATE TABLE IF NOT EXISTS vendor_rule (
+                          id                INTEGER PRIMARY KEY CHECK (id = 1),
+                          enabled           INTEGER NOT NULL,
+                          min_profit_copper INTEGER NOT NULL
+                        );");
+                    Execute(connection, transaction, @"
                         CREATE TABLE IF NOT EXISTS model_rule (
                           id                    INTEGER PRIMARY KEY CHECK (id = 1),
                           enabled               INTEGER NOT NULL,
@@ -602,6 +608,28 @@ namespace AnotherViewer.Core
             command.Parameters.AddWithValue("@enabled", rule.Enabled ? 1 : 0);
             command.Parameters.AddWithValue("@deal", rule.MinDealPercent);
             command.Parameters.AddWithValue("@sold", rule.MinSoldPerDay);
+            command.ExecuteNonQuery();
+        }
+
+        /// <summary>The global vendor-flip rule (disabled defaults when none was saved).</summary>
+        public VendorRule GetVendorRule()
+        {
+            using var connection = Open();
+            using var command = new SQLiteCommand("SELECT enabled, min_profit_copper FROM vendor_rule WHERE id = 1", connection);
+            using var reader = command.ExecuteReader();
+            return reader.Read()
+                ? new VendorRule(reader.GetInt64(0) != 0, reader.GetInt64(1))
+                : VendorRule.Default;
+        }
+
+        public void SaveVendorRule(VendorRule rule)
+        {
+            using var connection = Open();
+            using var command = new SQLiteCommand(@"
+                INSERT INTO vendor_rule (id, enabled, min_profit_copper) VALUES (1, @enabled, @min)
+                ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled, min_profit_copper = excluded.min_profit_copper", connection);
+            command.Parameters.AddWithValue("@enabled", rule.Enabled ? 1 : 0);
+            command.Parameters.AddWithValue("@min", rule.MinProfitCopper);
             command.ExecuteNonQuery();
         }
 
