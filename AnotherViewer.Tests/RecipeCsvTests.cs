@@ -19,6 +19,16 @@ namespace AnotherViewer.Tests
         }
 
         [Fact]
+        public void Cooldown_RoundTrips_AndOldSevenFieldFilesReadAsNoCooldown()
+        {
+            var back = RecipeCsv.Read(new StringReader(Text(Sample() with { CooldownSeconds = 345600 })));
+            Assert.Equal(345600, back.Single().CooldownSeconds);
+
+            var old = RecipeCsv.Read(new StringReader("spell,name,professionId,profession,product,count,materials\n100,Copper Bar,164,Blacksmithing,2840,1,2770:1\n"));
+            Assert.Equal(0, old.Single().CooldownSeconds);
+        }
+
+        [Fact]
         public void RoundTrip_KeepsEveryField()
         {
             var tricky = Sample(7, "Elixir of \"Giants\", Greater") with { Profession = "Alchemy, Mining" };

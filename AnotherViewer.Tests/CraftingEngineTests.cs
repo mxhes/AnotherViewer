@@ -159,6 +159,38 @@ namespace AnotherViewer.Tests
         }
 
         [Fact]
+        public void Compute_Cooldown_CapsProfitPerDayAtOneCraftPerCooldown()
+        {
+            var recipe = R() with { CooldownSeconds = 4 * 86400 };   // one craft every 4 days, market takes 50/day
+            var r = Run(recipe, Standard()).Results.Single();
+
+            Assert.Equal(50, r.SoldPerDay!.Value, 6);                // the market figure is left alone
+            Assert.Equal(7000 / 4.0, r.ProfitPerDay!.Value, 6);
+            Assert.Equal("Cooldown 4d", r.CooldownText);
+            Assert.Contains("Cooldown 4d", r.NoteText);
+        }
+
+        [Fact]
+        public void Compute_Cooldown_ScalesWithProductCount()
+        {
+            var rows = new[] { Row("2770", minBuyout: 100), Row("2771", minBuyout: 100), Row("2840", marketValue: 1000) };
+            var recipe = R(count: 5) with { CooldownSeconds = 86400 };   // 5 items a day at most
+            var r = Run(recipe, rows).Results.Single();
+
+            Assert.Equal(r.Profit!.Value / 5.0 * 5, r.ProfitPerDay!.Value, 6);
+        }
+
+        [Fact]
+        public void Compute_Cooldown_DoesNotRaiseProfitPerDayWhenTheMarketIsSlower()
+        {
+            var rows = new[] { Row("2770", minBuyout: 1000), Row("2771", minBuyout: 500), Row("2840", marketValue: 10000, sold: 0) };
+            var plain = Run(R(), rows).Results.Single();
+            var cooled = Run(R() with { CooldownSeconds = 3600 * 12 }, rows).Results.Single();
+
+            Assert.Equal(plain.ProfitPerDay, cooled.ProfitPerDay);
+        }
+
+        [Fact]
         public void Compute_ThinProductMarket_IsFlagged_AndIsHidden()
         {
             var rows = new[] { Row("2770", minBuyout: 1000), Row("2771", minBuyout: 500), Row("2840", marketValue: 10000, auctions: 1) };

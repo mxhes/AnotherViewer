@@ -18,8 +18,23 @@ namespace AnotherViewer.Core.Crafting
         private static readonly HashSet<int> ProfessionCategories = new() { 9, 11 };
 
         public static List<Recipe> Build(TextReader spellEffect, TextReader spellReagents, TextReader skillLineAbility,
-            TextReader skillLine, TextReader spellName)
+            TextReader skillLine, TextReader spellName, TextReader? spellCooldowns = null)
         {
+            // spell -> cooldown in seconds (the longer of the spell's own and its category's recovery time)
+            var cooldowns = new Dictionary<int, int>();
+            if (spellCooldowns != null)
+            {
+                foreach (var row in Rows(spellCooldowns))
+                {
+                    if (Int(row, "SpellID") is not int cdSpell || (Int(row, "DifficultyID") ?? 0) != 0)
+                        continue;
+                    long ms = Math.Max(Int(row, "RecoveryTime") ?? 0, Int(row, "CategoryRecoveryTime") ?? 0);
+                    // global-cooldown-sized values are not recipe cooldowns; only whole seconds >= 1 minute count
+                    if (ms >= 60_000 && (!cooldowns.TryGetValue(cdSpell, out int old) || ms / 1000 > old))
+                        cooldowns[cdSpell] = (int)Math.Min(ms / 1000, int.MaxValue);
+                }
+            }
+
             // spell -> product (spells with several create-item effects are not normal recipes)
             var products = new Dictionary<int, (int Item, int Count)>();
             var multiple = new HashSet<int>();
@@ -90,7 +105,8 @@ namespace AnotherViewer.Core.Crafting
                     continue;
                 var (professionId, professionName) = profession.TryGetValue(spell, out var p) ? p : (0, "Other");
                 var name = names.TryGetValue(spell, out var n) && n.Length > 0 ? n : "Spell " + spell.ToString(CultureInfo.InvariantCulture);
-                result.Add(new Recipe(spell, name, professionId, professionName, product.Item, product.Count, mats));
+                result.Add(new Recipe(spell, name, professionId, professionName, product.Item, product.Count, mats,
+                    cooldowns.TryGetValue(spell, out int cd) ? cd : 0));
             }
             return result;
         }

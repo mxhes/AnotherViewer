@@ -16,5 +16,12 @@ namespace AnotherViewer.Core.Crafting
         string Profession,
         int ProductItemId,
         int ProductCount,
-        IReadOnlyList<RecipeMaterial> Materials);
+        IReadOnlyList<RecipeMaterial> Materials,
+        int CooldownSeconds = 0)
+    {
+        /// <summary>True when the recipe can only be crafted once per cooldown (Mooncloth, transmutes, ...).</summary>
+        public bool HasCooldown => CooldownSeconds > 0;
+        /// <summary>The cooldown in days.</summary>
+        public double CooldownDays => CooldownSeconds / 86400.0;
+    }
 }
