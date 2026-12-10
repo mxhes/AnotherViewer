@@ -140,7 +140,7 @@ namespace AnotherViewer.App
                 ? $"Your game build ({build}) will be requested so the recipes match your client."
                 : "Your game build could not be detected; the newest published tables will be used.";
             var confirm = MessageBox.Show(this,
-                "This downloads five spell tables (SpellEffect, SpellReagents, SkillLineAbility, SkillLine and SpellName) from wago.tools and saves the crafting recipes to:\n\n" +
+                "This downloads six spell tables (SpellEffect, SpellReagents, SkillLineAbility, SkillLine, SpellName and SpellCooldowns) from wago.tools and saves the crafting recipes to:\n\n" +
                 destination + "\n\n" + buildLine + "\n\nNothing else is sent. Continue?",
                 "Download crafting recipes", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (confirm != MessageBoxResult.Yes)

@@ -46,7 +46,10 @@ namespace AnotherViewer.Core.Crafting
         /// <summary>The auction house's 5% of <see cref="GrossValue"/> (as rounded in <see cref="Revenue"/>).</summary>
         public long? AuctionCut => GrossValue.HasValue && Revenue.HasValue ? GrossValue.Value - Revenue.Value : null;
         /// <summary>A short note for the grid: unpriced materials first, then the flags.</summary>
-        public string NoteText => string.Join(", ", new[] { Incomplete ? "Unpriced materials" : "", ValueFromRegion ? "Region price" : "", FlagsText }.Where(t => t.Length > 0));
+        public string NoteText => string.Join(", ", new[] { Incomplete ? "Unpriced materials" : "", ValueFromRegion ? "Region price" : "", CooldownText, FlagsText }.Where(t => t.Length > 0));
+        /// <summary>"Cooldown 4d" (or hours when under a day) for recipes that can only be crafted once per cooldown.</summary>
+        public string CooldownText => !Recipe.HasCooldown ? string.Empty
+            : Recipe.CooldownDays >= 1 ? $"Cooldown {Recipe.CooldownDays:0.#}d" : $"Cooldown {Recipe.CooldownSeconds / 3600.0:0.#}h";
         public string ProfessionName => Recipe.Profession;
         public string RecipeName => Recipe.Name;
     }
@@ -112,7 +115,10 @@ namespace AnotherViewer.Core.Crafting
                 long? totalCost = incomplete ? null : cost;
                 long? profit = incomplete ? null : revenue - cost;
                 double? margin = profit.HasValue && cost > 0 ? profit.Value * 100.0 / cost : null;
-                double? perDay = profit.HasValue && a?.SoldPerDay is double sold ? profit.Value / (double)recipe.ProductCount * sold : null;
+                // a recipe on cooldown can only make ProductCount items per cooldown, however many the market would take
+                double? perDay = profit.HasValue && a?.SoldPerDay is double sold
+                    ? profit.Value / (double)recipe.ProductCount * (recipe.HasCooldown ? Math.Min(sold, recipe.ProductCount / recipe.CooldownDays) : sold)
+                    : null;
 
                 results.Add(new CraftResult(recipe, product.Name, materials, totalCost, value, revenue, profit, margin,
                     a?.SoldPerDay, perDay, a?.Flags ?? AnalysisFlags.None, incomplete, product.Quality, PositiveOrNull(product.MarketValue) == null));

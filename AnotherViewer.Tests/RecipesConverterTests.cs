@@ -41,6 +41,20 @@ namespace AnotherViewer.Tests
         }
 
         [Fact]
+        public void Build_Cooldowns_AreTakenFromTheLongerOfRecoveryAndCategoryTime_IgnoringShortOnes()
+        {
+            const string header = "DifficultyID,CategoryRecoveryTime,RecoveryTime,StartRecoveryTime,AuraSpellID,SpellID";
+            Recipe Build1(string row) => RecipesConverter.Build(T(EffectHeader, Effect), T(ReagentHeader, Reagents), T(AbilityHeader, Abilities),
+                T(LineHeader, Lines), T(NameHeader, Names), T(header, row)).Single();
+
+            Assert.Equal(345600, Build1("0,0,345600000,1500,0,100").CooldownSeconds);        // own recovery time: 4 days
+            Assert.Equal(86400, Build1("0,86400000,0,1500,0,100").CooldownSeconds);          // category recovery time: 1 day
+            Assert.Equal(0, Build1("0,0,1500,1500,0,100").CooldownSeconds);                  // global cooldown only
+            Assert.Equal(0, Build1("0,0,345600000,0,0,999").CooldownSeconds);                // another spell
+            Assert.Equal(0, Build1("2,0,345600000,0,0,100").CooldownSeconds);                // other difficulty
+        }
+
+        [Fact]
         public void Build_ZeroBasePoints_CountsAsOne() =>
             Assert.Equal(1, Build(new[] { "1,0,0,24,2840,0,100" }, Reagents, Abilities, Lines, Names).Single().ProductCount);
 

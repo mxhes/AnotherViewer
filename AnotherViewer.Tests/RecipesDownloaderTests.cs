@@ -43,6 +43,7 @@ namespace AnotherViewer.Tests
             "SkillLineAbility" => "ID,SkillLine,Spell\n1,164,100\n",
             "SkillLine" => "DisplayName_lang,ID,CategoryID\nBlacksmithing,164,11\n",
             "SpellName" => "ID,Name_lang\n100,Smelt Copper\n",
+            "SpellCooldowns" => "DifficultyID,CategoryRecoveryTime,RecoveryTime,StartRecoveryTime,AuraSpellID,SpellID\n0,0,345600000,1500,0,100\n",
             _ => ""
         });
 
@@ -54,17 +55,18 @@ namespace AnotherViewer.Tests
         }
 
         [Fact]
-        public async Task Download_FetchesAllFiveTables_AndWritesTheRecipeFile()
+        public async Task Download_FetchesAllSixTables_AndWritesTheRecipeFile()
         {
             var handler = new FakeHandler(Table);
             var result = await new RecipesDownloader(new HttpClient(handler)).DownloadAsync("1.60.1.71346", Dest);
 
             Assert.Equal(1, result.RecipeCount);
             Assert.Equal(Dest, result.Path);
-            Assert.Equal(5, handler.Requested.Count);
+            Assert.Equal(6, handler.Requested.Count);
             Assert.All(handler.Requested, u => Assert.Contains("build=1.60.1.71346", u));
             var recipes = RecipeCsv.Read(new StringReader(File.ReadAllText(Dest)));
             Assert.Equal("Smelt Copper", recipes.Single().Name);
+            Assert.Equal(345600, recipes.Single().CooldownSeconds);
             Assert.False(File.Exists(Dest + ".tmp"));
         }
 

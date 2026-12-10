@@ -10,13 +10,13 @@ namespace AnotherViewer.Core.Crafting
     public sealed record RecipesDownloadResult(int RecipeCount, string? BuildVersion, long BytesDownloaded, string Path);
 
     /// <summary>
-    /// Downloads the five wago.tools tables that describe crafting recipes for the user's own game build and stores
+    /// Downloads the six wago.tools tables that describe crafting recipes for the user's own game build and stores
     /// them as one compact recipe file. Only the build number is sent. The old file is replaced only after the new one
     /// was written completely.
     /// </summary>
     public sealed class RecipesDownloader
     {
-        public static readonly string[] Tables = { "SpellEffect", "SpellReagents", "SkillLineAbility", "SkillLine", "SpellName" };
+        public static readonly string[] Tables = { "SpellEffect", "SpellReagents", "SkillLineAbility", "SkillLine", "SpellName", "SpellCooldowns" };
 
         private static readonly HttpClient SharedClient = CreateClient();
         private readonly HttpClient _http;
@@ -59,7 +59,7 @@ namespace AnotherViewer.Core.Crafting
 
                 var recipes = await Task.Run(() => RecipesConverter.Build(
                     new StringReader(texts[0]), new StringReader(texts[1]), new StringReader(texts[2]),
-                    new StringReader(texts[3]), new StringReader(texts[4])), cancellationToken).ConfigureAwait(false);
+                    new StringReader(texts[3]), new StringReader(texts[4]), new StringReader(texts[5])), cancellationToken).ConfigureAwait(false);
                 if (recipes.Count == 0)
                     throw new InvalidDataException("The downloaded tables contained no crafting recipes.");
 

@@ -12,7 +12,7 @@ namespace AnotherViewer.Core.Crafting
     /// </summary>
     public static class RecipeCsv
     {
-        public const string Header = "spell,name,professionId,profession,product,count,materials";
+        public const string Header = "spell,name,professionId,profession,product,count,materials,cooldown";
 
         public static IReadOnlyList<Recipe> Read(TextReader reader)
         {
@@ -43,7 +43,7 @@ namespace AnotherViewer.Core.Crafting
                     r.SpellId.ToString(CultureInfo.InvariantCulture), Quote(r.Name),
                     r.ProfessionId.ToString(CultureInfo.InvariantCulture), Quote(r.Profession),
                     r.ProductItemId.ToString(CultureInfo.InvariantCulture), r.ProductCount.ToString(CultureInfo.InvariantCulture),
-                    materials
+                    materials, r.CooldownSeconds.ToString(CultureInfo.InvariantCulture)
                 }));
                 writer.Write('\n');
                 count++;
@@ -96,7 +96,9 @@ namespace AnotherViewer.Core.Crafting
             if (materials.Count == 0)
                 return null;
 
-            return new Recipe(spell, f[1], professionId, f[3], product, count, materials);
+            // the cooldown column is optional: files written before it existed have 7 fields
+            int cooldown = f.Count > 7 && TryInt(f[7], out int c) && c > 0 ? c : 0;
+            return new Recipe(spell, f[1], professionId, f[3], product, count, materials, cooldown);
         }
 
         private static bool TryInt(string text, out int value) =>
