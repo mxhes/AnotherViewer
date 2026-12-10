@@ -66,15 +66,21 @@ Then start **AnotherViewer** from the Start Menu (or Desktop). Re-run the script
 
 ## Updates
 
-The viewer looks for a newer release on GitHub 10 seconds after it starts and then once a day (**Help > Check for updates** does it on demand). It sends one plain request to `api.github.com` with a generic user agent; nothing about you is sent. When a newer release exists, a banner appears next to the data-age badge ("Version 1.2.0 is available - Update now"). Pressing it downloads the release, checks its SHA-256, closes the viewer, replaces the viewer and (if you installed it) the collector, and starts both again. Your settings, history and logs in `%APPDATA%\TsmViewer` are never touched, and a failed swap puts the old version back (see `%APPDATA%\TsmViewer\logs\update-*.log`).
+The viewer looks for a newer release on GitHub 10 seconds after it starts and then once a day (**Help > Check for updates** does it on demand). It sends one plain request to `api.github.com` with a generic user agent; nothing about you is sent. When a newer release exists, a banner appears next to the data-age badge ("Version 1.2.0 is available - Update now"). Pressing it downloads the release, checks its SHA-256 and its signature, closes the viewer, replaces the viewer and (if you installed it) the collector, and starts both again. Your settings, history and logs in `%APPDATA%\TsmViewer` are never touched, and a failed swap puts the old version back (see `%APPDATA%\TsmViewer\logs\update-*.log`).
 
 Two settings (Settings dialog): **Check for updates** (on by default) and **Install updates automatically** (off by default), which downloads in the background and installs when you next close the viewer, so it never interrupts you.
 
 Updates only replace a real install (the viewer running from the `app` folder of `%USERPROFILE%\AnotherViewer`, as `Install-App.ps1` and the installer lay it out). An unzipped release is not an install: it offers to install itself instead. A viewer started from Visual Studio or `bin\Debug` shows the banner but opens the release page instead. A viewer installed from source reports version `0.0.0-dev`, so it is always offered the newest release.
 
-Limits: the builds are unsigned (Windows may warn on a manual first download), and the checksum catches a corrupted or swapped download, not a compromised repository.
+**Signatures.** Every release carries `AnotherViewer-vX.Y.Z-win-x64.zip.sig`, an ECDSA P-256 signature of the zip made by the release workflow with a private key kept as a GitHub secret. The viewer has the matching public key(s) built in (`UpdateSignature.TrustedKeys`) and installs an update only when the signature verifies; there is no setting to skip the check. If the signature is missing or wrong, the viewer shows "This update is not signed by the AnotherViewer maintainer and was not installed." and logs the details; nothing is staged or swapped. The same applies to automatic installs on close.
 
-**Releasing (maintainer):** `git tag v1.1.0 && git push origin v1.1.0`. The `release` workflow runs the tests, publishes the viewer and collector self-contained for win-x64, and attaches `AnotherViewer-v1.1.0-win-x64.zip` and its `.sha256` to a GitHub Release. Prereleases and drafts are ignored by the viewer. A manual run of the workflow (Actions tab) builds the zip without publishing it.
+Limits: the exe files themselves are not Authenticode-signed (Windows may warn on a manual first download), and the signature does not help if someone takes over the GitHub account and changes the workflow.
+
+**Releasing (maintainer):** `git tag v1.1.0 && git push origin v1.1.0`. The `release` workflow runs the tests, publishes the viewer and collector self-contained for win-x64, and attaches `AnotherViewer-v1.1.0-win-x64.zip` and its `.sha256` to a GitHub Release. Prereleases and drafts are ignored by the viewer. A manual run of the workflow (Actions tab) builds the zip without publishing it, and signs it when the secret exists.
+
+*One-time key setup:* run `dotnet run --project AnotherViewer.Research -- keygen --out $env:USERPROFILE\anotherviewer-signing.pem` (it refuses to overwrite a file and prints only the public key), then `Get-Content -Raw $env:USERPROFILE\anotherviewer-signing.pem | gh secret set RELEASE_SIGNING_KEY`, then delete the file (or keep it only in a password manager). Paste the printed public key into `UpdateSignature.TrustedKeys`. A tagged release fails before publishing when the secret is missing.
+
+*Key rotation:* make a new key the same way and add its public key to `TrustedKeys` next to the old one in a release signed with the old key; once that release is out, replace the secret with the new key. Viewers accept a signature from any listed key.
 ## Research tools (training data and backtest)
 
 `AnotherViewer.Research` is a console tool that works on a copy of the history for model experiments. It never needs the WoW folder.
