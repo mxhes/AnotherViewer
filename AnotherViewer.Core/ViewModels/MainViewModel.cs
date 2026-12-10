@@ -56,7 +56,7 @@ namespace AnotherViewer.Core.ViewModels
         private readonly SettingsManager _settings;
 
         public MainViewModel(IItemDataLoader loader, IUserDialogs dialogs, HistoryStore? store, ILogger? logger = null,
-            TimeSpan? searchDelay = null, TimeSpan? watchDelay = null, ICollectorProbe? collectorProbe = null, IShellActions? shell = null, IAnalysisViewStore? analysisViewStore = null, SettingsManager? settings = null)
+            TimeSpan? searchDelay = null, TimeSpan? watchDelay = null, ICollectorProbe? collectorProbe = null, IShellActions? shell = null, IAnalysisViewStore? analysisViewStore = null, SettingsManager? settings = null, UpdateViewModel? updates = null)
         {
             _settings = settings ?? new SettingsManager(null);
             _loader = loader;
@@ -69,6 +69,7 @@ namespace AnotherViewer.Core.ViewModels
             Crafting = new CraftingViewModel(_settings, store, logger);
             Watchlist = new WatchlistViewModel(store, logger);
             Alerts = new AlertsViewModel(store, logger);
+            Updates = updates;
             CopyItemNameCommand = new RelayCommand<ItemRow>(
                 item => { var row = item ?? _selectedItem; if (row != null) _shell.CopyText(row.Name); },
                 item => (item ?? _selectedItem) != null);
@@ -95,6 +96,9 @@ namespace AnotherViewer.Core.ViewModels
         public CraftingViewModel Crafting { get; }
         public WatchlistViewModel Watchlist { get; }
         public AlertsViewModel Alerts { get; }
+
+        /// <summary>The update banner and checks; null when no updater is attached (tests).</summary>
+        public UpdateViewModel? Updates { get; }
         public IRelayCommand<ItemRow> CopyItemNameCommand { get; }
         public IRelayCommand<ItemRow> CopyItemLinkCommand { get; }
         public IRelayCommand<ItemRow> OpenOnWowheadCommand { get; }

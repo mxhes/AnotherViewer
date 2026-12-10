@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Extensions.Logging;
 using AnotherViewer.Core;
+using AnotherViewer.Core.Updates;
 using AnotherViewer.Core.ViewModels;
 
 namespace AnotherViewer.App
@@ -40,7 +41,10 @@ namespace AnotherViewer.App
                     MessageBoxButton.OK, MessageBoxImage.Warning);
             }
 
-            _vm = new MainViewModel(new ItemDataLoader(store, _logger, settings), new WpfUserDialogs(settings), store, _logger, shell: new WpfShellActions(_logger), analysisViewStore: new SettingsAnalysisViewStore(settings), settings: settings);
+            var shell = new WpfShellActions(_logger);
+            var updates = new UpdateViewModel(new UpdateChecker(), new UpdateDownloader(), new WpfUpdateApplier(), shell, settings, AppVersion.Current, _logger);
+            updates.ShutdownRequested += () => Application.Current.Shutdown();
+            _vm = new MainViewModel(new ItemDataLoader(store, _logger, settings), new WpfUserDialogs(settings), store, _logger, shell: shell, analysisViewStore: new SettingsAnalysisViewStore(settings), settings: settings, updates: updates);
             DataContext = _vm;
             _vm.Analysis.ColumnsChanged += (_, _) => ApplyAnalysisColumnVisibility();
             ApplyAnalysisColumnVisibility();
@@ -82,7 +86,16 @@ namespace AnotherViewer.App
             var alertTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
             alertTimer.Tick += (_, _) => { _vm.Alerts.Refresh(); _vm.RefreshStatusIndicators(); };
             alertTimer.Start();
-            Closed += (_, _) => { alertTimer.Stop(); _vm.Dispose(); };
+            // Look for a newer release 10 s after start, then once a day (the Help menu checks on demand)
+            var updateTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+            updateTimer.Tick += async (_, _) =>
+            {
+                updateTimer.Interval = TimeSpan.FromHours(24);
+                await updates.CheckAsync(false);
+            };
+            updateTimer.Start();
+            Closing += (_, _) => updates.OnViewerClosing();
+            Closed += (_, _) => { alertTimer.Stop(); updateTimer.Stop(); _vm.Dispose(); };
             Loaded += async (_, _) => await _vm.InitializeAsync();
         }
 
@@ -201,9 +214,18 @@ namespace AnotherViewer.App
 
         private void ExitMenuItem_Click(object sender, RoutedEventArgs e) => Application.Current.Shutdown();
 
+        private async void CheckForUpdatesMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            var updates = _vm.Updates;
+            if (updates == null) return;
+            await updates.CheckAsync(true);
+            if (updates.State == UpdateState.Idle && updates.StatusMessage.Length > 0)
+                MessageBox.Show(this, updates.StatusMessage, "Check for updates", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
         private void AboutMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            MessageBox.Show($"AnotherViewer\nVersion {AnotherViewer.Core.Updates.AppVersion.Current}\n\nThis application helps view and analyze TSM auction data.", "About",
+            MessageBox.Show($"AnotherViewer\nVersion {AppVersion.Current}\n\nThis application helps view and analyze TSM auction data.", "About",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }

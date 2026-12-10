@@ -34,6 +34,7 @@
                 <MenuItem Header="_Exit" Click="ExitMenuItem_Click"/>
             </MenuItem>
             <MenuItem Header="_Help">
+                <MenuItem Header="_Check for updates" Click="CheckForUpdatesMenuItem_Click"/>
                 <MenuItem Header="_About" Click="AboutMenuItem_Click"/>
             </MenuItem>
         </Menu>
@@ -131,6 +132,13 @@
                                 VerticalAlignment="Center" Visibility="{Binding Alerts.HasUnread, Converter={StaticResource BoolToVisibility}}">
                             <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource InfoTextBrush}">
                                 <Hyperlink Click="AlertsBanner_Click"><Run Text="{Binding Alerts.BannerText, Mode=OneWay}"/></Hyperlink>
+                            </TextBlock>
+                        </Border>
+                        <Border Background="{DynamicResource InfoBgBrush}" BorderBrush="{DynamicResource InfoBorderBrush}" BorderThickness="1" CornerRadius="9" Padding="8,1" Margin="12,0,0,0"
+                                VerticalAlignment="Center" Visibility="{Binding Updates.ShowBanner, Converter={StaticResource BoolToVisibility}}"
+                                ToolTip="{Binding Updates.Info.Notes}">
+                            <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource InfoTextBrush}">
+                                <Hyperlink Command="{Binding Updates.UpdateNowCommand}"><Run Text="{Binding Updates.BannerText, Mode=OneWay}"/></Hyperlink>
                             </TextBlock>
                         </Border>
                     </StackPanel>
