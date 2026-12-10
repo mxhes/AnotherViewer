@@ -2,7 +2,7 @@ using System;
 
 namespace AnotherViewer.Core.Alerts
 {
-    public enum AlertKind { Below, Above, Scan }
+    public enum AlertKind { Below, Above, Scan, Model }
 
     /// <summary>A watched item: alert when its minimum buyout goes below / above the given copper price.</summary>
     public sealed record WatchRule(string Scope, string ItemKey, long? BelowCopper, long? AboveCopper, bool Enabled);
@@ -11,6 +11,15 @@ namespace AnotherViewer.Core.Alerts
     public sealed record ScanRule(bool Enabled, double MinDealPercent, double MinSoldPerDay)
     {
         public static ScanRule Default { get; } = new(false, 20, 5);
+    }
+
+    /// <summary>
+    /// One global rule on the saved model's score: alert when an item's predicted return reaches the minimum.
+    /// At most <paramref name="MaxPerSnapshot"/> new alerts per snapshot (best first), so a loose threshold cannot flood the list.
+    /// </summary>
+    public sealed record ModelRule(bool Enabled, double MinPredictedPercent, int MaxPerSnapshot)
+    {
+        public static ModelRule Default { get; } = new(false, 25, 5);
     }
 
     /// <summary>An alert the evaluator wants stored.</summary>

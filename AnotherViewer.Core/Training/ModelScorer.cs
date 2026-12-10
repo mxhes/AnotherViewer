@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnotherViewer.Core.Training
 {
@@ -21,6 +22,22 @@ namespace AnotherViewer.Core.Training
                 if (model.Covers(row))
                     scores[row.ItemKey] = model.Predict(row.Features);
             return scores;
+        }
+
+        /// <summary>
+        /// Scores every item of the snapshot just stored: for each realm scope in <paramref name="datasets"/> (one with a
+        /// minBuyout field), using the region statistics dataset if there is one. Keyed by (scope, item key).
+        /// </summary>
+        public static Dictionary<(string scope, string itemKey), double> ScoreSnapshot(
+            HistoryStore store, IEnumerable<Models.Dataset> datasets, TreeModel model)
+        {
+            var list = datasets.ToList();
+            string? region = list.FirstOrDefault(d => d.Fields.Contains("regionMarketValue"))?.Scope;
+            var result = new Dictionary<(string, string), double>();
+            foreach (var scope in list.Where(d => d.Fields.Contains("minBuyout")).Select(d => d.Scope).Distinct(StringComparer.Ordinal))
+                foreach (var (itemKey, score) in ScoreLatest(store, scope, region, model))
+                    result[(scope, itemKey)] = score;
+            return result;
         }
     }
 }

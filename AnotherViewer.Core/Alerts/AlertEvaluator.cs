@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AnotherViewer.Core.Analysis;
 using AnotherViewer.Core.Models;
 
@@ -18,8 +19,13 @@ namespace AnotherViewer.Core.Alerts
         public static string RuleKey(AlertKind kind, string scope, string itemKey) =>
             $"{kind.ToString().ToLowerInvariant()}|{scope}|{itemKey}";
 
+        /// <param name="modelScores">
+        /// Predicted returns (0.1 = +10%) per (scope, item) from the saved model; null when there is no usable model, which
+        /// switches the model rule off. Items without a score are not picks.
+        /// </param>
         public static EvaluationResult Evaluate(IReadOnlyList<ItemRow> items, IReadOnlyList<WatchRule> watches,
-            ScanRule scan, IReadOnlySet<string> activeKeys)
+            ScanRule scan, IReadOnlySet<string> activeKeys, ModelRule? model = null,
+            IReadOnlyDictionary<(string scope, string itemKey), double>? modelScores = null, int modelHorizonHours = 0)
         {
             var active = new HashSet<string>(activeKeys, StringComparer.Ordinal);
             var alerts = new List<NewAlert>();
@@ -32,7 +38,11 @@ namespace AnotherViewer.Core.Alerts
                 if (w.BelowCopper.HasValue) valid.Add(RuleKey(AlertKind.Below, w.Scope, w.ItemKey));
                 if (w.AboveCopper.HasValue) valid.Add(RuleKey(AlertKind.Above, w.Scope, w.ItemKey));
             }
-            active.RemoveWhere(k => k.StartsWith("scan|", StringComparison.Ordinal) ? !scan.Enabled : !valid.Contains(k));
+            bool modelOn = model is { Enabled: true } && modelScores != null;
+            active.RemoveWhere(k =>
+                k.StartsWith("scan|", StringComparison.Ordinal) ? !scan.Enabled
+                : k.StartsWith("model|", StringComparison.Ordinal) ? !modelOn
+                : !valid.Contains(k));
 
             void Apply(string key, bool condition, Func<NewAlert> create)
             {
@@ -80,6 +90,40 @@ namespace AnotherViewer.Core.Alerts
                         row.Scope, row.ItemKey, AlertKind.Scan,
                         $"{row.Name}: {a.DealPercent:0}% below market at {PriceFormatter.Format(price)}, about {a.SoldPerDay:0.#} sold/day", price));
                 }
+            }
+
+            if (modelOn)
+            {
+                var index = new Dictionary<(string, string), ItemRow>();
+                foreach (var row in items)
+                    index.TryAdd((row.Scope, row.ItemKey), row);
+
+                // Best predictions first; the cap only limits how many NEW alerts one snapshot may add
+                var picks = modelScores!
+                    .Where(kv => kv.Value * 100 >= model!.MinPredictedPercent && index.TryGetValue(kv.Key, out var r) && r.MinBuyout is > 0)
+                    .OrderByDescending(kv => kv.Value);
+                var keep = new HashSet<string>(StringComparer.Ordinal);
+                int budget = Math.Max(0, model!.MaxPerSnapshot);
+                foreach (var (key, score) in picks)
+                {
+                    var ruleKey = RuleKey(AlertKind.Model, key.scope, key.itemKey);
+                    if (active.Contains(ruleKey))
+                    {
+                        keep.Add(ruleKey);
+                    }
+                    else if (budget > 0)
+                    {
+                        budget--;
+                        active.Add(ruleKey);
+                        keep.Add(ruleKey);
+                        var row = index[key];
+                        long price = row.MinBuyout!.Value;
+                        string horizon = modelHorizonHours > 0 ? $" after {modelHorizonHours}h" : string.Empty;
+                        alerts.Add(new NewAlert(key.scope, key.itemKey, AlertKind.Model,
+                            $"{row.Name}: model predicts {score * 100:+0;-0;0}%{horizon} at {PriceFormatter.Format(price)} (a guess)", price));
+                    }
+                }
+                active.RemoveWhere(k => k.StartsWith("model|", StringComparison.Ordinal) && !keep.Contains(k));
             }
 
             return new EvaluationResult(alerts, active);

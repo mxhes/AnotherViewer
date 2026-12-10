@@ -17,6 +17,7 @@ namespace AnotherViewer.Core.Alerts
                 {
                     AlertKind.Below => "TSM alert: price dropped",
                     AlertKind.Above => "TSM alert: price rose",
+                    AlertKind.Model => "TSM alert: model pick",
                     _ => "TSM alert: deal found",
                 }, a.Message))
                 .ToList();

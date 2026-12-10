@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using Microsoft.Extensions.Logging;
 using AnotherViewer.Core.Alerts;
 using AnotherViewer.Core.Models;
+using AnotherViewer.Core.Training;
 
 namespace AnotherViewer.Core
 {
@@ -18,6 +19,9 @@ namespace AnotherViewer.Core
         private readonly ItemTableBuilder _builder;
         private string? _lastSignature;
         private DateTimeOffset _lastThinned = DateTimeOffset.MinValue;
+
+        /// <summary>Where the saved model is read from for the model alert rule (the viewer's default location).</summary>
+        public string ModelPath { get; set; } = ModelScorer.DefaultModelPath;
 
         /// <summary>Retention policy applied by <see cref="ThinIfDue"/>; null disables thinning.</summary>
         public RetentionPolicy? Retention { get; set; }
@@ -98,8 +102,9 @@ namespace AnotherViewer.Core
             {
                 var watches = _store.GetWatches();
                 var scan = _store.GetScanRule();
+                var modelRule = _store.GetModelRule();
                 var active = _store.GetActiveRuleKeys();
-                if (watches.Count == 0 && !scan.Enabled)
+                if (watches.Count == 0 && !scan.Enabled && !modelRule.Enabled)
                 {
                     if (active.Count > 0)
                         _store.SaveEvaluation(Array.Empty<NewAlert>(), new HashSet<string>(), DateTimeOffset.UtcNow);
@@ -107,7 +112,20 @@ namespace AnotherViewer.Core
                 }
 
                 var rows = _builder.BuildItemTable(datasets);
-                var result = AlertEvaluator.Evaluate(rows, watches, scan, active);
+                IReadOnlyDictionary<(string scope, string itemKey), double>? scores = null;
+                int horizon = 0;
+                if (modelRule.Enabled)
+                {
+                    var model = TreeModel.TryLoad(ModelPath, out var problem);
+                    if (model == null)
+                        _logger.LogWarning("Model alert rule is on but the model cannot be used: {Problem}", problem);
+                    else
+                    {
+                        scores = ModelScorer.ScoreSnapshot(_store, datasets, model);
+                        horizon = model.HorizonHours;
+                    }
+                }
+                var result = AlertEvaluator.Evaluate(rows, watches, scan, active, modelRule, scores, horizon);
                 _store.SaveEvaluation(result.Alerts, result.ActiveKeys, DateTimeOffset.UtcNow);
 
                 foreach (var alert in result.Alerts)

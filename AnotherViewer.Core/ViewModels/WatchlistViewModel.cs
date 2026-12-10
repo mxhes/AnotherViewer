@@ -54,6 +54,9 @@ namespace AnotherViewer.Core.ViewModels
         private bool _scanEnabled;
         private double _scanMinDealPercent = ScanRule.Default.MinDealPercent;
         private double _scanMinSoldPerDay = ScanRule.Default.MinSoldPerDay;
+        private bool _modelEnabled;
+        private double _modelMinPercent = ModelRule.Default.MinPredictedPercent;
+        private int _modelMaxPerSnapshot = ModelRule.Default.MaxPerSnapshot;
 
         public WatchlistViewModel(HistoryStore? store, ILogger? logger = null)
         {
@@ -71,6 +74,10 @@ namespace AnotherViewer.Core.ViewModels
                     _scanEnabled = scan.Enabled;
                     _scanMinDealPercent = scan.MinDealPercent;
                     _scanMinSoldPerDay = scan.MinSoldPerDay;
+                    var model = Try(store.GetModelRule) ?? ModelRule.Default;
+                    _modelEnabled = model.Enabled;
+                    _modelMinPercent = model.MinPredictedPercent;
+                    _modelMaxPerSnapshot = model.MaxPerSnapshot;
                 }
                 finally { _loading = false; }
             }
@@ -83,6 +90,10 @@ namespace AnotherViewer.Core.ViewModels
         public bool ScanEnabled { get => _scanEnabled; set { if (SetProperty(ref _scanEnabled, value)) SaveScan(); } }
         public double ScanMinDealPercent { get => _scanMinDealPercent; set { if (SetProperty(ref _scanMinDealPercent, value)) SaveScan(); } }
         public double ScanMinSoldPerDay { get => _scanMinSoldPerDay; set { if (SetProperty(ref _scanMinSoldPerDay, value)) SaveScan(); } }
+
+        public bool ModelEnabled { get => _modelEnabled; set { if (SetProperty(ref _modelEnabled, value)) SaveModel(); } }
+        public double ModelMinPercent { get => _modelMinPercent; set { if (SetProperty(ref _modelMinPercent, value)) SaveModel(); } }
+        public int ModelMaxPerSnapshot { get => _modelMaxPerSnapshot; set { if (SetProperty(ref _modelMaxPerSnapshot, Math.Max(0, value))) SaveModel(); } }
 
         public bool Contains(string scope, string itemKey) =>
             Rows.Any(r => r.Scope == scope && r.ItemKey == itemKey);
@@ -126,6 +137,12 @@ namespace AnotherViewer.Core.ViewModels
         {
             if (_loading || _store == null) return;
             Try(() => _store.SaveScanRule(new ScanRule(_scanEnabled, _scanMinDealPercent, _scanMinSoldPerDay)));
+        }
+
+        private void SaveModel()
+        {
+            if (_loading || _store == null) return;
+            Try(() => _store.SaveModelRule(new ModelRule(_modelEnabled, _modelMinPercent, _modelMaxPerSnapshot)));
         }
 
         private void Try(Action action) => Try<object?>(() => { action(); return null; });
