@@ -75,6 +75,7 @@ namespace AnotherViewer.Core.ViewModels
             Detail = new ItemDetailViewModel(store, dialogs, logger);
             Analysis = new AnalysisViewModel(store, logger, viewStore: analysisViewStore, dialogs: dialogs);
             Crafting = new CraftingViewModel(_settings, store, logger);
+            Ledger = new LedgerViewModel(store, _settings, logger, sync: _ledger);
             Watchlist = new WatchlistViewModel(store, logger);
             Alerts = new AlertsViewModel(store, logger);
             _rules = store == null ? null : new RuleRunner(store, logger);
@@ -104,6 +105,7 @@ namespace AnotherViewer.Core.ViewModels
         public ItemDetailViewModel Detail { get; }
         public AnalysisViewModel Analysis { get; }
         public CraftingViewModel Crafting { get; }
+        public LedgerViewModel Ledger { get; }
         public WatchlistViewModel Watchlist { get; }
         public AlertsViewModel Alerts { get; }
 
@@ -377,7 +379,9 @@ namespace AnotherViewer.Core.ViewModels
             if (_ledger == null || _collectorProbe.IsRunning())
                 return;
             var appData = _currentFilePath;
-            await Task.Run(() => _ledger.ImportIfChanged(appData));
+            var imported = await Task.Run(() => _ledger.ImportIfChanged(appData));
+            if (imported != null)
+                RefreshLedger();
         }
 
         /// <summary>
@@ -440,6 +444,17 @@ namespace AnotherViewer.Core.ViewModels
                 : _all.Where(i => i.Scope == _selectedRealm).ToList();
             _ = Analysis.UpdateAsync(realmItems, _selectedRealm);
             _ = Crafting.UpdateAsync(realmItems, _selectedRealm);
+            RefreshLedger();
+        }
+
+        /// <summary>Reloads the Ledger tab for the selected realm (also when the tab is opened: the collector may have imported meanwhile).</summary>
+        public void RefreshLedger()
+        {
+            var realmItems = string.IsNullOrEmpty(_selectedRealm)
+                ? _all
+                : _all.Where(i => i.Scope == _selectedRealm).ToList();
+            Ledger.AppDataPath = _currentFilePath;
+            _ = Ledger.UpdateAsync(realmItems, _selectedRealm);
         }
 
         /// <summary>Opens the item an alert is about in the detail view (says so in the status bar if it is gone).</summary>
@@ -606,6 +621,7 @@ namespace AnotherViewer.Core.ViewModels
             _watchDebounce.Dispose();
             Analysis.Dispose();
             Crafting.Dispose();
+            Ledger.Dispose();
         }
     }
 }
