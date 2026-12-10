@@ -7,7 +7,7 @@ namespace AnotherViewer.Research
     /// <summary>
     /// Offline tools for the price history: info, export (training CSV) and backtest.
     /// Usage: AnotherViewer.Research info|export|backtest [--db file] [--realm scope] [--region scope]
-    ///        [--horizon hours] [--step hours] [--out file.csv] [--top n] [--test-fraction f] [--min-sold n]
+    ///        [--horizon hours] [--step hours] [--out file.csv] [--top n] [--test-fraction f] [--min-sold n] [--lightgbm false]
     /// Reads the database only; run it on a copy if you want to be sure nothing is touched.
     /// </summary>
     internal static class Program
@@ -17,7 +17,7 @@ namespace AnotherViewer.Research
             if (args.Length == 0 || args[0] is "-h" or "--help")
             {
                 Console.WriteLine("usage: AnotherViewer.Research info|export|backtest [--db file] [--realm scope] [--region scope]");
-                Console.WriteLine("       [--horizon 24] [--step 1] [--out training.csv] [--top 20] [--test-fraction 0.3] [--min-sold 1]");
+                Console.WriteLine("       [--horizon 24] [--step 1] [--out training.csv] [--top 20] [--test-fraction 0.3] [--min-sold 1] [--lightgbm false]");
                 return args.Length == 0 ? 1 : 0;
             }
 
@@ -77,7 +77,23 @@ namespace AnotherViewer.Research
                 TestFraction: double.Parse(opt.GetValueOrDefault("test-fraction") ?? "0.3", CultureInfo.InvariantCulture),
                 EmbargoHours: options.HorizonHours,
                 MinSoldPerDay: double.Parse(opt.GetValueOrDefault("min-sold") ?? "1", CultureInfo.InvariantCulture));
-            Console.WriteLine(BacktestRunner.Run(examples, RuleStrategy.Baselines(), bt).ToText());
+            var strategies = RuleStrategy.Baselines().ToList();
+            LightGbmStrategy? gbm = null;
+            if (opt.GetValueOrDefault("lightgbm") != "false")
+                strategies.Add(gbm = new LightGbmStrategy(bt));
+
+            Console.WriteLine(BacktestRunner.Run(examples, strategies, bt).ToText());
+            if (gbm != null)
+            {
+                if (gbm.TrainedRows == 0)
+                    Console.WriteLine("lightgbm: not enough eligible training rows yet, so it scored nothing.");
+                else
+                {
+                    Console.WriteLine($"lightgbm trained on {gbm.TrainedRows} rows. Most used features (share of total gain):");
+                    foreach (var (feature, importance) in gbm.Importances.Take(8))
+                        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {feature,-18}{importance * 100,5:0.0}%"));
+                }
+            }
             return 0;
         }
 
