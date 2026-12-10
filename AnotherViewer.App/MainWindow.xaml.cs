@@ -203,7 +203,7 @@ namespace AnotherViewer.App
 
         private void AboutMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            MessageBox.Show("AnotherViewer\nVersion 1.0\n\nThis application helps view and analyze TSM auction data.", "About",
+            MessageBox.Show($"AnotherViewer\nVersion {AnotherViewer.Core.Updates.AppVersion.Current}\n\nThis application helps view and analyze TSM auction data.", "About",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }

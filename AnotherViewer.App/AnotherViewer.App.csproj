@@ -10,8 +10,6 @@
     <AssemblyDescription>A WPF application for viewing Trade Skill Master auction data</AssemblyDescription>
     <AssemblyCompany>TradeSkillMaster</AssemblyCompany>
     <AssemblyCopyright>Copyright © 2024</AssemblyCopyright>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
   </PropertyGroup>
 
   <ItemGroup>
