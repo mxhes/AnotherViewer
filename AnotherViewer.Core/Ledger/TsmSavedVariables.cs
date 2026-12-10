@@ -20,7 +20,8 @@ namespace AnotherViewer.Core.Ledger
 
     public sealed record TsmSavedData(IReadOnlyList<LedgerRecord> Records, IReadOnlyList<TsmCharacter> Characters,
         long WarbankMoney, IReadOnlyDictionary<string, int> WarbankInventory,
-        IReadOnlyList<(long Minute, long Copper)> WarbankGoldLog, int SkippedEntries);
+        IReadOnlyList<(long Minute, long Copper)> WarbankGoldLog, int SkippedEntries,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<int, IReadOnlySet<string>>> KnownRecipes);
 
     /// <summary>
     /// Read-only reader for TSM's <c>TradeSkillMaster.lua</c> SavedVariables file. A small scanner (no Lua
@@ -104,6 +105,7 @@ namespace AnotherViewer.Core.Ledger
             IReadOnlyDictionary<string, int> warbankInventory = new Dictionary<string, int>();
             IReadOnlyList<(long, long)> warbankGold = Array.Empty<(long, long)>();
             int skipped = 0;
+            var known = new Dictionary<string, IReadOnlyDictionary<int, IReadOnlySet<string>>>(StringComparer.Ordinal);
 
             if (!string.IsNullOrEmpty(content))
             {
@@ -149,6 +151,11 @@ namespace AnotherViewer.Core.Ledger
                             else if (InventoryKeys.TryGetValue(field, out var location) && value.Kind == LuaKind.Table)
                                 c.Inventory[location] = ReadQuantities(value.Text, ref skipped);
                         }
+                        else if (scope == "f")
+                        {
+                            if (field == "crafts" && value.Kind == LuaKind.Table)
+                                known[name] = ReadCrafts(value.Text, ref skipped);
+                        }
                         else if (scope == "g")
                         {
                             if (field == "warbankMoney")
@@ -165,7 +172,7 @@ namespace AnotherViewer.Core.Ledger
             var chars = characters.Values
                 .Select(c => new TsmCharacter(c.Name, c.Faction, c.Realm, c.Money, c.GoldLog, c.Inventory))
                 .ToList();
-            return new TsmSavedData(records, chars, warbankMoney, warbankInventory, warbankGold, skipped);
+            return new TsmSavedData(records, chars, warbankMoney, warbankInventory, warbankGold, skipped, known);
         }
 
         private static bool TryParseCharacterKey(string key, out string name, out string faction, out string realm)
@@ -238,6 +245,33 @@ namespace AnotherViewer.Core.Ledger
                     skipped++;
             }
             return list;
+        }
+
+        // ["c:<spellId>"] = { ..., ["players"] = { ["Name"] = true, }, }
+        private static Dictionary<int, IReadOnlySet<string>> ReadCrafts(string tableSource, ref int skipped)
+        {
+            var result = new Dictionary<int, IReadOnlySet<string>>();
+            var scan = new LuaScanner(tableSource, tableSource.IndexOf('{') + 1);
+            while (scan.NextEntry(out var key, out var value, ref skipped))
+            {
+                if (value.Kind != LuaKind.Table || !key.StartsWith("c:", StringComparison.Ordinal)
+                    || !int.TryParse(key.AsSpan(2), NumberStyles.None, CultureInfo.InvariantCulture, out int spell))
+                    continue;
+                var players = new HashSet<string>(StringComparer.Ordinal);
+                var inner = new LuaScanner(value.Text, value.Text.IndexOf('{') + 1);
+                int ignored = 0;
+                while (inner.NextEntry(out var field, out var fieldValue, ref ignored))
+                {
+                    if (field != "players" || fieldValue.Kind != LuaKind.Table)
+                        continue;
+                    var names = new LuaScanner(fieldValue.Text, fieldValue.Text.IndexOf('{') + 1);
+                    while (names.NextEntry(out var name, out var flag, ref ignored))
+                        if (flag.Kind == LuaKind.Bool && flag.Text == "true")
+                            players.Add(name);
+                }
+                result[spell] = players;
+            }
+            return result;
         }
 
         private static Dictionary<string, int> ReadQuantities(string tableSource, ref int skipped)

@@ -133,6 +133,16 @@ namespace AnotherViewer.Core
         [System.Text.Json.Serialization.JsonConverter(typeof(LenientStringConverter))]
         public string Theme { get; set; } = "System";
 
+        /// <summary>Crafting tab: use the cheaper of buying and crafting for each material (recursively).</summary>
+        public bool CraftIntermediates { get; set; } = true;
+
+        /// <summary>Crafting tab: only show recipes a character of the selected realm and faction knows (needs TSM's file).</summary>
+        public bool OnlyKnownRecipes { get; set; } = false;
+
+        /// <summary>The Crafting tab's shopping list: recipes and how many times each is crafted.</summary>
+        [System.Text.Json.Serialization.JsonConverter(typeof(LenientShoppingListConverter))]
+        public System.Collections.Generic.List<ShoppingEntry> ShoppingList { get; set; } = new();
+
         /// <summary>
         /// The user's saved Analysis views. Kept as raw JSON so that one damaged entry cannot make the whole
         /// settings file fail to load (see <see cref="ViewModels.SettingsAnalysisViewStore"/>).
@@ -160,5 +170,44 @@ namespace AnotherViewer.Core
         /// Already thinned data cannot be restored.
         /// </summary>
         public bool KeepFullHistory { get; set; } = false;
+    }
+
+    /// <summary>A recipe on the shopping list and how many times it is crafted.</summary>
+    public sealed record ShoppingEntry(int SpellId, int Crafts);
+
+    /// <summary>Reads the shopping list leniently: entries that are not {SpellId, Crafts} with positive numbers are dropped.</summary>
+    public sealed class LenientShoppingListConverter : System.Text.Json.Serialization.JsonConverter<System.Collections.Generic.List<ShoppingEntry>>
+    {
+        public override System.Collections.Generic.List<ShoppingEntry> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            var list = new System.Collections.Generic.List<ShoppingEntry>();
+            if (reader.TokenType != JsonTokenType.StartArray)
+            {
+                reader.Skip();
+                return list;
+            }
+            using var doc = JsonDocument.ParseValue(ref reader);
+            foreach (var item in doc.RootElement.EnumerateArray())
+            {
+                if (item.ValueKind == JsonValueKind.Object
+                    && item.TryGetProperty("SpellId", out var spell) && spell.TryGetInt32(out int spellId)
+                    && item.TryGetProperty("Crafts", out var crafts) && crafts.TryGetInt32(out int n) && n > 0)
+                    list.Add(new ShoppingEntry(spellId, n));
+            }
+            return list;
+        }
+
+        public override void Write(Utf8JsonWriter writer, System.Collections.Generic.List<ShoppingEntry> value, JsonSerializerOptions options)
+        {
+            writer.WriteStartArray();
+            foreach (var e in value)
+            {
+                writer.WriteStartObject();
+                writer.WriteNumber("SpellId", e.SpellId);
+                writer.WriteNumber("Crafts", e.Crafts);
+                writer.WriteEndObject();
+            }
+            writer.WriteEndArray();
+        }
     }
 }
