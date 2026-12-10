@@ -944,6 +944,9 @@
                                         <CheckBox Content="Show min / mean / max" VerticalAlignment="Center" Margin="20,0,0,0"
                                                   ToolTip="Dotted lines per series for the lowest, average and highest value of the shown range"
                                                   IsChecked="{Binding Detail.ShowBands}"/>
+                                        <CheckBox Content="Typical range" VerticalAlignment="Center" Margin="20,0,0,0"
+                                                  ToolTip="Shaded band per series: rolling median ± 1 standard deviation (24 h window, 7 days for the longer ranges)"
+                                                  IsChecked="{Binding Detail.ShowTypicalRange}"/>
                                         <TextBlock x:Name="HistoryMessageTextBlock" Text="{Binding Detail.ChartMessage}" VerticalAlignment="Center"
                                                    Margin="20,0,0,0" Foreground="{DynamicResource WarnTextBrush}" FontWeight="Bold"/>
                                     </WrapPanel>

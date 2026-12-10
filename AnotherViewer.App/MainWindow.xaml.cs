@@ -193,7 +193,7 @@ namespace AnotherViewer.App
         private void RedrawPlot()
         {
             var d = _vm.Detail;
-            HistoryPlot.Model = HistoryPlotBuilder.Build(d.ChartSeries, d.ChartTitle, d.SelectedTimeframe, d.ShowBands);
+            HistoryPlot.Model = HistoryPlotBuilder.Build(d.ChartSeries, d.ChartTitle, d.SelectedTimeframe, d.ShowBands, d.ShowTypicalRange, d.Forecast);
         }
 
         private void RedrawWealthPlot() =>

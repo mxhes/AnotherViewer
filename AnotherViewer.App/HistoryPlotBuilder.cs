@@ -21,7 +21,8 @@ namespace AnotherViewer.App
             OxyColor.FromRgb(0x44, 0x77, 0x33)
         };
 
-        public static PlotModel? Build(IReadOnlyList<ChartSeries> series, string title, HistoryTimeframe timeframe, bool showBands = false)
+        public static PlotModel? Build(IReadOnlyList<ChartSeries> series, string title, HistoryTimeframe timeframe, bool showBands = false,
+            bool showTypicalRange = false, ForecastLine? forecast = null)
         {
             if (series.Count == 0)
                 return null;
@@ -73,6 +74,7 @@ namespace AnotherViewer.App
                     TextColor = text, TitleColor = text, TicklineColor = text, AxislineColor = text
                 });
 
+            OxyColor? minBuyoutColor = null;
             for (int i = 0; i < series.Count; i++)
             {
                 var s = series[i];
@@ -92,13 +94,82 @@ namespace AnotherViewer.App
                 };
                 line.Points.AddRange(s.Points.Select(p => new DataPoint(
                     DateTimeAxis.ToDouble(DateTimeOffset.FromUnixTimeSeconds((long)p.UnixSeconds).LocalDateTime), p.Value)));
+                if (showTypicalRange)
+                    AddTypicalRange(model, s, RollingRange.WindowFor(timeframe), color, line.YAxisKey);
                 model.Series.Add(line);
+                if (s.Field == "minBuyout" && s.Axis == ChartAxis.Gold)
+                    minBuyoutColor = color;
 
                 if (showBands && ChartBands.For(s) is { } bands)
                     foreach (var (label, value) in new[] { ("min", bands.Min), ("mean", bands.Mean), ("max", bands.Max) })
                         model.Series.Add(BandLine(s.Title, label, value, bands, color, line.YAxisKey));
             }
+
+            if (forecast != null && minBuyoutColor is { } forecastColor)
+            {
+                var dashed = new LineSeries
+                {
+                    Title = forecast.Label,
+                    Color = forecastColor,
+                    StrokeThickness = 2,
+                    LineStyle = LineStyle.Dash,
+                    MarkerType = MarkerType.Diamond,
+                    MarkerSize = 4,
+                    MarkerFill = forecastColor,
+                    YAxisKey = "primary",
+                    TrackerFormatString = "{0}\n{2:MM-dd HH:mm}\n{4:0.####}"
+                };
+                dashed.Points.Add(new DataPoint(ToAxis(forecast.FromUnixSeconds), forecast.FromValue));
+                dashed.Points.Add(new DataPoint(ToAxis(forecast.ToUnixSeconds), forecast.ToValue));
+                model.Series.Add(dashed);
+            }
             return model;
+        }
+
+        // Rolling median ± 1 sd as a faint band (one area per unbroken run, so gaps stay empty) plus a thin median line
+        private static void AddTypicalRange(PlotModel model, ChartSeries s, TimeSpan window, OxyColor color, string yAxisKey)
+        {
+            var range = RollingRange.For(s, window);
+            var fill = OxyColor.FromAColor(51, color);   // ~20% opacity
+            var median = new LineSeries
+            {
+                Title = $"{s.Title} median",
+                RenderInLegend = false,
+                Color = OxyColor.FromAColor(150, color),
+                StrokeThickness = 1,
+                LineStyle = LineStyle.Solid,
+                YAxisKey = yAxisKey,
+                TrackerFormatString = "{0}\n{2:MM-dd HH:mm}\n{4:0.####}"
+            };
+            AreaSeries? area = null;
+            foreach (var p in range)
+            {
+                if (p == null)
+                {
+                    area = null;
+                    median.Points.Add(DataPoint.Undefined);
+                    continue;
+                }
+                if (area == null)
+                {
+                    area = new AreaSeries
+                    {
+                        Title = $"{s.Title} typical range",
+                        RenderInLegend = false,
+                        Fill = fill,
+                        Color = OxyColors.Transparent,
+                        Color2 = OxyColors.Transparent,
+                        YAxisKey = yAxisKey,
+                        TrackerFormatString = "{0}\n{2:MM-dd HH:mm}\n{4:0.####}"
+                    };
+                    model.Series.Add(area);
+                }
+                double x = ToAxis(p.UnixSeconds);
+                area.Points.Add(new DataPoint(x, p.High));
+                area.Points2.Add(new DataPoint(x, p.Low));
+                median.Points.Add(new DataPoint(x, p.Median));
+            }
+            model.Series.Add(median);
         }
 
         // A thin dotted horizontal line over the shown range; not in the legend, named in the hover tracker

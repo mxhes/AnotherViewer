@@ -6,7 +6,7 @@ A WPF application for viewing Trade Skill Master auction data.
 
 - View auction item data from TSM's AppData.lua files; search by name or item ID, sort by any column, export to CSV
 - Gold/silver/copper price formatting, item names, quality colours, class filter and vendor price
-- **History:** every load is saved, with a price chart per item (optional min / mean / max lines per series); a background collector keeps recording while the viewer is closed
+- **History:** every load is saved, with a price chart per item (optional min / mean / max lines per series, optional *Typical range* band); a background collector keeps recording while the viewer is closed
 - **Analysis:** deal %, flip profit, vendor flips, disenchant value, profit/day, trust flags, trend and z-score indicators
 - **Ledger:** what you actually sold and bought per item, and your net worth over time, from TSM's own accounting data
 - **Watchlist and alerts:** price rules and a deal scan, recorded by the collector and shown as in-app alerts and Windows toasts
@@ -103,6 +103,8 @@ dotnet run --project AnotherViewer.Research -- score --top 15      # what the vi
 ```
 
 When that file exists, the Analysis tab gets a **Model %** column: the predicted return after the model's horizon (after the 5% cut), computed for the newest snapshot. It is sorted and hidden like any other column, and the line under the table says when the model was trained. Items the model was not trained on (thin or very cheap markets) get no score. Retrain now and then (the viewer notices a new or deleted file within a minute); a model trained on less than two weeks of history is a guess. Delete the file to switch the column off.
+
+**Chart range and forecast:** in an item's details, **Typical range** shades, per line, the rolling median ± 1 standard deviation (24 hours back for the 24 h and 7 d ranges, 7 days back for the longer ones; no band where fewer than 4 points fall in the window). With a model, an item opened from a row that has a Model % also gets a dashed line from its newest minimum buyout to the predicted price after the horizon, labelled e.g. `Model: 1g 20s 0c in 24h (+14%, a guess)`. The price is the newest minimum buyout × (1 + Model %) ÷ 0.95, so it is what the model expects the item to sell for, not a promise. It is hidden when the item has no score, when *Index to 100* is on, or when the newest point is older than the horizon.
 
 **Limits to keep in mind:** the label assumes you could buy at the snapshot's minimum buyout, but cheap listings are often sniped within minutes of a scan, so deal-based strategies look better than they would be in practice. Items with no listing at the horizon are left out, and a few days of hourly data say very little: wait for weeks of history (see *Keep full history*).
 
