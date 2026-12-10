@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using AnotherViewer.Core.Alerts;
+using AnotherViewer.Core.Ledger;
 using AnotherViewer.Core.Models;
 
 namespace AnotherViewer.Core.ViewModels
@@ -55,6 +56,7 @@ namespace AnotherViewer.Core.ViewModels
 
         private readonly SettingsManager _settings;
         private readonly RuleRunner? _rules;
+        private readonly LedgerSync? _ledger;
         private string? _evaluatedSignature;
         private DateTime _loadedWriteTime;
 
@@ -76,6 +78,7 @@ namespace AnotherViewer.Core.ViewModels
             Watchlist = new WatchlistViewModel(store, logger);
             Alerts = new AlertsViewModel(store, logger);
             _rules = store == null ? null : new RuleRunner(store, logger);
+            _ledger = store == null ? null : new LedgerSync(store, _settings, logger);
             Updates = updates;
             CopyItemNameCommand = new RelayCommand<ItemRow>(
                 item => { var row = item ?? _selectedItem; if (row != null) _shell.CopyText(row.Name); },
@@ -303,6 +306,7 @@ namespace AnotherViewer.Core.ViewModels
                 RefreshAnalysis();
                 Watchlist.Reload((scope, key) => _all.FirstOrDefault(i => i.Scope == scope && i.ItemKey == key)?.Name);
                 await EvaluateAlertsWithoutCollectorAsync();
+                await ImportLedgerWithoutCollectorAsync();
                 Alerts.Refresh();
 
                 if (previous.ItemKey != null)
@@ -365,6 +369,15 @@ namespace AnotherViewer.Core.ViewModels
             var alerts = await Task.Run(() => _rules.Run(datasets, rows));
             if (alerts.Count > 0)
                 _logger?.LogInformation("No collector running: the viewer raised {Count} alerts", alerts.Count);
+        }
+
+        /// <summary>The collector imports the TSM ledger whenever the file changes; without one the viewer does it on load.</summary>
+        private async Task ImportLedgerWithoutCollectorAsync()
+        {
+            if (_ledger == null || _collectorProbe.IsRunning())
+                return;
+            var appData = _currentFilePath;
+            await Task.Run(() => _ledger.ImportIfChanged(appData));
         }
 
         /// <summary>
