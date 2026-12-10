@@ -8,7 +8,7 @@ using AnotherViewer.Core.Models;
 namespace AnotherViewer.Core
 {
     /// <summary>
-    /// Item metadata from a compact "id,quality,class,subclass,sellprice" CSV (written by the item-data download).
+    /// Item metadata from a compact "id,quality,class,subclass,sellprice[,itemlevel]" CSV (written by the item-data download).
     /// Unreadable files and malformed rows are skipped; the provider keeps whatever it could read.
     /// </summary>
     public sealed class CsvItemMetaProvider : IItemMetaProvider
@@ -38,7 +38,8 @@ namespace AnotherViewer.Core
                         !int.TryParse(f[3].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int sub) ||
                         !long.TryParse(f[4].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out long price))
                         continue;
-                    _byId[id] = new ItemMeta(quality, cls, sub, price);
+                    int ilvl = f.Count > 5 && int.TryParse(f[5].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int l) && l > 0 ? l : 0;
+                    _byId[id] = new ItemMeta(quality, cls, sub, price, ilvl);
                 }
             }
             catch

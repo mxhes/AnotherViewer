@@ -259,8 +259,8 @@ namespace AnotherViewer.Core
             ConvertTables(source, destination, null, null).Names;
 
         /// <summary>
-        /// Converts a wago.tools ItemSparse table to "id,quality,class,subclass,sellprice". Items missing from
-        /// <paramref name="classes"/> get class/subclass -1; a missing OverallQualityID or SellPrice column gives 0.
+        /// Converts a wago.tools ItemSparse table to "id,quality,class,subclass,sellprice,itemlevel". Items missing from
+        /// <paramref name="classes"/> get class/subclass -1; a missing OverallQualityID, SellPrice or ItemLevel column gives 0.
         /// Returns the number of rows written. Throws <see cref="InvalidDataException"/> if the ID column is missing.
         /// </summary>
         public static int ConvertToMetaCsv(TextReader itemSparse, IReadOnlyDictionary<int, (int Class, int Subclass)> classes, TextWriter destination) =>
@@ -270,13 +270,13 @@ namespace AnotherViewer.Core
             IReadOnlyDictionary<int, (int Class, int Subclass)>? classes)
         {
             var inv = System.Globalization.CultureInfo.InvariantCulture;
-            int idCol = -1, nameCol = -1, qualityCol = -1, priceCol = -1, nameCount = 0, metaCount = 0;
+            int idCol = -1, nameCol = -1, qualityCol = -1, priceCol = -1, levelCol = -1, nameCount = 0, metaCount = 0;
             var seenNames = new HashSet<int>();
             var seenMeta = new HashSet<int>();
             bool first = true;
 
             names?.Write("id,name\n");
-            meta?.Write("id,quality,class,subclass,sellprice\n");
+            meta?.Write("id,quality,class,subclass,sellprice,itemlevel\n");
             foreach (var fields in CsvRecordReader.Read(source))
             {
                 if (first)
@@ -287,6 +287,7 @@ namespace AnotherViewer.Core
                     if (nameCol < 0) nameCol = IndexOf(fields, "Name_lang");
                     qualityCol = IndexOf(fields, "OverallQualityID");
                     priceCol = IndexOf(fields, "SellPrice");
+                    levelCol = IndexOf(fields, "ItemLevel");
                     if (idCol < 0 || (names != null && nameCol < 0))
                         throw new InvalidDataException("The table has no ID/Display_lang columns; the format may have changed.");
                     continue;
@@ -314,8 +315,9 @@ namespace AnotherViewer.Core
                 {
                     int quality = qualityCol >= 0 && fields.Count > qualityCol && int.TryParse(fields[qualityCol].Trim(), out int q) ? q : 0;
                     long price = priceCol >= 0 && fields.Count > priceCol && long.TryParse(fields[priceCol].Trim(), out long p) ? p : 0;
+                    int level = levelCol >= 0 && fields.Count > levelCol && int.TryParse(fields[levelCol].Trim(), out int lv) && lv > 0 ? lv : 0;
                     var (cls, sub) = classes != null && classes.TryGetValue(id, out var c) ? c : (-1, -1);
-                    meta.Write($"{id.ToString(inv)},{quality.ToString(inv)},{cls.ToString(inv)},{sub.ToString(inv)},{price.ToString(inv)}\n");
+                    meta.Write($"{id.ToString(inv)},{quality.ToString(inv)},{cls.ToString(inv)},{sub.ToString(inv)},{price.ToString(inv)},{level.ToString(inv)}\n");
                     metaCount++;
                 }
             }
