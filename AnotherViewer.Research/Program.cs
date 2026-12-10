@@ -6,7 +6,7 @@ namespace AnotherViewer.Research
 {
     /// <summary>
     /// Offline tools for the price history: info, export (training CSV) and backtest.
-    /// Usage: AnotherViewer.Research info|export|backtest [--db file] [--realm scope] [--region scope]
+    /// Usage: AnotherViewer.Research info|export|backtest|train|score [--db file] [--realm scope] [--region scope]
     ///        [--horizon hours] [--step hours] [--out file.csv] [--top n] [--test-fraction f] [--min-sold n] [--lightgbm false]
     /// Reads the database only; run it on a copy if you want to be sure nothing is touched.
     /// </summary>
@@ -16,7 +16,7 @@ namespace AnotherViewer.Research
         {
             if (args.Length == 0 || args[0] is "-h" or "--help")
             {
-                Console.WriteLine("usage: AnotherViewer.Research info|export|backtest [--db file] [--realm scope] [--region scope]");
+                Console.WriteLine("usage: AnotherViewer.Research info|export|backtest|train|score [--db file] [--realm scope] [--region scope]");
                 Console.WriteLine("       [--horizon 24] [--step 1] [--out training.csv] [--top 20] [--test-fraction 0.3] [--min-sold 1] [--lightgbm false]");
                 return args.Length == 0 ? 1 : 0;
             }
@@ -37,6 +37,8 @@ namespace AnotherViewer.Research
                         return 0;
                     case "export":
                     case "backtest":
+                    case "train":
+                    case "score":
                         return Run(args[0], store, series, opt);
                     default:
                         Console.Error.WriteLine($"Unknown command '{args[0]}'");
@@ -57,6 +59,9 @@ namespace AnotherViewer.Research
             var options = new TrainingOptions(
                 HorizonHours: Int(opt, "horizon", 24), StepHours: Int(opt, "step", 1));
 
+            if (command == "score")
+                return Score(store, realm, region, opt);
+
             Console.Error.WriteLine($"Realm scope: {realm}; region scope: {region ?? "(none)"}; horizon {options.HorizonHours}h, step {options.StepHours}h");
             var examples = TrainingDataBuilder.Build(store, realm, region, options);
             int labeled = examples.Count(e => e.HasLabel);
@@ -71,6 +76,9 @@ namespace AnotherViewer.Research
                 Console.WriteLine($"Wrote {examples.Count} rows to {Path.GetFullPath(path)}");
                 return 0;
             }
+
+            if (command == "train")
+                return Train(examples, options, opt);
 
             var bt = new BacktestOptions(
                 TopK: Int(opt, "top", 20),
@@ -94,6 +102,54 @@ namespace AnotherViewer.Research
                         Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {feature,-18}{importance * 100,5:0.0}%"));
                 }
             }
+            return 0;
+        }
+
+        /// <summary>Prints the model's best-scored items for the newest snapshot (what the viewer's Model % column shows).</summary>
+        private static int Score(HistoryStore store, string realm, string? region, Dictionary<string, string> opt)
+        {
+            string path = opt.GetValueOrDefault("model") ?? ModelScorer.DefaultModelPath;
+            var model = TreeModel.TryLoad(path, out var problem);
+            if (model == null) { Console.Error.WriteLine($"Cannot use {path}: {problem}"); return 3; }
+
+            var rows = TrainingDataBuilder.BuildLatest(store, realm, region).Where(model.Covers).ToList();
+            int top = Int(opt, "top", 15);
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"{rows.Count} items scored for the newest snapshot; predicted return after {model.HorizonHours}h:"));
+            foreach (var e in rows.Select(r => (r, p: model.Predict(r.Features))).OrderByDescending(x => x.p).Take(top))
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"  {e.r.ItemKey,-12}{e.p * 100,7:+0.0;-0.0}%   buyout {e.r.BuyoutCopper / 10000.0:0.00}g   deal {e.r.Feature(TrainingFeatures.DealMarket) * 100:0}%"));
+            return 0;
+        }
+
+        /// <summary>Trains on every row with a known outcome and writes the model file the viewer reads.</summary>
+        private static int Train(List<TrainingExample> examples, TrainingOptions options, Dictionary<string, string> opt)
+        {
+            var bt = new BacktestOptions(
+                EmbargoHours: options.HorizonHours,
+                MinSoldPerDay: double.Parse(opt.GetValueOrDefault("min-sold") ?? "1", CultureInfo.InvariantCulture));
+            var labeled = examples.Where(e => e.HasLabel).ToList();
+            int snapshots = labeled.Select(e => e.Time).Distinct().Count();
+            double days = snapshots == 0 ? 0 : (labeled.Max(e => e.Time) - labeled.Min(e => e.Time)) / 86400.0;
+
+            var gbm = new LightGbmStrategy(bt);
+            gbm.Fit(labeled);
+            var model = gbm.ExportModel(options.HorizonHours, snapshots);
+            if (model == null)
+            {
+                Console.Error.WriteLine($"Not enough data to train: {labeled.Count(e => BacktestRunner.Eligible(e, bt))} eligible rows with an outcome (needs about 500), {snapshots} snapshots with an outcome.");
+                return 3;
+            }
+
+            string path = opt.GetValueOrDefault("out") ?? ModelScorer.DefaultModelPath;
+            model.Save(path);
+            Console.WriteLine($"Model written to {Path.GetFullPath(path)}");
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"{model.Trees.Count} trees, trained on {gbm.TrainedRows} rows from {snapshots} snapshots spanning {days:0.0} days; predicts the return after {options.HorizonHours}h."));
+            foreach (var (feature, importance) in gbm.Importances.Take(5))
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {feature,-18}{importance * 100,5:0.0}%"));
+            if (days < 14)
+                Console.WriteLine("Warning: less than two weeks of history. The scores are only a guess until the backtest shows the model beating the simple rules.");
             return 0;
         }
 

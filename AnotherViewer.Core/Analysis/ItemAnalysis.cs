@@ -24,8 +24,12 @@ namespace AnotherViewer.Core.Analysis
         double? RegionGapPercent,
         PriceStats? Stats,
         double? ProfitPerDay = null,
-        AnalysisFlags Flags = AnalysisFlags.None)
+        AnalysisFlags Flags = AnalysisFlags.None,
+        double? ModelReturn = null)
     {
+        /// <summary>The saved model's predicted return in percent (after the AH cut, over the model's horizon); null without a model or score.</summary>
+        public double? ModelReturnPercent => ModelReturn * 100;
+
         public string Name => Item.Name;
         public string ItemKey => Item.ItemKey;
         /// <summary>Profit/day rounded to whole copper, for display (the price converter formats integers).</summary>

@@ -90,6 +90,45 @@ namespace AnotherViewer.Research
             Importances = ReadImportances(model.Model);
         }
 
+        /// <summary>The trained trees as a file model the viewer can evaluate; null until <see cref="Fit"/> has trained one.</summary>
+        public TreeModel? ExportModel(int horizonHours, int trainedSnapshots)
+        {
+            if (_model is not RegressionPredictionTransformer<LightGbmRegressionModelParameters> transformer)
+                return null;
+            var ensemble = transformer.Model.TrainedTreeEnsemble;
+            var model = new TreeModel
+            {
+                FeatureNames = TrainingFeatures.Names.ToArray(),
+                HorizonHours = horizonHours,
+                TrainedUtc = DateTime.UtcNow,
+                TrainedRows = TrainedRows,
+                TrainedSnapshots = trainedSnapshots,
+                ReturnCap = _backtest.ReturnCap,
+                MinSoldPerDay = _backtest.MinSoldPerDay,
+                MinAuctions = _backtest.MinAuctions,
+                MinBuyoutCopper = _backtest.MinBuyoutCopper,
+                Bias = ensemble.Bias,
+            };
+            for (int i = 0; i < ensemble.Trees.Count; i++)
+            {
+                var t = ensemble.Trees[i];
+                model.Trees.Add(new TreeModel.Tree
+                {
+                    Feature = t.NumericalSplitFeatureIndexes.ToArray(),
+                    Threshold = t.NumericalSplitThresholds.ToArray(),
+                    Left = t.LeftChild.ToArray(),
+                    Right = t.RightChild.ToArray(),
+                    Leaf = t.LeafValues.ToArray(),
+                    Weight = ensemble.TreeWeights[i],
+                });
+            }
+            return model;
+        }
+
+        /// <summary>The same prediction the saved model gives, straight from the trained transformer (for checking the export).</summary>
+        public double? PredictDirect(TrainingExample example) =>
+            _engine == null ? null : _engine.Predict(ToRow(example, 0)).Score;
+
         public double? Score(TrainingExample example)
         {
             if (_engine == null || !BacktestRunner.Eligible(example, _backtest))
@@ -100,8 +139,10 @@ namespace AnotherViewer.Research
         private IDataView ToData(List<TrainingExample> rows) =>
             _ml.Data.LoadFromEnumerable(rows.Select(e => ToRow(e, (float)Math.Min(e.NetReturn!.Value, _backtest.ReturnCap))));
 
+        // An unknown feature becomes a fixed low value instead of NaN, so the saved model (which has no special missing-value
+        // rule) walks its trees exactly as the trained one did.
         private static Row ToRow(TrainingExample e, float label) =>
-            new() { Features = e.Features.Select(v => (float)v).ToArray(), Label = label };
+            new() { Features = e.Features.Select(v => double.IsNaN(v) ? TreeModel.MissingValueDefault : (float)v).ToArray(), Label = label };
 
         private static IReadOnlyList<(string, double)> ReadImportances(LightGbmRegressionModelParameters model)
         {

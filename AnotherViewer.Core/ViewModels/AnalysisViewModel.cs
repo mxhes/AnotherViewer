@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using AnotherViewer.Core.Analysis;
+using AnotherViewer.Core.Training;
 using AnotherViewer.Core.Models;
 
 namespace AnotherViewer.Core.ViewModels
@@ -24,6 +25,7 @@ namespace AnotherViewer.Core.ViewModels
             ["DealPercent"] = a => a.DealPercent,
             ["FlipProfit"] = a => a.FlipProfit,
             ["ProfitPerDay"] = a => a.ProfitPerDay,
+            ["ModelReturn"] = a => a.ModelReturn,
             ["FlipMarginPercent"] = a => a.FlipMarginPercent,
             ["RegionGapPercent"] = a => a.RegionGapPercent,
             ["SoldPerDay"] = a => a.SoldPerDay,
@@ -36,6 +38,11 @@ namespace AnotherViewer.Core.ViewModels
         };
 
         private readonly HistoryStore? _store;
+        private readonly string _modelPath;
+        private TreeModel? _model;
+        private DateTime _modelStamp;
+        private bool _hasModel;
+        private string _modelInfo = string.Empty;
         private readonly ILogger? _logger;
         private readonly Func<DateTimeOffset> _clock;
         private List<ItemAnalysis> _all = new();
@@ -64,9 +71,10 @@ namespace AnotherViewer.Core.ViewModels
         private AnalysisView _selectedView;
 
         public AnalysisViewModel(HistoryStore? store, ILogger? logger = null, Func<DateTimeOffset>? clock = null,
-            IAnalysisViewStore? viewStore = null, IUserDialogs? dialogs = null)
+            IAnalysisViewStore? viewStore = null, IUserDialogs? dialogs = null, string? modelPath = null)
         {
             _store = store;
+            _modelPath = modelPath ?? ModelScorer.DefaultModelPath;
             _logger = logger;
             _clock = clock ?? (() => DateTimeOffset.UtcNow);
             _searchDebounce = new Debouncer(TimeSpan.FromMilliseconds(200), ApplyFilter);
@@ -113,6 +121,11 @@ namespace AnotherViewer.Core.ViewModels
 
         public IReadOnlyList<ColumnChoice> ColumnChoices { get; }
         public IReadOnlySet<string> HiddenColumns => _hidden;
+
+        /// <summary>True when a saved model was found and used for the "Model %" column.</summary>
+        public bool HasModel { get => _hasModel; private set => SetProperty(ref _hasModel, value); }
+        /// <summary>One line about the model (horizon, age, data it was trained on), or why there is none.</summary>
+        public string ModelInfo { get => _modelInfo; private set => SetProperty(ref _modelInfo, value); }
         public event EventHandler? ColumnsChanged;
 
         public IRelayCommand SaveViewAsCommand { get; }
@@ -264,6 +277,64 @@ namespace AnotherViewer.Core.ViewModels
         }
         public string SearchText { get => _searchText; set { if (SetProperty(ref _searchText, value ?? string.Empty)) _searchDebounce.Trigger(); } }
 
+        /// <summary>
+        /// Adds the saved model's predicted return to each item it covers. Without a model file, or when the file cannot
+        /// be used, the rows are returned as they are and <see cref="ModelInfo"/> says why. Runs off the UI thread.
+        /// </summary>
+        private (List<ItemAnalysis> rows, bool hasModel, string info) ApplyModel(List<ItemAnalysis> rows, IReadOnlyList<ItemRow> items, string? scope)
+        {
+            var model = LoadModel(out var problem);
+            if (model == null || _store == null || string.IsNullOrEmpty(scope))
+                return (rows, false, problem ?? string.Empty);
+
+            Dictionary<string, double> scores;
+            try
+            {
+                var regionScope = items.Select(i => i.FieldScopes.GetValueOrDefault("regionMarketValue"))
+                                       .FirstOrDefault(s => !string.IsNullOrEmpty(s));
+                scores = ModelScorer.ScoreLatest(_store, scope, regionScope, model);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(ex, "Scoring with the model failed");
+                return (rows, false, "model scoring failed: " + ex.Message);
+            }
+
+            var days = model.TrainedSnapshots > 0 ? $", {model.TrainedSnapshots} snapshots" : string.Empty;
+            var info = $"Model %: predicted return after {model.HorizonHours}h (after the 5% cut), trained {model.TrainedUtc.ToLocalTime():yyyy-MM-dd} on {model.TrainedRows} rows{days}. A guess, not a promise.";
+            return (rows.Select(r => scores.TryGetValue(r.ItemKey, out var m) ? r with { ModelReturn = m } : r).ToList(), true, info);
+        }
+
+        /// <summary>The saved model, re-read only when the file changed; null with a reason when there is none to use.</summary>
+        private TreeModel? LoadModel(out string? problem)
+        {
+            problem = null;
+            try
+            {
+                if (!System.IO.File.Exists(_modelPath))
+                {
+                    _model = null;
+                    return null;   // no model is the normal case: say nothing
+                }
+                var stamp = System.IO.File.GetLastWriteTimeUtc(_modelPath);
+                if (_model != null && stamp == _modelStamp)
+                    return _model;
+                _model = TreeModel.TryLoad(_modelPath, out problem);
+                _modelStamp = stamp;
+                if (_model == null && problem != null)
+                {
+                    _logger?.LogWarning("Model file not used: {Problem}", problem);
+                    problem = "model file not used: " + problem;
+                }
+                return _model;
+            }
+            catch (Exception ex)
+            {
+                problem = "model file not used: " + ex.Message;
+                return null;
+            }
+        }
+
         /// <summary>Recomputes the indicators for the given realm's items off the UI thread.</summary>
         public async Task UpdateAsync(IReadOnlyList<ItemRow> items, string? scope)
         {
@@ -272,9 +343,20 @@ namespace AnotherViewer.Core.ViewModels
             try
             {
                 var now = _clock();
-                var analysed = await Task.Run(() => AnalysisEngine.Analyze(items, scope ?? string.Empty, _store, now));
+                var (analysed, hasModel, modelInfo) = await Task.Run(() =>
+                {
+                    var rows = AnalysisEngine.Analyze(items, scope ?? string.Empty, _store, now);
+                    return ApplyModel(rows, items, scope);
+                });
                 if (version != _version)
                     return;   // a newer request superseded this one
+
+                ModelInfo = modelInfo;
+                if (HasModel != hasModel)
+                {
+                    HasModel = hasModel;
+                    ColumnsChanged?.Invoke(this, EventArgs.Empty);   // on the UI thread: the grid shows or hides the Model column
+                }
 
                 _all = analysed;
                 var choices = ClassChoice.Build(analysed.Select(a => a.ClassId));

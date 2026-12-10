@@ -106,7 +106,9 @@ namespace AnotherViewer.App
             {
                 // By header, not SortMemberPath: WPF fills that in from the binding for columns that declare none (Flags)
                 var id = AnalysisColumns.IdForHeader(column.Header as string);
-                column.Visibility = id != null && _vm.Analysis.HiddenColumns.Contains(id)
+                // The Model column only exists while a saved model is in use
+                bool noModel = id == "ModelReturn" && !_vm.Analysis.HasModel;
+                column.Visibility = noModel || (id != null && _vm.Analysis.HiddenColumns.Contains(id))
                     ? Visibility.Collapsed
                     : Visibility.Visible;
             }

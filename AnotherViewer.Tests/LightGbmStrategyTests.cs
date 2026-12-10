@@ -74,5 +74,76 @@ namespace AnotherViewer.Tests
             Assert.Null(gbm.Score(illiquid));
             Assert.NotNull(gbm.Score(data[0]));
         }
+
+        private static List<TrainingExample> WithMissingValues(List<TrainingExample> data)
+        {
+            // Every 4th row has no z-score, every 5th no deal: the export must treat unknowns like the trained model does
+            for (int i = 0; i < data.Count; i++)
+            {
+                if (i % 4 == 0) data[i].Features[TrainingFeatures.Z24h] = double.NaN;
+                if (i % 5 == 0) data[i].Features[TrainingFeatures.DealMarket] = double.NaN;
+            }
+            return data;
+        }
+
+        [Fact]
+        public void ExportedModel_PredictsLikeTheTrainedOne_AndSurvivesSaveLoad()
+        {
+            var data = WithMissingValues(Synthetic(60, 60));
+            var gbm = new LightGbmStrategy(Options);
+            gbm.Fit(data);
+            var model = gbm.ExportModel(horizonHours: 6, trainedSnapshots: 60)!;
+            Assert.NotEmpty(model.Trees);
+
+            var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"model_{Guid.NewGuid():N}.json");
+            try
+            {
+                model.Save(path);
+                var loaded = TreeModel.TryLoad(path, out var problem);
+                Assert.Null(problem);
+                Assert.NotNull(loaded);
+                Assert.Equal(6, loaded!.HorizonHours);
+
+                foreach (var e in data.Take(400))
+                {
+                    double direct = gbm.PredictDirect(e)!.Value;
+                    Assert.Equal(direct, loaded.Predict(e.Features), 4);
+                }
+            }
+            finally { System.IO.File.Delete(path); }
+        }
+
+        [Fact]
+        public void TryLoad_ExplainsWhyAFileIsRejected()
+        {
+            var dir = System.IO.Path.GetTempPath();
+            Assert.Null(TreeModel.TryLoad(System.IO.Path.Combine(dir, "nope-" + Guid.NewGuid() + ".json"), out var missing));
+            Assert.Contains("no model", missing);
+
+            var bad = System.IO.Path.Combine(dir, $"bad_{Guid.NewGuid():N}.json");
+            try
+            {
+                System.IO.File.WriteAllText(bad, "{ not json");
+                Assert.Null(TreeModel.TryLoad(bad, out var broken));
+                Assert.NotNull(broken);
+
+                new TreeModel { FeatureNames = new[] { "other" } }.Save(bad);
+                Assert.Null(TreeModel.TryLoad(bad, out var different));
+                Assert.Contains("different feature set", different);
+            }
+            finally { System.IO.File.Delete(bad); }
+        }
+
+        [Fact]
+        public void Covers_MatchesTheTrainingFilter()
+        {
+            var model = new TreeModel { MinSoldPerDay = 1, MinAuctions = 3, MinBuyoutCopper = 5000 };
+            var ok = Synthetic(1, 1)[0];
+            Assert.True(model.Covers(ok));
+            var thin = ok with { Features = (double[])ok.Features.Clone() };
+            thin.Features[TrainingFeatures.NumAuctions] = 1;
+            Assert.False(model.Covers(thin));
+            Assert.False(model.Covers(ok with { BuyoutCopper = 100 }));
+        }
     }
 }

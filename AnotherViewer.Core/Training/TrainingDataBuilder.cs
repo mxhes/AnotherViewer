@@ -32,27 +32,49 @@ namespace AnotherViewer.Core.Training
         /// <summary>Reads the series from the store and builds the rows. <paramref name="regionScope"/> may be null.</summary>
         public static List<TrainingExample> Build(HistoryStore store, string realmScope, string? regionScope, TrainingOptions options)
         {
+            var (realm, region) = LoadSeries(store, realmScope, regionScope, 0);
+            return Build(realm, region, options);
+        }
+
+        /// <summary>
+        /// Features of the newest snapshot only (outcomes are unknown, so every row is unlabeled): what a model scores.
+        /// Reads just the last few days of history, enough for the longest feature window. Empty when there is no data.
+        /// </summary>
+        public static List<TrainingExample> BuildLatest(HistoryStore store, string realmScope, string? regionScope)
+        {
+            long? latest = store.GetLatestDownloadTime(realmScope, "minBuyout");
+            if (latest == null)
+                return new List<TrainingExample>();
+            var (realm, region) = LoadSeries(store, realmScope, regionScope, latest.Value - LookbackHours * Hour);
+            return Build(realm, region, new TrainingOptions(), new[] { latest.Value });
+        }
+
+        /// <summary>The longest feature window is 72h; a little more covers the 6h tolerance of the lagged values.</summary>
+        public const int LookbackHours = 80;
+
+        private static (Dictionary<string, Dictionary<string, TimeSeries>> realm, Dictionary<string, Dictionary<string, TimeSeries>> region)
+            LoadSeries(HistoryStore store, string realmScope, string? regionScope, long fromTime)
+        {
             var realm = new Dictionary<string, Dictionary<string, TimeSeries>>(StringComparer.Ordinal);
             foreach (var field in RealmFields)
-                realm[field] = Load(store, realmScope, field);
+                realm[field] = Load(store, realmScope, field, fromTime);
 
             var region = new Dictionary<string, Dictionary<string, TimeSeries>>(StringComparer.Ordinal);
             if (regionScope != null)
                 foreach (var field in RegionFields)
-                    region[field] = Load(store, regionScope, field);
-
-            return Build(realm, region, options);
+                    region[field] = Load(store, regionScope, field, fromTime);
+            return (realm, region);
         }
 
-        private static Dictionary<string, TimeSeries> Load(HistoryStore store, string scope, string field) =>
-            store.QueryFieldForScope(scope, field, 0)
+        private static Dictionary<string, TimeSeries> Load(HistoryStore store, string scope, string field, long fromTime) =>
+            store.QueryFieldForScope(scope, field, fromTime)
                  .ToDictionary(kv => kv.Key, kv => new TimeSeries(kv.Value), StringComparer.Ordinal);
 
         /// <summary>Builds the rows from already loaded series (field name, then item key). Used by the tests.</summary>
         public static List<TrainingExample> Build(
             IReadOnlyDictionary<string, Dictionary<string, TimeSeries>> realm,
             IReadOnlyDictionary<string, Dictionary<string, TimeSeries>> region,
-            TrainingOptions options)
+            TrainingOptions options, IReadOnlyList<long>? onlyAnchors = null)
         {
             if (!options.IsValid)
                 throw new ArgumentException("Invalid training options", nameof(options));
@@ -60,7 +82,7 @@ namespace AnotherViewer.Core.Training
             if (!realm.TryGetValue("minBuyout", out var buyouts) || buyouts.Count == 0)
                 return result;
 
-            var anchors = PickAnchors(buyouts, options.StepHours * Hour);
+            var anchors = onlyAnchors ?? PickAnchors(buyouts, options.StepHours * Hour);
             long horizon = options.HorizonHours * Hour;
             long tolerance = options.FutureToleranceHours * Hour;
 
@@ -120,14 +142,15 @@ namespace AnotherViewer.Core.Training
         {
             var f = new double[TrainingFeatures.Count];
             Array.Fill(f, double.NaN);
-            const long MaxAge = 12 * Hour;   // a field older than this at the anchor is treated as unknown
+            const long MaxAge = 12 * Hour;          // a realm field older than this at the anchor is treated as unknown
+            const long RegionMaxAge = 72 * Hour;    // region statistics are only republished about once a day
 
             double? mv = Pos(market?.ValueAsOf(t, MaxAge));
             double? mvr = Pos(recent?.ValueAsOf(t, MaxAge));
             double? hist = Pos(historical?.ValueAsOf(t, MaxAge));
-            double? rmv = Pos(rMarket?.ValueAsOf(t, MaxAge));
-            double? sold = rSold?.ValueAsOf(t, MaxAge) is long s ? s / FieldCatalog.Divisor("regionSoldPerDay") : null;
-            double? rate = rRate?.ValueAsOf(t, MaxAge) is long r ? r / FieldCatalog.Divisor("regionSalePercent") : null;
+            double? rmv = Pos(rMarket?.ValueAsOf(t, RegionMaxAge));
+            double? sold = rSold?.ValueAsOf(t, RegionMaxAge) is long s ? s / FieldCatalog.Divisor("regionSoldPerDay") : null;
+            double? rate = rRate?.ValueAsOf(t, RegionMaxAge) is long r ? r / FieldCatalog.Divisor("regionSalePercent") : null;
             double? aucNow = auctions?.ValueAsOf(t, MaxAge);
 
             f[TrainingFeatures.LogBuyout] = Math.Log(buyout / 10000.0);
