@@ -43,8 +43,8 @@ namespace AnotherViewer.Core
         {
             string text;
             if (s.Paused) text = "AnotherViewer collector – paused";
-            else if (s.LastSnapshot is { } at) text = $"AnotherViewer collector – last snapshot {at.ToLocalTime():HH:mm}";
             else if (s.WaitingForFile) text = "AnotherViewer collector – waiting for AppData.lua";
+            else if (s.LastSnapshot is { } at) text = $"AnotherViewer collector – last snapshot {at.ToLocalTime():HH:mm}";
             else text = "AnotherViewer collector";
             return text.Length <= MaxTooltip ? text : text.Substring(0, MaxTooltip);
         }
@@ -53,13 +53,15 @@ namespace AnotherViewer.Core
         {
             if (s.LastError is { } error)
                 return "Last check failed: " + Truncate(error, MaxError);
+            if (s.WaitingForFile)
+                return "AppData.lua not found";
             if (s.LastSnapshot is { } at)
             {
                 var local = at.ToLocalTime();
                 string when = local.Date == now.ToLocalTime().Date ? local.ToString("HH:mm") : local.ToString("dd.MM. HH:mm");
                 return $"Last snapshot {when} ({s.LastItemCount} items)";
             }
-            return s.WaitingForFile ? "AppData.lua not found" : "No snapshot yet";
+            return "No snapshot yet";
         }
     }
 }
