@@ -18,6 +18,10 @@ namespace AnotherViewer.Core
         /// <param name="itemNameProvider">Gives rows their display names (null = names stay as item keys).</param>
         /// <param name="itemMetaProvider">Quality, class and vendor price for rows (null = no metadata).</param>
         /// <param name="logger">Optional logger.</param>
+        /// <summary>A builder over the downloaded item_names.csv and item_meta.csv (either may be missing). Used where the viewer's richer name sources are not available, like the collector.</summary>
+        public static ItemTableBuilder FromCsv(string? namesCsvPath, string? metaCsvPath, ILogger? logger = null) =>
+            new(new CsvItemNameProvider(namesCsvPath), new CsvItemMetaProvider(metaCsvPath), logger);
+
         public ItemTableBuilder(IItemNameProvider? itemNameProvider = null, IItemMetaProvider? itemMetaProvider = null, ILogger? logger = null)
         {
             _itemNameProvider = itemNameProvider;

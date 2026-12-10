@@ -76,8 +76,10 @@ namespace AnotherViewer.Collector
                     : new HistoryStore(logger);
 
                 // Names make alert messages readable (the viewer's richer name sources are not needed here)
+                // Names make alert messages readable; vendor prices let the vendor-flip rule fire while the viewer is closed
                 string namesPath = settings.Current.ItemNamesCsvPath;
-                var builder = new ItemTableBuilder(new CsvItemNameProvider(namesPath));
+                string metaPath = settings.Current.ItemMetaCsvPath;
+                var builder = ItemTableBuilder.FromCsv(namesPath, metaPath);
 
                 var collector = new SnapshotCollector(file, store, logger, builder) { Notifier = new ToastNotifier(logger, settings) };
                 string? retentionText = null;
@@ -117,11 +119,13 @@ namespace AnotherViewer.Collector
                         else if (!File.Exists(collector.File) && PathLocator.FindAllAppDataFiles(logger) is { Count: > 0 } found)
                             collector.Reconfigure(found[0]);
                     }
-                    if (!string.Equals(settings.Current.ItemNamesCsvPath, namesPath, StringComparison.OrdinalIgnoreCase))
+                    if (!string.Equals(settings.Current.ItemNamesCsvPath, namesPath, StringComparison.OrdinalIgnoreCase)
+                        || !string.Equals(settings.Current.ItemMetaCsvPath, metaPath, StringComparison.OrdinalIgnoreCase))
                     {
                         namesPath = settings.Current.ItemNamesCsvPath;
-                        collector.Reconfigure(collector.File, new ItemTableBuilder(new CsvItemNameProvider(namesPath)));
-                        logger.LogInformation("Item names reloaded from {Path}", namesPath);
+                        metaPath = settings.Current.ItemMetaCsvPath;
+                        collector.Reconfigure(collector.File, ItemTableBuilder.FromCsv(namesPath, metaPath));
+                        logger.LogInformation("Item data reloaded from {Names} and {Meta}", namesPath, metaPath);
                     }
                 };
 
