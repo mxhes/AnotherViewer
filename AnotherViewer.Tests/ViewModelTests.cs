@@ -545,6 +545,68 @@ namespace AnotherViewer.Tests
             Assert.True(detail.FieldOptions.Single().IsChecked);
         }
 
+        private ItemDetailViewModel DetailWithRecentMinBuyout(out ItemRow item)
+        {
+            var store = TempStore(out _);
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            store.InsertDatasetValues(new List<Dataset>
+            {
+                new("T", "Realm-A", now - 7200, new[] { "minBuyout" }, new List<DatasetRow> { new("1", new long[] { 90000 }) }),
+                new("T", "Realm-A", now - 3600, new[] { "minBuyout" }, new List<DatasetRow> { new("1", new long[] { 100000 }) }),
+            });
+            var detail = new ItemDetailViewModel(store, _dialogs);
+            item = new ItemRow("1", new Dictionary<string, long?> { ["minBuyout"] = 100000 }) { Scope = "Realm-A" };
+            detail.Show(item);
+            return detail;
+        }
+
+        [Fact]
+        public void ShowTypicalRange_RaisesChartChanged()
+        {
+            var detail = new ItemDetailViewModel(null, _dialogs);
+            int redraws = 0;
+            detail.ChartChanged += (_, _) => redraws++;
+            Assert.False(detail.ShowTypicalRange);
+            detail.ShowTypicalRange = true;
+            Assert.Equal(1, redraws);
+        }
+
+        [Fact]
+        public void Forecast_NullWithoutScore()
+        {
+            var detail = DetailWithRecentMinBuyout(out _);
+            Assert.Null(detail.Forecast);
+            detail.SetModelForecast(null, 24);
+            Assert.Null(detail.Forecast);
+        }
+
+        [Fact]
+        public void Forecast_NullWhenNormalized()
+        {
+            var detail = DetailWithRecentMinBuyout(out _);
+            detail.SetModelForecast(0.14, 24);
+            Assert.NotNull(detail.Forecast);
+            detail.Normalize = true;
+            Assert.Null(detail.Forecast);
+        }
+
+        [Fact]
+        public void Forecast_ComputedFromTheMinBuyoutSeries()
+        {
+            var detail = DetailWithRecentMinBuyout(out var item);
+            int redraws = 0;
+            detail.ChartChanged += (_, _) => redraws++;
+            detail.SetModelForecast(0.14, 24);
+            Assert.Equal(1, redraws);
+            Assert.Equal(12.0, detail.Forecast!.FromValue * 1.2, 6);   // 10 gold now, 12 gold predicted
+            Assert.Equal(12.0, detail.Forecast.ToValue, 6);
+            Assert.Equal("Model: 12g 0s 0c in 24h (+14%, a guess)", detail.Forecast.Label);
+
+            // another item must not inherit the score
+            detail.Show(item);
+            Assert.Null(detail.Forecast);
+        }
+
         [Fact]
         public void Detail_ClearHistory_AsksFirst_AndExportWritesFile()
         {

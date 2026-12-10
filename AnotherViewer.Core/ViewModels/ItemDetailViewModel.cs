@@ -68,6 +68,9 @@ namespace AnotherViewer.Core.ViewModels
         private HistoryTimeframe _selectedTimeframe = HistoryTimeframe.All;
         private bool _normalize;
         private bool _showBands;
+        private bool _showTypicalRange;
+        private double? _modelReturn;
+        private int _modelHorizonHours;
         private IReadOnlyList<ChartSeries> _chartSeries = Array.Empty<ChartSeries>();
         private string _chartMessage = "Select an item to view its history.";
 
@@ -116,6 +119,29 @@ namespace AnotherViewer.Core.ViewModels
             set { if (SetProperty(ref _showBands, value)) ChartChanged?.Invoke(this, EventArgs.Empty); }
         }
 
+        /// <summary>Shades the rolling median ± 1 sd around every series. Only changes the drawing, not the loaded history.</summary>
+        public bool ShowTypicalRange
+        {
+            get => _showTypicalRange;
+            set { if (SetProperty(ref _showTypicalRange, value)) ChartChanged?.Invoke(this, EventArgs.Empty); }
+        }
+
+        /// <summary>
+        /// The model's dashed forecast on the Min Buyout series, or null when there is none to draw (no score, no Min Buyout
+        /// shown, Normalize on, or the newest point is older than the horizon).
+        /// </summary>
+        public ForecastLine? Forecast =>
+            ChartForecast.For(_chartSeries, _modelReturn, _modelHorizonHours, _normalize, DateTimeOffset.UtcNow);
+
+        /// <summary>Gives the shown item's predicted return (null when it has no score) and the model's horizon.</summary>
+        public void SetModelForecast(double? modelReturn, int horizonHours)
+        {
+            _modelReturn = modelReturn;
+            _modelHorizonHours = horizonHours;
+            OnPropertyChanged(nameof(Forecast));
+            ChartChanged?.Invoke(this, EventArgs.Empty);
+        }
+
         public IReadOnlyList<ChartSeries> ChartSeries { get => _chartSeries; private set => SetProperty(ref _chartSeries, value); }
         public string ChartMessage { get => _chartMessage; private set => SetProperty(ref _chartMessage, value); }
 
@@ -128,6 +154,7 @@ namespace AnotherViewer.Core.ViewModels
         public void Show(ItemRow item, AnotherViewer.Core.Disenchant.DisenchantResult? disenchant = null)
         {
             _item = item;
+            _modelReturn = null;   // the previous item's score must not follow to this one
             OnPropertyChanged(nameof(Item));
             OnPropertyChanged(nameof(ChartTitle));
 
@@ -238,6 +265,7 @@ namespace AnotherViewer.Core.ViewModels
             }
 
             ChartSeries = series;
+            OnPropertyChanged(nameof(Forecast));
             ChartMessage = message;
             ChartChanged?.Invoke(this, EventArgs.Empty);
         }
