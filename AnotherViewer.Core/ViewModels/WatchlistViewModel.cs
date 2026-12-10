@@ -54,6 +54,8 @@ namespace AnotherViewer.Core.ViewModels
         private bool _scanEnabled;
         private double _scanMinDealPercent = ScanRule.Default.MinDealPercent;
         private double _scanMinSoldPerDay = ScanRule.Default.MinSoldPerDay;
+        private bool _vendorEnabled;
+        private long _vendorMinCopper = VendorRule.Default.MinProfitCopper;
         private bool _modelEnabled;
         private double _modelMinPercent = ModelRule.Default.MinPredictedPercent;
         private int _modelMaxPerSnapshot = ModelRule.Default.MaxPerSnapshot;
@@ -74,6 +76,9 @@ namespace AnotherViewer.Core.ViewModels
                     _scanEnabled = scan.Enabled;
                     _scanMinDealPercent = scan.MinDealPercent;
                     _scanMinSoldPerDay = scan.MinSoldPerDay;
+                    var vendor = Try(store.GetVendorRule) ?? VendorRule.Default;
+                    _vendorEnabled = vendor.Enabled;
+                    _vendorMinCopper = vendor.MinProfitCopper;
                     var model = Try(store.GetModelRule) ?? ModelRule.Default;
                     _modelEnabled = model.Enabled;
                     _modelMinPercent = model.MinPredictedPercent;
@@ -96,6 +101,18 @@ namespace AnotherViewer.Core.ViewModels
         public bool ScanEnabled { get => _scanEnabled; set { if (SetProperty(ref _scanEnabled, value)) SaveScan(); } }
         public double ScanMinDealPercent { get => _scanMinDealPercent; set { if (SetProperty(ref _scanMinDealPercent, value)) SaveScan(); } }
         public double ScanMinSoldPerDay { get => _scanMinSoldPerDay; set { if (SetProperty(ref _scanMinSoldPerDay, value)) SaveScan(); } }
+
+        public bool VendorEnabled { get => _vendorEnabled; set { if (SetProperty(ref _vendorEnabled, value)) SaveVendor(); } }
+        /// <summary>Smallest vendor profit per item that alerts, in gold.</summary>
+        public double VendorMinGold
+        {
+            get => _vendorMinCopper / 10000.0;
+            set
+            {
+                long copper = (long)Math.Round(AnalysisViews.CleanAmount(value) * 10000);
+                if (SetProperty(ref _vendorMinCopper, copper, nameof(VendorMinGold))) SaveVendor();
+            }
+        }
 
         public bool ModelEnabled { get => _modelEnabled; set { if (SetProperty(ref _modelEnabled, value)) SaveModel(); } }
         public double ModelMinPercent { get => _modelMinPercent; set { if (SetProperty(ref _modelMinPercent, value)) SaveModel(); } }
@@ -143,6 +160,12 @@ namespace AnotherViewer.Core.ViewModels
         {
             if (_loading || _store == null) return;
             Try(() => _store.SaveScanRule(new ScanRule(_scanEnabled, _scanMinDealPercent, _scanMinSoldPerDay)));
+        }
+
+        private void SaveVendor()
+        {
+            if (_loading || _store == null) return;
+            Try(() => _store.SaveVendorRule(new VendorRule(_vendorEnabled, _vendorMinCopper)));
         }
 
         private void SaveModel()

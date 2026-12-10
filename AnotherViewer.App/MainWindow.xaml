@@ -614,6 +614,13 @@
                                     <TextBox Width="60" Height="25" Text="{Binding Watchlist.ScanMinSoldPerDay, UpdateSourceTrigger=LostFocus}"/>
                                     <TextBlock Text="(thin markets are skipped)" VerticalAlignment="Center" Margin="15,0,0,0" Foreground="{DynamicResource MutedTextBrush}"/>
                                 </WrapPanel>
+                                <WrapPanel Margin="10,4,10,4">
+                                    <CheckBox Content="Alert on vendor flips" VerticalAlignment="Center" IsChecked="{Binding Watchlist.VendorEnabled}"
+                                              ToolTip="Alerts when an item's minimum buyout is below the price a vendor pays for it."/>
+                                    <TextBlock Text="Min profit per item (gold):" VerticalAlignment="Center" Margin="20,0,5,0"/>
+                                    <TextBox Width="60" Height="25" Text="{Binding Watchlist.VendorMinGold, UpdateSourceTrigger=LostFocus}"/>
+                                    <TextBlock Text="(needs the item data; only the cheapest listing is known)" VerticalAlignment="Center" Margin="15,0,0,0" Foreground="{DynamicResource MutedTextBrush}"/>
+                                </WrapPanel>
                                 <WrapPanel Margin="10,4,10,8">
                                     <CheckBox Content="Alert on model picks" VerticalAlignment="Center" IsChecked="{Binding Watchlist.ModelEnabled}"
                                               ToolTip="Needs a trained model (model.json, see the README). Alerts when an item's predicted return reaches the minimum. The prediction is a guess."/>
