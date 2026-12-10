@@ -19,6 +19,29 @@ namespace AnotherViewer.Core
         private ItemTableBuilder _builder;
         private string? _lastSignature;
         private DateTimeOffset _lastThinned = DateTimeOffset.MinValue;
+        private readonly AutoResetEvent _check = new AutoResetEvent(false);
+
+        /// <summary>What the collector is doing, for a tray icon or other UI.</summary>
+        public CollectorStatus Status { get; init; } = new CollectorStatus();
+
+        /// <summary>While true nothing is collected, thinned or alerted. Unpausing triggers a cycle at once.</summary>
+        public bool Paused
+        {
+            get => Status.Paused;
+            set
+            {
+                bool was = Status.Paused;
+                Status.Paused = value;
+                if (was && !value)
+                    RequestCheck();
+            }
+        }
+
+        /// <summary>Makes <see cref="Run"/> start a cycle now, without the quiet-period wait. Safe before and after Run.</summary>
+        public void RequestCheck()
+        {
+            try { _check.Set(); } catch (ObjectDisposedException) { }
+        }
 
         /// <summary>Where the saved model is read from for the model alert rule (the viewer's default location).</summary>
         public string ModelPath { get => _rules.ModelPath; set => _rules.ModelPath = value; }
@@ -88,6 +111,8 @@ namespace AnotherViewer.Core
         /// <summary>Returns true if a new snapshot was written.</summary>
         public bool CollectIfChanged()
         {
+            if (Paused)
+                return false;
             try
             {
                 var parse = AppDataParser.ParseFile(_file, _logger);
@@ -102,11 +127,15 @@ namespace AnotherViewer.Core
                     .OrderBy(d => d.Tag, StringComparer.Ordinal).ThenBy(d => d.Scope, StringComparer.Ordinal)
                     .Select(d => $"{d.Tag}|{d.Scope}|{d.DownloadTime}"));
                 if (signature == _lastSignature)
+                {
+                    Status.CheckedOk();
                     return false;
+                }
 
                 _store.InsertDatasetValues(datasets);
                 _lastSignature = signature;
-                EvaluateRules(datasets);
+                int items = EvaluateRules(datasets);
+                Status.Snapshot(DateTimeOffset.Now, items);
                 _logger.LogInformation("Snapshot collected: {Count} datasets, {Skipped} skipped rows",
                     datasets.Count, parse.SkippedRowCount);
                 return true;
@@ -115,20 +144,24 @@ namespace AnotherViewer.Core
             {
                 // Locked/partial files are normal while TSM writes; try again on the next trigger
                 _logger.LogWarning(ex, "Collection attempt failed");
+                Status.Failed(ex.Message);
                 return false;
             }
         }
 
-        /// <summary>Checks the alert rules against the snapshot just stored. Never throws.</summary>
-        private void EvaluateRules(List<Dataset> datasets)
+        /// <summary>Checks the alert rules against the snapshot just stored; returns the item count. Never throws.</summary>
+        private int EvaluateRules(List<Dataset> datasets)
         {
             try
             {
-                _rules.Run(datasets, _builder.BuildItemTable(datasets));
+                var table = _builder.BuildItemTable(datasets);
+                _rules.Run(datasets, table);
+                return table.Count;
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Evaluating alert rules failed");
+                return 0;
             }
         }
 
@@ -162,7 +195,7 @@ namespace AnotherViewer.Core
             }
 
             Arm();
-            var handles = new[] { wake, cancellation.WaitHandle };
+            var handles = new WaitHandle[] { wake, cancellation.WaitHandle, _check };
             try
             {
                 while (!cancellation.IsCancellationRequested)
@@ -170,7 +203,7 @@ namespace AnotherViewer.Core
                     int which = WaitHandle.WaitAny(handles, pollInterval);
                     if (which == 1)
                         break;
-                    if (which == 0)
+                    if (which == 0)   // 2 = Check now: no quiet period
                     {
                         // Debounce: wait until the writer has been quiet for 3 seconds
                         int next;
@@ -178,6 +211,9 @@ namespace AnotherViewer.Core
                         if (next == 1)
                             break;
                     }
+
+                    if (Paused)
+                        continue;   // a file change while paused is picked up after unpausing (RequestCheck)
 
                     try { BeforeCycle?.Invoke(); }
                     catch (Exception ex) { _logger.LogWarning(ex, "Reloading the settings failed"); }
