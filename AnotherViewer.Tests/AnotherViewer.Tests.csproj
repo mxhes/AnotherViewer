@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AnotherViewer.Core\AnotherViewer.Core.csproj" />
+    <ProjectReference Include="..\AnotherViewer.Research\AnotherViewer.Research.csproj" />
   </ItemGroup>
 
 </Project>

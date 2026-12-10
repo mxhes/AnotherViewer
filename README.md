@@ -78,6 +78,8 @@ Options: `--db file` (default: your history.db), `--realm` / `--region` scope (a
 
 **Backtest:** the newest snapshots are held out (with a gap of one horizon so no training label contains test prices). At each test snapshot a strategy "buys" its top N candidates among items that sell at least `--min-sold` a day, have at least 3 auctions and cost at least 0.5g, and is scored on the realized return (capped at +200%). It is compared with the average candidate and with simple rules (deal %, flip profit/day, mean reversion, random). A trained model has to beat these to be worth anything.
 
+**LightGBM:** `backtest` also trains a LightGBM regression (Microsoft.ML, CPU, a few seconds) on the earlier snapshots and ranks the test candidates by its predicted return. It only trains on rows that pass the same filters as the backtest, uses the capped return as target, holds out the newest training snapshots for early stopping, and prints which features it relied on. It scores nothing until it has about 500 eligible training rows. Turn it off with `--lightgbm false`. It lives in the research tool only; nothing in the viewer or collector uses it yet.
+
 **Limits to keep in mind:** the label assumes you could buy at the snapshot's minimum buyout, but cheap listings are often sniped within minutes of a scan, so deal-based strategies look better than they would be in practice. Items with no listing at the horizon are left out, and a few days of hourly data say very little: wait for weeks of history (see *Keep full history*).
 
 ## Analysis tab
