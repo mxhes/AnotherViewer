@@ -18,7 +18,8 @@ namespace AnotherViewer.Core.ViewModels
         string SortPath,
         bool SortDescending,
         IReadOnlyList<string> HiddenColumns,
-        bool OnlyVendorFlips = false)
+        bool OnlyVendorFlips = false,
+        bool OnlyDisenchantFlips = false)
     {
         /// <summary>True when everything except the name is the same (hidden columns compared as a set).</summary>
         public bool SameSetup(AnalysisView other) =>
@@ -27,6 +28,7 @@ namespace AnotherViewer.Core.ViewModels
             && OnlyProfitable == other.OnlyProfitable
             && HideFlagged == other.HideFlagged
             && OnlyVendorFlips == other.OnlyVendorFlips
+            && OnlyDisenchantFlips == other.OnlyDisenchantFlips
             && ClassId == other.ClassId
             && string.Equals(SortPath, other.SortPath, StringComparison.Ordinal)
             && SortDescending == other.SortDescending
@@ -48,6 +50,8 @@ namespace AnotherViewer.Core.ViewModels
             new AnalysisColumn("FlipProfit", "Flip Profit"),
             new AnalysisColumn("VendorPrice", "Vendor Price"),
             new AnalysisColumn("VendorProfit", "Vendor Profit"),
+            new AnalysisColumn("DeValue", "DE Value"),
+            new AnalysisColumn("DeProfit", "DE Profit"),
             new AnalysisColumn("ProfitPerDay", "Profit/day"),
             new AnalysisColumn("ModelReturn", "Model %"),
             new AnalysisColumn("FlipMarginPercent", "Margin %"),
@@ -86,6 +90,7 @@ namespace AnotherViewer.Core.ViewModels
             new AnalysisView("High volume", 100, 0, false, true, null, "SoldPerDay", true, Array.Empty<string>()),
             new AnalysisView("Dips", 5, 1, false, true, null, "ZScore", false, Array.Empty<string>()),
             new AnalysisView("Vendor flips", 0, 0, false, false, null, "VendorProfit", true, Array.Empty<string>(), OnlyVendorFlips: true),
+            new AnalysisView("Disenchant flips", 0, 0, false, false, null, "DeProfit", true, Array.Empty<string>(), OnlyDisenchantFlips: true),
         };
 
         public static AnalysisView Default => BuiltIn[0];

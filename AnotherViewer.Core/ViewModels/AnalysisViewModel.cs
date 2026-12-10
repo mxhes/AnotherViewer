@@ -26,6 +26,8 @@ namespace AnotherViewer.Core.ViewModels
             ["FlipProfit"] = a => a.FlipProfit,
             ["VendorPrice"] = a => a.VendorPrice,
             ["VendorProfit"] = a => a.VendorProfit,
+            ["DeValue"] = a => a.DeValue,
+            ["DeProfit"] = a => a.DeProfit,
             ["ProfitPerDay"] = a => a.ProfitPerDay,
             ["ModelReturn"] = a => a.ModelReturn,
             ["FlipMarginPercent"] = a => a.FlipMarginPercent,
@@ -62,6 +64,11 @@ namespace AnotherViewer.Core.ViewModels
         private bool _onlyProfitable = true;
         private bool _hideFlagged = true;
         private bool _onlyVendorFlips;
+        private bool _onlyDisenchantFlips;
+        private AnotherViewer.Core.Disenchant.DisenchantTable? _deTable;
+        private string? _deTablePath;
+        private string? _deProblem;                       // why nothing can be valued, when that is so
+        private Dictionary<string, ItemAnalysis> _byKey = new(StringComparer.Ordinal);
         private string _analysisStatus = "No data loaded yet.";
         private IReadOnlyList<ClassChoice> _classChoices = new[] { ClassChoice.All };
         private ClassChoice _selectedClass = ClassChoice.All;
@@ -145,7 +152,7 @@ namespace AnotherViewer.Core.ViewModels
             name, _minSoldPerDay, _minMarketGold, _onlyProfitable, _hideFlagged, _selectedClass.Id,
             _sortPath ?? "FlipProfit", _sortDescending,
             AnalysisColumns.All.Where(c => _hidden.Contains(c.Id)).Select(c => c.Id).ToList(),
-            _onlyVendorFlips);
+            _onlyVendorFlips, _onlyDisenchantFlips);
 
         private IReadOnlyList<AnalysisView> BuildViews() => AnalysisViews.BuiltIn.Concat(_userViews).ToList();
 
@@ -156,6 +163,7 @@ namespace AnotherViewer.Core.ViewModels
             SetProperty(ref _onlyProfitable, view.OnlyProfitable, nameof(OnlyProfitable));
             SetProperty(ref _hideFlagged, view.HideFlagged, nameof(HideFlagged));
             SetProperty(ref _onlyVendorFlips, view.OnlyVendorFlips, nameof(OnlyVendorFlips));
+            SetProperty(ref _onlyDisenchantFlips, view.OnlyDisenchantFlips, nameof(OnlyDisenchantFlips));
 
             _sortPath = view.SortPath;
             _sortDescending = view.SortDescending;
@@ -279,6 +287,16 @@ namespace AnotherViewer.Core.ViewModels
         public bool HideFlagged { get => _hideFlagged; set { if (SetProperty(ref _hideFlagged, value)) ApplyFilter(); } }
         /// <summary>Keeps only items listed below what a vendor pays for them.</summary>
         public bool OnlyVendorFlips { get => _onlyVendorFlips; set { if (SetProperty(ref _onlyVendorFlips, value)) ApplyFilter(); } }
+        /// <summary>Keeps only items whose disenchant materials are worth more than the item costs.</summary>
+        public bool OnlyDisenchantFlips { get => _onlyDisenchantFlips; set { if (SetProperty(ref _onlyDisenchantFlips, value)) ApplyFilter(); } }
+
+        /// <summary>The TSM data file; TSM's disenchant tables are read from the same install (read-only).</summary>
+        public string? AppDataPath { get; set; }
+
+        /// <summary>The disenchant breakdown of an analysed item, when it could be valued.</summary>
+        public AnotherViewer.Core.Disenchant.DisenchantResult? DisenchantFor(ItemRow item) =>
+            _byKey.TryGetValue(item.ItemKey, out var a) ? a.DeDetail : null;
+
         public bool HasMeta => _classChoices.Count > 1;
         public IReadOnlyList<ClassChoice> ClassChoices { get => _classChoices; private set { if (SetProperty(ref _classChoices, value)) OnPropertyChanged(nameof(HasMeta)); } }
         public ClassChoice? SelectedClass
@@ -328,6 +346,55 @@ namespace AnotherViewer.Core.ViewModels
             return UpdateAsync(_lastItems, _lastScope);
         }
 
+        /// <summary>
+        /// Adds the disenchant value and profit to each row. TSM's tables are loaded once per data file path; when they
+        /// can't be (or no item has a level) the rows stay blank and <paramref name="problem"/> says why.
+        /// </summary>
+        private List<ItemAnalysis> ApplyDisenchant(List<ItemAnalysis> rows, IReadOnlyList<ItemRow> items, string? appDataPath, out string? problem)
+        {
+            problem = null;
+            if (_deTable == null || _deTablePath != appDataPath)
+            {
+                _deTable = AnotherViewer.Core.Disenchant.DisenchantTable.Load(appDataPath, out var lookedIn);
+                _deTablePath = appDataPath;
+                if (_deTable == null)
+                {
+                    problem = lookedIn.Length > 0
+                        ? $"TSM's disenchant data not found in {lookedIn}."
+                        : "TSM's disenchant data not found: no TSM data file is selected.";
+                    return rows;
+                }
+            }
+            if (_deTable.IsEmpty)
+            {
+                problem = "TSM's disenchant data has no entries for this game version.";
+                return rows;
+            }
+            if (!items.Any(i => i.ItemLevel.HasValue))
+            {
+                problem = "No item levels known: download the item data again in Settings.";
+                return rows;
+            }
+
+            var byId = new Dictionary<int, ItemRow>();
+            foreach (var i in items)
+                if (i.ItemId is int id) byId[id] = i;
+
+            for (int n = 0; n < rows.Count; n++)
+            {
+                var r = rows[n];
+                var de = AnotherViewer.Core.Disenchant.DisenchantCalculator.Value(r.Item, _deTable, byId);
+                if (de == null) continue;
+                rows[n] = r with
+                {
+                    DeValue = de.Value,
+                    DeProfit = AnotherViewer.Core.Disenchant.DisenchantCalculator.Profit(de, r.Item.MinBuyout ?? 0),
+                    DeDetail = de
+                };
+            }
+            return rows;
+        }
+
         private DateTime ModelFileStamp()
         {
             try { return System.IO.File.Exists(_modelPath) ? System.IO.File.GetLastWriteTimeUtc(_modelPath) : default; }
@@ -375,10 +442,13 @@ namespace AnotherViewer.Core.ViewModels
             try
             {
                 var now = _clock();
-                var (analysed, hasModel, modelInfo) = await Task.Run(() =>
+                var appDataPath = AppDataPath;
+                var (analysed, hasModel, modelInfo, deProblem) = await Task.Run(() =>
                 {
                     var rows = AnalysisEngine.Analyze(items, scope ?? string.Empty, _store, now);
-                    return ApplyModel(rows, items, scope);
+                    var modelled = ApplyModel(rows, items, scope);
+                    var withDe = ApplyDisenchant(modelled.rows, items, appDataPath, out var deProblem);
+                    return (withDe, modelled.hasModel, modelled.info, deProblem);
                 });
                 if (version != _version)
                     return;   // a newer request superseded this one
@@ -391,6 +461,8 @@ namespace AnotherViewer.Core.ViewModels
                 }
 
                 _all = analysed;
+                _deProblem = deProblem;
+                _byKey = analysed.GroupBy(a => a.ItemKey, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
                 var choices = ClassChoice.Build(analysed.Select(a => a.ClassId));
                 // Follow the view's class until the user picks one themselves, so a realm without it only hides it for now
                 var wantedClass = _userPickedClass ? _selectedClass.Id : _selectedView.ClassId;
@@ -427,10 +499,13 @@ namespace AnotherViewer.Core.ViewModels
                 Search: _searchText,
                 HideFlagged: _hideFlagged,
                 ClassId: _selectedClass.Id,
-                OnlyVendorFlips: _onlyVendorFlips);
+                OnlyVendorFlips: _onlyVendorFlips,
+                OnlyDisenchantFlips: _onlyDisenchantFlips);
             Status = _onlyVendorFlips && _all.Count > 0 && !_all.Any(a => a.VendorPrice.HasValue)
                 ? "No vendor prices known: download the item data in Settings to find vendor flips."
-                : _analysisStatus;
+                : _onlyDisenchantFlips && _all.Count > 0 && _deProblem != null
+                    ? _deProblem
+                    : _analysisStatus;
             Rows = Sort(filter.Apply(_all)).ToList();
             OnPropertyChanged(nameof(IsModified));
         }

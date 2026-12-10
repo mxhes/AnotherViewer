@@ -182,7 +182,7 @@ namespace AnotherViewer.Core.ViewModels
             {
                 // The grid clears its selection whenever the list is replaced; keep the last item (and its details) then
                 if (value == null || !SetProperty(ref _selectedItem, value)) return;
-                Detail.Show(value);
+                Detail.Show(value, Analysis.DisenchantFor(value));
                 AddToWatchlistCommand.NotifyCanExecuteChanged();
             }
         }
@@ -453,6 +453,7 @@ namespace AnotherViewer.Core.ViewModels
             var realmItems = string.IsNullOrEmpty(_selectedRealm)
                 ? _all
                 : _all.Where(i => i.Scope == _selectedRealm).ToList();
+            Analysis.AppDataPath = _currentFilePath;
             _ = Analysis.UpdateAsync(realmItems, _selectedRealm);
             _ = Crafting.UpdateAsync(realmItems, _selectedRealm);
             RefreshLedger();

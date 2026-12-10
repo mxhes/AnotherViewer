@@ -27,7 +27,10 @@ namespace AnotherViewer.Core.Analysis
         AnalysisFlags Flags = AnalysisFlags.None,
         double? ModelReturn = null,
         long? VendorPrice = null,
-        long? VendorProfit = null)
+        long? VendorProfit = null,
+        long? DeValue = null,
+        long? DeProfit = null,
+        AnotherViewer.Core.Disenchant.DisenchantResult? DeDetail = null)
     {
         /// <summary>The saved model's predicted return in percent (after the AH cut, over the model's horizon); null without a model or score.</summary>
         public double? ModelReturnPercent => ModelReturn * 100;
@@ -161,7 +164,8 @@ namespace AnotherViewer.Core.Analysis
         string Search = "",
         bool HideFlagged = false,
         int? ClassId = null,
-        bool OnlyVendorFlips = false)
+        bool OnlyVendorFlips = false,
+        bool OnlyDisenchantFlips = false)
     {
         public IEnumerable<ItemAnalysis> Apply(IEnumerable<ItemAnalysis> rows)
         {
@@ -172,6 +176,7 @@ namespace AnotherViewer.Core.Analysis
                 if (MinMarketValueCopper > 0 && (row.MarketValue ?? 0) < MinMarketValueCopper) continue;
                 if (OnlyProfitable && (row.FlipProfit ?? 0) <= 0) continue;
                 if (OnlyVendorFlips && (row.VendorProfit ?? 0) <= 0) continue;
+                if (OnlyDisenchantFlips && (row.DeProfit ?? 0) <= 0) continue;
                 if (HideFlagged && row.IsHidden) continue;
                 if (ClassId.HasValue && row.ClassId != ClassId) continue;
                 if (text.Length > 0 &&
