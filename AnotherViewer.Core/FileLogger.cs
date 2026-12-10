@@ -13,11 +13,51 @@ namespace AnotherViewer.Core
         private readonly string _prefix;
         private readonly object _lock = new();
 
+        /// <summary>The log folder the viewer, the collector and the updater share (%APPDATA%\TsmViewer\logs, kept from before the rename).</summary>
+        public static string DefaultDirectory { get; } = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TsmViewer", "logs");
+
+        /// <summary>Log files not written to for this many days are deleted when a logger starts.</summary>
+        public const int RetentionDays = 30;
+
         public FileLoggerProvider(string directory, string prefix = "anotherviewer")
         {
             _directory = directory;
             _prefix = prefix;
             Directory.CreateDirectory(directory);
+            PurgeOldLogs(directory, TimeSpan.FromDays(RetentionDays), DateTime.UtcNow);
+        }
+
+        /// <summary>
+        /// Deletes every *.log file in <paramref name="directory"/> (viewer, collector and update logs alike) last written
+        /// more than <paramref name="maxAge"/> before <paramref name="nowUtc"/>. Returns how many were deleted; never throws.
+        /// </summary>
+        public static int PurgeOldLogs(string directory, TimeSpan maxAge, DateTime nowUtc)
+        {
+            int deleted = 0;
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(directory, "*.log"))
+                {
+                    try
+                    {
+                        if (nowUtc - File.GetLastWriteTimeUtc(file) > maxAge)
+                        {
+                            File.Delete(file);
+                            deleted++;
+                        }
+                    }
+                    catch
+                    {
+                        // in use or no access: try again next start
+                    }
+                }
+            }
+            catch
+            {
+                // folder missing or unreadable: nothing to clean
+            }
+            return deleted;
         }
 
         public ILogger CreateLogger(string categoryName) => new FileLogger(this, categoryName);

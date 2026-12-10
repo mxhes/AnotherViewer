@@ -23,9 +23,15 @@ namespace AnotherViewer.Core.Alerts
         /// Predicted returns (0.1 = +10%) per (scope, item) from the saved model; null when there is no usable model, which
         /// switches the model rule off. Items without a score are not picks.
         /// </param>
+        /// <param name="priceStats">
+        /// 7-day minimum-buyout statistics per (scope, item), as the Analysis tab uses them. With them the scan rule skips
+        /// every item the Analysis tab's "Hide flagged" hides (spikes and inflated market values, not just thin markets);
+        /// without them only thin markets can be recognised.
+        /// </param>
         public static EvaluationResult Evaluate(IReadOnlyList<ItemRow> items, IReadOnlyList<WatchRule> watches,
             ScanRule scan, IReadOnlySet<string> activeKeys, ModelRule? model = null,
-            IReadOnlyDictionary<(string scope, string itemKey), double>? modelScores = null, int modelHorizonHours = 0)
+            IReadOnlyDictionary<(string scope, string itemKey), double>? modelScores = null, int modelHorizonHours = 0,
+            IReadOnlyDictionary<(string scope, string itemKey), PriceStats>? priceStats = null)
         {
             var active = new HashSet<string>(activeKeys, StringComparer.Ordinal);
             var alerts = new List<NewAlert>();
@@ -80,12 +86,14 @@ namespace AnotherViewer.Core.Alerts
                 {
                     if (row.MinBuyout is not long price || price <= 0)
                         continue;
-                    var a = AnalysisEngine.Analyze(row, null);
+                    var stats = priceStats != null && priceStats.TryGetValue((row.Scope, row.ItemKey), out var s) ? s : null;
+                    var a = AnalysisEngine.Analyze(row, stats);
                     if (a.DealPercent is null || a.SoldPerDay is null)
                         continue;                                  // incomplete snapshot data: keep the state, like a missing row
+                    // Untrusted = thin market, spike or inflated market value: the same items "Hide flagged" hides
                     bool match = a.DealPercent >= scan.MinDealPercent
                                  && a.SoldPerDay >= scan.MinSoldPerDay
-                                 && !a.Flags.HasFlag(AnalysisFlags.ThinMarket);
+                                 && !a.IsHidden;
                     Apply(RuleKey(AlertKind.Scan, row.Scope, row.ItemKey), match, () => new NewAlert(
                         row.Scope, row.ItemKey, AlertKind.Scan,
                         $"{row.Name}: {a.DealPercent:0}% below market at {PriceFormatter.Format(price)}, about {a.SoldPerDay:0.#} sold/day", price));
@@ -123,7 +131,13 @@ namespace AnotherViewer.Core.Alerts
                             $"{row.Name}: model predicts {score * 100:+0;-0;0}%{horizon} at {PriceFormatter.Format(price)} (a guess)", price));
                     }
                 }
-                active.RemoveWhere(k => k.StartsWith("model|", StringComparison.Ordinal) && !keep.Contains(k));
+                // An item missing from this snapshot (or without auctions) is missing data, not a "no": keep its state,
+                // as the watch and scan rules do, so it does not alert again just for coming back
+                var listed = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var row in index.Values)
+                    if (row.MinBuyout is > 0)
+                        listed.Add(RuleKey(AlertKind.Model, row.Scope, row.ItemKey));
+                active.RemoveWhere(k => k.StartsWith("model|", StringComparison.Ordinal) && !keep.Contains(k) && listed.Contains(k));
             }
 
             return new EvaluationResult(alerts, active);

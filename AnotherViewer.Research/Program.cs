@@ -150,6 +150,10 @@ namespace AnotherViewer.Research
                 Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {feature,-18}{importance * 100,5:0.0}%"));
             if (days < 14)
                 Console.WriteLine("Warning: less than two weeks of history. The scores are only a guess until the backtest shows the model beating the simple rules.");
+            double sparse = TrainingDiagnostics.SparseShare(examples.Select(e => e.Time));
+            if (sparse > 0.1)
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"Warning: {sparse * 100:0}% of the history has snapshots more than {TrainingDiagnostics.SparseGap.TotalHours:0}h apart (thinned history). The model's features need hourly data, so those rows are mostly empty. Turn on Keep full history to collect data worth training on."));
             return 0;
         }
 

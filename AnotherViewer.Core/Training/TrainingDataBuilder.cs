@@ -40,12 +40,12 @@ namespace AnotherViewer.Core.Training
         /// Features of the newest snapshot only (outcomes are unknown, so every row is unlabeled): what a model scores.
         /// Reads just the last few days of history, enough for the longest feature window. Empty when there is no data.
         /// </summary>
-        public static List<TrainingExample> BuildLatest(HistoryStore store, string realmScope, string? regionScope)
+        public static List<TrainingExample> BuildLatest(HistoryStore store, string realmScope, string? regionScope, SeriesCache? cache = null)
         {
             long? latest = store.GetLatestDownloadTime(realmScope, "minBuyout");
             if (latest == null)
                 return new List<TrainingExample>();
-            var (realm, region) = LoadSeries(store, realmScope, regionScope, latest.Value - LookbackHours * Hour);
+            var (realm, region) = LoadSeries(store, realmScope, regionScope, latest.Value - LookbackHours * Hour, cache);
             return Build(realm, region, new TrainingOptions(), new[] { latest.Value });
         }
 
@@ -53,21 +53,21 @@ namespace AnotherViewer.Core.Training
         public const int LookbackHours = 80;
 
         private static (Dictionary<string, Dictionary<string, TimeSeries>> realm, Dictionary<string, Dictionary<string, TimeSeries>> region)
-            LoadSeries(HistoryStore store, string realmScope, string? regionScope, long fromTime)
+            LoadSeries(HistoryStore store, string realmScope, string? regionScope, long fromTime, SeriesCache? cache = null)
         {
             var realm = new Dictionary<string, Dictionary<string, TimeSeries>>(StringComparer.Ordinal);
             foreach (var field in RealmFields)
-                realm[field] = Load(store, realmScope, field, fromTime);
+                realm[field] = Load(store, cache, realmScope, field, fromTime);
 
             var region = new Dictionary<string, Dictionary<string, TimeSeries>>(StringComparer.Ordinal);
             if (regionScope != null)
                 foreach (var field in RegionFields)
-                    region[field] = Load(store, regionScope, field, fromTime);
+                    region[field] = Load(store, cache, regionScope, field, fromTime);
             return (realm, region);
         }
 
-        private static Dictionary<string, TimeSeries> Load(HistoryStore store, string scope, string field, long fromTime) =>
-            store.QueryFieldForScope(scope, field, fromTime)
+        private static Dictionary<string, TimeSeries> Load(HistoryStore store, SeriesCache? cache, string scope, string field, long fromTime) =>
+            (cache != null ? cache.Query(scope, field, fromTime) : store.QueryFieldForScope(scope, field, fromTime))
                  .ToDictionary(kv => kv.Key, kv => new TimeSeries(kv.Value), StringComparer.Ordinal);
 
         /// <summary>Builds the rows from already loaded series (field name, then item key). Used by the tests.</summary>

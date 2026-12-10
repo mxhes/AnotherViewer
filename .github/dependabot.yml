@@ -1,0 +1,12 @@
+# Weekly pull requests for outdated GitHub Actions (the workflows pin them to commit SHAs) and NuGet packages.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

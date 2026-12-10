@@ -48,8 +48,10 @@ namespace AnotherViewer.Core
                 Directory.CreateDirectory(directory);
 
             // WAL lets the viewer read while the collector writes; the busy timeout makes two
-            // writers wait for each other instead of failing.
-            _connectionString = $"Data Source={databasePath};Journal Mode=WAL;Default Timeout=30;Synchronous=Normal";
+            // writers wait for each other instead of failing. Pooling keeps closed connections open underneath, so the
+            // many small calls (alerts and status every minute, the watchlist) do not open the file and apply these
+            // settings again each time.
+            _connectionString = $"Data Source={databasePath};Journal Mode=WAL;Default Timeout=30;Synchronous=Normal;Pooling=True";
             InitializeDatabase();
         }
 

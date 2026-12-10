@@ -39,7 +39,7 @@ The app only ever reads the WoW folder.
 
 History only builds while something records snapshots. `AnotherViewer.Collector` does this without the viewer:
 `powershell -File scripts\Install-Collector.ps1` publishes it and starts it at every logon (`-Remove` uninstalls it).
-It logs to `%APPDATA%\TsmViewer\logs\collector-*.log`.
+It logs to `%APPDATA%\TsmViewer\logs\collector-*.log`; log files not written to for 30 days are deleted. It re-reads `settings.json` before every collection, so choosing another `AppData.lua`, new item names or new retention settings in the viewer takes effect without restarting it, and if no `AppData.lua` exists yet at logon it keeps looking instead of exiting.
 
 History is thinned automatically (once a day, by the collector): the last 7 days stay at full resolution, up to 90 days keep one point per day, and older data keeps one point per week. Change the day counts with `HistoryFullResolutionDays` / `HistoryDailyDays` in `%APPDATA%\TsmViewer\settings.json`.
 
@@ -89,7 +89,7 @@ dotnet run --project AnotherViewer.Research -- train --horizon 24
 dotnet run --project AnotherViewer.Research -- score --top 15      # what the viewer will show, as a list
 ```
 
-When that file exists, the Analysis tab gets a **Model %** column: the predicted return after the model's horizon (after the 5% cut), computed for the newest snapshot. It is sorted and hidden like any other column, and the line under the table says when the model was trained. Items the model was not trained on (thin or very cheap markets) get no score. Retrain now and then (the viewer picks up a new file on its next refresh); a model trained on less than two weeks of history is a guess. Delete the file to switch the column off.
+When that file exists, the Analysis tab gets a **Model %** column: the predicted return after the model's horizon (after the 5% cut), computed for the newest snapshot. It is sorted and hidden like any other column, and the line under the table says when the model was trained. Items the model was not trained on (thin or very cheap markets) get no score. Retrain now and then (the viewer notices a new or deleted file within a minute); a model trained on less than two weeks of history is a guess. Delete the file to switch the column off.
 
 **Limits to keep in mind:** the label assumes you could buy at the snapshot's minimum buyout, but cheap listings are often sniped within minutes of a scan, so deal-based strategies look better than they would be in practice. Items with no listing at the horizon are left out, and a few days of hourly data say very little: wait for weeks of history (see *Keep full history*).
 
@@ -107,9 +107,9 @@ In Settings, **Download...** fetches the item names and, from the same wago.tool
 
 ## Watchlist and alerts
 
-Add items from the right-click menu on the Items or Analysis grid, or the **Add to watchlist** button in an item's details, then set a price below and/or above (in gold) on the **Watchlist** tab. Optionally enable the **scan rule** to be told about any item whose deal % and region sales per day pass your minimums (thin markets are skipped).
+Add items from the right-click menu on the Items or Analysis grid, or the **Add to watchlist** button in an item's details, then set a price below and/or above (in gold) on the **Watchlist** tab. Optionally enable the **scan rule** to be told about any item whose deal % and region sales per day pass your minimums. It skips the same items the Analysis tab's *Hide flagged* hides (thin markets, spikes and inflated market values, judged on the last 7 days of history).
 
-The collector checks the rules after every snapshot, so it must be running (see *Background collection*; re-run `scripts\Install-Collector.ps1` after updating to deploy the new version). An alert fires once when a condition becomes true and again only after it has gone back to false. Alerts appear in the **Alerts** tab with an unread banner, and - unless you turn off *Windows notifications for alerts* in Settings - as Windows toasts (at most 5 at a time plus a summary). `AnotherViewer.Collector.exe --test-toast` shows a test toast. Read alerts are removed after 30 days, unread ones after 180.
+The collector checks the rules after every snapshot. While it is not running, the viewer checks them itself for the data it loads (each snapshot once), so alerts still arrive while the viewer is open; for alerts while it is closed the collector must be running (see *Background collection*; re-run `scripts\Install-Collector.ps1` after updating to deploy the new version). An alert fires once when a condition becomes true and again only after it has gone back to false. Alerts appear in the **Alerts** tab with an unread banner, and - unless you turn off *Windows notifications for alerts* in Settings - as Windows toasts (at most 5 at a time plus a summary). `AnotherViewer.Collector.exe --test-toast` shows a test toast. Read alerts are removed after 30 days, unread ones after 180.
 
 **Model alerts:** with a trained `model.json` (see *Research tools*), tick **Alert on model picks** on the Watchlist tab and set the minimum predicted return. After each snapshot the collector scores every item and raises an alert for items whose predicted return reaches the minimum. To keep the list readable it adds at most the set number of new alerts per update, best predictions first (the rest wait their turn), and an item alerts again only after it has dropped below the minimum. The collector reads the model file at every snapshot, so retraining takes effect at the next update; with the rule on but no usable model it logs a warning and raises nothing. The prediction is a guess: judge the model with the backtest before relying on its alerts.
 

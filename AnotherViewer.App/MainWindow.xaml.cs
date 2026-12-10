@@ -82,9 +82,15 @@ namespace AnotherViewer.App
                     e.Handled = true;
                 }
             };
-            // The collector records alerts while the viewer is open too
+            // The collector records alerts while the viewer is open too; the same timer is the file watcher's safety net
             var alertTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
-            alertTimer.Tick += (_, _) => { _vm.Alerts.Refresh(); _vm.RefreshStatusIndicators(); };
+            alertTimer.Tick += (_, _) =>
+            {
+                _vm.Alerts.Refresh();
+                _vm.RefreshStatusIndicators();
+                _vm.CheckForMissedChanges();              // in case the file watcher missed a change or stopped
+                _ = _vm.Analysis.RefreshIfModelChanged();  // a model trained while the viewer is open
+            };
             alertTimer.Start();
             // Look for a newer release 10 s after start, then once a day (the Help menu checks on demand)
             var updateTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
@@ -130,11 +136,9 @@ namespace AnotherViewer.App
         {
             try
             {
-                var logDirectory = System.IO.Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TsmViewer", "logs");
                 var factory = LoggerFactory.Create(b => b
                     .SetMinimumLevel(LogLevel.Information)
-                    .AddProvider(new FileLoggerProvider(logDirectory)));
+                    .AddProvider(new FileLoggerProvider(FileLoggerProvider.DefaultDirectory)));
                 _logger = factory.CreateLogger("AnotherViewer");
                 _logger.LogInformation("AnotherViewer started");
             }

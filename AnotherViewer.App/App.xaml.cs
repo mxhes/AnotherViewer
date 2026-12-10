@@ -14,14 +14,16 @@ namespace AnotherViewer.App
     {
         private ILogger? _crashLogger;
 
+        /// <summary>Where the viewer, the collector and the updater write their logs (kept in TsmViewer from before the rename).</summary>
+        private static string LogDirectory => FileLoggerProvider.DefaultDirectory;
+
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
 
             try
             {
-                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TsmViewer", "logs");
-                var factory = LoggerFactory.Create(b => b.AddProvider(new FileLoggerProvider(dir, "anotherviewer")));
+                var factory = LoggerFactory.Create(b => b.AddProvider(new FileLoggerProvider(LogDirectory, "anotherviewer")));
                 _crashLogger = factory.CreateLogger("Unhandled");
             }
             catch
@@ -39,7 +41,7 @@ namespace AnotherViewer.App
         {
             _crashLogger?.LogError(e.Exception, "Unhandled UI exception");
             MessageBox.Show(
-                "Something went wrong: " + e.Exception.Message + "\n\nDetails were written to the log in %APPDATA%\\AnotherViewer\\logs.",
+                "Something went wrong: " + e.Exception.Message + "\n\nDetails were written to the log in " + LogDirectory + ".",
                 "AnotherViewer", MessageBoxButton.OK, MessageBoxImage.Error);
             e.Handled = true;
         }
