@@ -472,6 +472,19 @@ namespace AnotherViewer.Core.ViewModels
         /// <summary>Opens an item from the analysis table in the detail view.</summary>
         public void ShowItem(ItemRow item) => SelectedItem = item;
 
+        /// <summary>Opens the item of a Ledger row in the detail view; false (and a note in the status bar) when it is not in the loaded data.</summary>
+        public bool ShowLedgerItem(AnotherViewer.Core.Ledger.LedgerItemRow row)
+        {
+            var item = _all.FirstOrDefault(i => i.Scope == _selectedRealm && i.ItemKey == row.ItemKey);
+            if (item == null)
+            {
+                BottomStatusText = "That item is not in the loaded data.";
+                return false;
+            }
+            SelectedItem = item;
+            return true;
+        }
+
         public void ApplyFilter()
         {
             var text = _searchText.Trim();

@@ -5,6 +5,8 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:AnotherViewer.App"
         xmlns:core="clr-namespace:AnotherViewer.Core.Crafting;assembly=AnotherViewer.Core"
+        xmlns:vm="clr-namespace:AnotherViewer.Core.ViewModels;assembly=AnotherViewer.Core"
+        xmlns:led="clr-namespace:AnotherViewer.Core.Ledger;assembly=AnotherViewer.Core"
         xmlns:oxy="clr-namespace:OxyPlot.Wpf;assembly=OxyPlot.Wpf"
         mc:Ignorable="d"
         Title="AnotherViewer" Height="800" Width="1200" MinHeight="500" MinWidth="900"
@@ -589,6 +591,139 @@
                                 </StackPanel>
                             </Border>
                         </Grid>
+                    </TabItem>
+
+                    <TabItem x:Name="LedgerTab" Header="Ledger">
+                        <TabControl>
+                            <TabItem Header="Items">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+
+                                    <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" Background="{DynamicResource PanelBrush}">
+                                        <WrapPanel Margin="10,6,10,6">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="Period:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                                <ComboBox Width="120" Height="25" SelectedValuePath="Tag" SelectedValue="{Binding Ledger.Period}">
+                                                    <ComboBoxItem Content="Last 7 days" Tag="{x:Static vm:LedgerPeriod.Last7Days}"/>
+                                                    <ComboBoxItem Content="Last 30 days" Tag="{x:Static vm:LedgerPeriod.Last30Days}"/>
+                                                    <ComboBoxItem Content="All" Tag="{x:Static vm:LedgerPeriod.All}"/>
+                                                </ComboBox>
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="Source:" VerticalAlignment="Center" Margin="20,0,5,0"/>
+                                                <ComboBox Width="100" Height="25" SelectedValuePath="Tag" SelectedValue="{Binding Ledger.SourceFilter}"
+                                                          ToolTip="Where the item was sold or bought: the auction house, a vendor, or something else (trade, mail, COD)">
+                                                    <ComboBoxItem Content="All" Tag="{x:Static led:LedgerSourceFilter.All}"/>
+                                                    <ComboBoxItem Content="Auction" Tag="{x:Static led:LedgerSourceFilter.Auction}"/>
+                                                    <ComboBoxItem Content="Vendor" Tag="{x:Static led:LedgerSourceFilter.Vendor}"/>
+                                                    <ComboBoxItem Content="Other" Tag="{x:Static led:LedgerSourceFilter.Other}"/>
+                                                </ComboBox>
+                                            </StackPanel>
+                                            <ComboBox Width="150" Height="25" Margin="20,0,0,0" ItemsSource="{Binding Ledger.Characters}" SelectedItem="{Binding Ledger.SelectedCharacter}"/>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="Search:" VerticalAlignment="Center" Margin="20,0,5,0"/>
+                                                <TextBox Width="170" Height="25" ToolTip="Item name or id" Text="{Binding Ledger.SearchText, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </StackPanel>
+                                        </WrapPanel>
+                                    </Border>
+
+                                    <StackPanel Grid.Row="1" Margin="10,6,10,0" Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Ledger.Status}" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                        <TextBlock Text="  Loading..." Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"
+                                                   Visibility="{Binding Ledger.IsBusy, Converter={StaticResource BoolToVisibility}}"/>
+                                        <Button Content="Open Settings" Margin="12,0,0,0" Padding="10,2" Command="{Binding SettingsCommand}"/>
+                                    </StackPanel>
+
+                                    <WrapPanel Grid.Row="2" Margin="10,4,10,6" ToolTip="Sale and purchase prices are per item and already after the auction house cut. Trades between your own characters are left out.">
+                                        <TextBlock Text="Revenue " Foreground="{DynamicResource MutedTextBrush}"/>
+                                        <local:PriceText Amount="{Binding Ledger.Totals.Revenue}"/>
+                                        <TextBlock Text="   Spend " Foreground="{DynamicResource MutedTextBrush}"/>
+                                        <local:PriceText Amount="{Binding Ledger.Totals.Spend}"/>
+                                        <TextBlock Text="   Net cash " FontWeight="SemiBold"/>
+                                        <local:PriceText Amount="{Binding Ledger.Totals.NetCash}"/>
+                                        <TextBlock Text="   Other income " Foreground="{DynamicResource MutedTextBrush}"/>
+                                        <local:PriceText Amount="{Binding Ledger.Totals.OtherIncome}"/>
+                                        <TextBlock Text="   Other expenses " Foreground="{DynamicResource MutedTextBrush}"/>
+                                        <local:PriceText Amount="{Binding Ledger.Totals.OtherExpense}"/>
+                                        <TextBlock Text="   Repair bills " Foreground="{DynamicResource MutedTextBrush}"/>
+                                        <local:PriceText Amount="{Binding Ledger.Totals.RepairBills}"/>
+                                    </WrapPanel>
+
+                                    <DataGrid x:Name="LedgerGrid" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True"
+                                              ItemsSource="{Binding Ledger.Rows}" SelectionMode="Single" CanUserSortColumns="True"
+                                              Sorting="LedgerGrid_Sorting" MouseDoubleClick="LedgerGrid_MouseDoubleClick" EnableRowVirtualization="True">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="*" MinWidth="200" SortMemberPath="Name"/>
+                                            <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Sold" Binding="{Binding Sold}" Width="65" MinWidth="55" SortMemberPath="Sold"/>
+                                            <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Revenue" Binding="{Binding Revenue}" Width="105" MinWidth="92" SortMemberPath="Revenue"/>
+                                            <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Bought" Binding="{Binding Bought}" Width="70" MinWidth="60" SortMemberPath="Bought"/>
+                                            <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Spend" Binding="{Binding Spend}" Width="105" MinWidth="92" SortMemberPath="Spend"/>
+                                            <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Net cash" Binding="{Binding NetCash}" Width="105" MinWidth="92" SortMemberPath="NetCash"/>
+                                            <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Avg sell" Binding="{Binding AvgSell}" Width="100" MinWidth="88" SortMemberPath="AvgSell"/>
+                                            <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Avg buy" Binding="{Binding AvgBuy}" Width="100" MinWidth="88" SortMemberPath="AvgBuy"/>
+                                            <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Sell-through" Binding="{Binding SellThroughPercent, StringFormat='{}{0:0}%', TargetNullValue=''}" Width="90" MinWidth="80" SortMemberPath="SellThroughPercent"/>
+                                            <DataGridTextColumn Header="Last sale" Binding="{Binding LastSale, StringFormat='{}{0:yyyy-MM-dd HH:mm}', Converter={StaticResource LocalTimeConverter}, TargetNullValue=''}" Width="125" MinWidth="110" SortMemberPath="LastSale"/>
+                                            <DataGridTextColumn Header="Sources" Binding="{Binding Sources}" Width="120" MinWidth="100" SortMemberPath="Sources"/>
+                                            <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Est. craft profit (estimate)" Binding="{Binding EstCraftProfit}" Width="170" MinWidth="150" SortMemberPath="EstCraftProfit"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </Grid>
+                            </TabItem>
+
+                            <TabItem Header="Wealth">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Grid.Row="0" Margin="10,8,10,0" TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}" Text="{Binding Ledger.Status}"/>
+                                    <WrapPanel Grid.Row="1" Margin="10,6,10,6">
+                                        <TextBlock Text="Gold " Foreground="{DynamicResource MutedTextBrush}"/>
+                                        <local:PriceText Amount="{Binding Ledger.Summary.Gold}"/>
+                                        <TextBlock Text="   Items " Foreground="{DynamicResource MutedTextBrush}"/>
+                                        <local:PriceText Amount="{Binding Ledger.Summary.ItemsValue}"/>
+                                        <TextBlock Text="   Net worth " FontWeight="SemiBold"/>
+                                        <local:PriceText Amount="{Binding Ledger.Summary.NetWorth}"/>
+                                        <TextBlock Text="   7 days " Foreground="{DynamicResource MutedTextBrush}"/>
+                                        <local:PriceText Amount="{Binding Ledger.Summary.Change7d}"/>
+                                        <TextBlock Text="   30 days " Foreground="{DynamicResource MutedTextBrush}"/>
+                                        <local:PriceText Amount="{Binding Ledger.Summary.Change30d}"/>
+                                        <TextBlock Foreground="{DynamicResource WarnTextBrush}" Margin="14,0,0,0"
+                                                   ToolTip="Items with no market, region or vendor price count as 0 in the net worth">
+                                            <Run Text="{Binding Ledger.Summary.UnpricedCount, Mode=OneWay}"/><Run Text=" items unpriced"/>
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Ledger.Summary.UnpricedCount}" Value="0">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </WrapPanel>
+
+                                    <oxy:PlotView x:Name="WealthPlot" Grid.Row="2" Margin="10" Background="{DynamicResource PanelBrush}"/>
+
+                                    <DataGrid Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="170" CanUserSortColumns="False"
+                                              ItemsSource="{Binding Ledger.Locations}" SelectionMode="Single">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Character" Binding="{Binding Character}" Width="*" MinWidth="140"/>
+                                            <DataGridTextColumn Header="Where" Binding="{Binding Location}" Width="120" MinWidth="100"/>
+                                            <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Value" Binding="{Binding Value}" Width="140" MinWidth="120"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </Grid>
+                            </TabItem>
+                        </TabControl>
                     </TabItem>
 
                     <TabItem x:Name="AlertsTab" Header="Alerts">

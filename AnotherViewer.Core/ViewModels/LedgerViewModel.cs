@@ -9,6 +9,9 @@ namespace AnotherViewer.Core.ViewModels
 {
     public enum LedgerPeriod { Last7Days, Last30Days, All }
 
+    /// <summary>Where value sits: a character's gold or one inventory location (Bags, Bank, Mail, Auction), or the warbank. A record, not a tuple, so the grid can bind it.</summary>
+    public sealed record LedgerLocationRow(string Character, string Location, long Value);
+
     /// <summary>
     /// The Ledger tab: per-item profit and loss (Items) and gold and net worth over time (Wealth), read from the ledger
     /// tables of <c>history.db</c> and the characters in TSM's file. Loading happens off the UI thread; changing a filter
@@ -70,7 +73,7 @@ namespace AnotherViewer.Core.ViewModels
         private IReadOnlyList<(long Time, long Copper)> _goldSeries = Array.Empty<(long, long)>();
         private IReadOnlyList<NetWorthPoint> _netWorth = Array.Empty<NetWorthPoint>();
         private WealthSummary _summary = new(null, null, null, null, null, 0);
-        private IReadOnlyList<(string Character, string Location, long Value)> _locations = Array.Empty<(string, string, long)>();
+        private IReadOnlyList<LedgerLocationRow> _locations = Array.Empty<LedgerLocationRow>();
 
         public LedgerViewModel(HistoryStore? store, SettingsManager settings, ILogger? logger, Func<DateTimeOffset>? clock = null,
             LedgerSync? sync = null, TimeSpan? searchDelay = null)
@@ -113,7 +116,7 @@ namespace AnotherViewer.Core.ViewModels
         public IReadOnlyList<(long Time, long Copper)> GoldSeries { get => _goldSeries; private set => SetProperty(ref _goldSeries, value); }
         public IReadOnlyList<NetWorthPoint> NetWorth { get => _netWorth; private set => SetProperty(ref _netWorth, value); }
         public WealthSummary Summary { get => _summary; private set => SetProperty(ref _summary, value); }
-        public IReadOnlyList<(string Character, string Location, long Value)> Locations { get => _locations; private set => SetProperty(ref _locations, value); }
+        public IReadOnlyList<LedgerLocationRow> Locations { get => _locations; private set => SetProperty(ref _locations, value); }
 
         /// <summary>Reloads the ledger for the selected realm scope (e.g. "Normal-Horde") and re-filters.</summary>
         public Task UpdateAsync(IReadOnlyList<ItemRow> realmItems, string? scope)
@@ -125,7 +128,7 @@ namespace AnotherViewer.Core.ViewModels
         private sealed record Loaded(IReadOnlyList<LedgerRecord> Records, HashSet<string> Own, HashSet<string> Faction,
             Dictionary<string, string> Names, IReadOnlyDictionary<int, long> CraftCost, string Realm, string FileNote,
             string ImportNote, IReadOnlyList<(long, long)> GoldSeries, IReadOnlyList<NetWorthPoint> NetWorth,
-            IReadOnlyList<(string, string, long)> Locations);
+            IReadOnlyList<LedgerLocationRow> Locations);
 
         private async Task RunAsync(IReadOnlyList<ItemRow> items, string scope)
         {
@@ -236,9 +239,9 @@ namespace AnotherViewer.Core.ViewModels
                 BuildLocations(scope, group, data));
         }
 
-        private IReadOnlyList<(string, string, long)> BuildLocations(string scope, List<TsmCharacter> group, TsmSavedData? data)
+        private IReadOnlyList<LedgerLocationRow> BuildLocations(string scope, List<TsmCharacter> group, TsmSavedData? data)
         {
-            var list = new List<(string, string, long)>();
+            var list = new List<LedgerLocationRow>();
             if (data == null || _store == null || group.Count == 0)
                 return list;
             var valuer = new NetWorthValuer(_store, new CsvItemMetaProvider(_settings.Current.ItemMetaCsvPath));
@@ -247,15 +250,15 @@ namespace AnotherViewer.Core.ViewModels
 
             foreach (var c in group)
             {
-                list.Add((c.Name, "Gold", c.Money));
+                list.Add(new LedgerLocationRow(c.Name, "Gold", c.Money));
                 foreach (var location in new[] { "Bags", "Bank", "Mail", "Auction" })
                     if (c.Inventory.TryGetValue(location, out var inventory) && inventory.Count > 0)
-                        list.Add((c.Name, location, Total(inventory)));
+                        list.Add(new LedgerLocationRow(c.Name, location, Total(inventory)));
             }
             if (data.WarbankMoney > 0)
-                list.Add(("Warbank", "Gold", data.WarbankMoney));
+                list.Add(new LedgerLocationRow("Warbank", "Gold", data.WarbankMoney));
             if (data.WarbankInventory.Count > 0)
-                list.Add(("Warbank", "Warbank", Total(data.WarbankInventory)));
+                list.Add(new LedgerLocationRow("Warbank", "Warbank", Total(data.WarbankInventory)));
             return list;
         }
 

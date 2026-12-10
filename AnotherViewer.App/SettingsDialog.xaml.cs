@@ -27,6 +27,7 @@ namespace AnotherViewer.App
             _originalSettings = new Settings
             {
                 TsmAppDataPath = _settings.Current.TsmAppDataPath,
+                TsmSavedVariablesPath = _settings.Current.TsmSavedVariablesPath,
                 ItemNamesCsvPath = _settings.Current.ItemNamesCsvPath,
                 ItemMetaCsvPath = _settings.Current.ItemMetaCsvPath,
                 RecipesCsvPath = _settings.Current.RecipesCsvPath,
@@ -58,6 +59,20 @@ namespace AnotherViewer.App
             if (openFileDialog.ShowDialog() == true)
             {
                 TsmPathTextBox.Text = openFileDialog.FileName;
+            }
+        }
+
+        private void BrowseSavedVariables_Click(object sender, RoutedEventArgs e)
+        {
+            var openFileDialog = new OpenFileDialog
+            {
+                Filter = "TSM SavedVariables (TradeSkillMaster.lua)|TradeSkillMaster.lua|Lua files (*.lua)|*.lua|All files (*.*)|*.*",
+                Multiselect = false
+            };
+
+            if (openFileDialog.ShowDialog() == true)
+            {
+                SavedVariablesPathTextBox.Text = openFileDialog.FileName;
             }
         }
 
@@ -194,6 +209,7 @@ namespace AnotherViewer.App
         {
             // Revert to original settings
             _settings.Current.TsmAppDataPath = _originalSettings.TsmAppDataPath;
+            _settings.Current.TsmSavedVariablesPath = _originalSettings.TsmSavedVariablesPath;
             _settings.Current.ItemNamesCsvPath = _originalSettings.ItemNamesCsvPath;
             _settings.Current.ItemMetaCsvPath = _originalSettings.ItemMetaCsvPath;
             _settings.Current.RecipesCsvPath = _originalSettings.RecipesCsvPath;

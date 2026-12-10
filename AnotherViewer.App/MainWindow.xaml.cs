@@ -54,8 +54,9 @@ namespace AnotherViewer.App
             ThemeManager.Changed += (_, _) =>
             {
                 RedrawPlot();
+                RedrawWealthPlot();
                 // cells computed their colours (quality, up/down) from the old theme: rebuild them
-                foreach (var grid in new[] { ItemsDataGrid, AnalysisGrid, CraftingGrid, WatchlistGrid, AlertsGrid })
+                foreach (var grid in new[] { ItemsDataGrid, AnalysisGrid, CraftingGrid, LedgerGrid, WatchlistGrid, AlertsGrid })
                     grid.Items.Refresh();
             };
             _vm.Analysis.PropertyChanged += (_, e) =>
@@ -73,6 +74,22 @@ namespace AnotherViewer.App
                         column.SortDirection = column.SortMemberPath == _vm.Crafting.SortPath
                             ? (_vm.Crafting.SortDescending ? ListSortDirection.Descending : ListSortDirection.Ascending)
                             : null;
+            };
+            _vm.Ledger.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(LedgerViewModel.Rows) or nameof(LedgerViewModel.SortPath) or nameof(LedgerViewModel.SortDescending))
+                    foreach (var column in LedgerGrid.Columns)
+                        column.SortDirection = column.SortMemberPath == _vm.Ledger.SortPath
+                            ? (_vm.Ledger.SortDescending ? ListSortDirection.Descending : ListSortDirection.Ascending)
+                            : null;
+                if (e.PropertyName is nameof(LedgerViewModel.GoldSeries) or nameof(LedgerViewModel.NetWorth))
+                    RedrawWealthPlot();
+            };
+            // the collector may have imported since the last load: opening the tab reads the database again
+            MainTabControl.SelectionChanged += (_, e) =>
+            {
+                if (e.OriginalSource == MainTabControl && LedgerTab.IsSelected)
+                    _vm.RefreshLedger();
             };
             PreviewKeyDown += (_, e) =>
             {
@@ -174,6 +191,22 @@ namespace AnotherViewer.App
         {
             var d = _vm.Detail;
             HistoryPlot.Model = HistoryPlotBuilder.Build(d.ChartSeries, d.ChartTitle, d.SelectedTimeframe, d.ShowBands);
+        }
+
+        private void RedrawWealthPlot() =>
+            WealthPlot.Model = WealthPlotBuilder.Build(_vm.Ledger.GoldSeries, _vm.Ledger.NetWorth);
+
+        private void LedgerGrid_Sorting(object sender, DataGridSortingEventArgs e)
+        {
+            if (!_vm.Ledger.SortBy(e.Column.SortMemberPath))
+                return;
+            e.Handled = true;
+        }
+
+        private void LedgerGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (LedgerGrid.SelectedItem is AnotherViewer.Core.Ledger.LedgerItemRow row && _vm.ShowLedgerItem(row))
+                DetailsTab.IsSelected = true;
         }
 
         // Numeric columns sort through the view model so the order survives reloads and searches

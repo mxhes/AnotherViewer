@@ -1,4 +1,4 @@
-# AnotherViewer
+﻿# AnotherViewer
 
 A WPF application for viewing Trade Skill Master auction data.
 
@@ -8,6 +8,7 @@ A WPF application for viewing Trade Skill Master auction data.
 - Gold/silver/copper price formatting, item names, quality colours, class filter and vendor price
 - **History:** every load is saved, with a price chart per item (optional min / mean / max lines per series); a background collector keeps recording while the viewer is closed
 - **Analysis:** deal %, flip profit, profit/day, trust flags, trend and z-score indicators
+- **Ledger:** what you actually sold and bought per item, and your net worth over time, from TSM's own accounting data
 - **Watchlist and alerts:** price rules and a deal scan, recorded by the collector and shown as in-app alerts and Windows toasts
 
 ## Project Structure
@@ -120,6 +121,17 @@ The **Crafting** tab ranks recipes by profit for the selected realm: what the ma
 The recipes come from wago.tools for your game build: open **Settings** and use **Download...** under *Crafting Recipes File Path* (it asks first, shows what is fetched and where it is saved, and only sends your build number). The result is a small `recipes.csv` in `%APPDATA%\TsmViewer`. Until you download it, the tab says so.
 
 *Materials at* chooses whether materials are priced at the minimum buyout (default, what you would pay now) or the market value. The product is valued at its market value, falling back to the region value. A recipe with a material that has no auction house price is **incomplete**: it is hidden by default (and its profit is never shown), because a missing price must not look cheap. Items that only vendors sell have no auction price, so such recipes show up as incomplete. Filters work like the Analysis tab (minimum region sales per day, only profitable, hide flagged, profession). Not covered: cooldowns, skill levels, recipes you know, and crafting a material yourself.
+
+## Ledger
+
+The **Ledger** tab shows what actually happened, from the accounting data TSM keeps in its SavedVariables file (`WTF\Account\<account>\SavedVariables\TradeSkillMaster.lua`, found next to the AppData file; choose another one in Settings under *TSM SavedVariables*). The file is only read, never changed.
+
+- **Items:** per item for the selected realm and period (last 7 days, last 30 days, all): units sold and bought, revenue, spend, **net cash**, average sell and buy price, sell-through (units sold at auction out of units sold plus expired and cancelled auctions), last sale and sale sources. Filter by source (auction, vendor, other), character and name. Double-click a row to open the item. Above the grid: revenue, spend, net cash, other gold income and expenses, and repair bills.
+- **Prices are already after the auction house cut** (TSM records what you received), so nothing is subtracted again. Trades between your own characters (selling to or buying from your bank character, gold transfers) are left out everywhere, because they are neither income nor spend.
+- **Est. craft profit (estimate):** for items that are the product of a recipe (see *Crafting tab*): units sold x (average sell price - the material cost per item at today's minimum buyout, cheapest complete recipe). TSM does not record which craft used which materials, so this is a guess and is blank when there is no recipe or a material has no price.
+- **Wealth:** your gold over time (all characters of the realm plus the warbank) and your net worth: gold plus what you carry in bags, bank, mail and auctions, valued at the realm market value, else the region market value, else the vendor price. Items with none of these count as 0 and are listed as unpriced. A table shows where the value sits per character. The 7- and 30-day changes appear once there are points that far back.
+
+The viewer copies the records into `history.db` (the collector does this whenever the TSM file changes, the viewer when it loads data and no collector is running), so the history is kept even after TSM trims its own records, and clearing the price history leaves it alone. Importing the same file again adds nothing. For the collector to import while the viewer is closed, re-run `scripts\Install-Collector.ps1` after updating. TSM only writes its file at logout or `/reload`, so net worth builds up from the first import on, with one point on each day TSM wrote its file.
 
 ## Analysis views
 
