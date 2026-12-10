@@ -173,6 +173,54 @@ namespace AnotherViewer.Tests
             public void Report(double value) => _on(value);
         }
 
+        private sealed class StallContent : HttpContent
+        {
+            protected override Task SerializeToStreamAsync(Stream stream, System.Net.TransportContext? context) => Task.CompletedTask;
+            protected override bool TryComputeLength(out long length) { length = 1000; return true; }
+            protected override Task<Stream> CreateContentReadStreamAsync() => Task.FromResult<Stream>(new StallStream());
+        }
+
+        // a connection that sends nothing and never closes
+        private sealed class StallStream : Stream
+        {
+            public override bool CanRead => true;
+            public override bool CanSeek => false;
+            public override bool CanWrite => false;
+            public override long Length => throw new NotSupportedException();
+            public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+            public override void Flush() { }
+            public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+            public override void SetLength(long value) => throw new NotSupportedException();
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+            public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+                return 0;
+            }
+        }
+
+        private sealed class StallHandler : HttpMessageHandler
+        {
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+                Task.FromResult(request.RequestUri!.ToString().EndsWith(".sha256")
+                    ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(new string(Convert.ToChar("a"), 64) + "  " + ZipName) }
+                    : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StallContent() });
+        }
+
+        [Fact]
+        public async Task Prepare_AStalledDownload_TimesOut_InsteadOfHangingForever()
+        {
+            var downloader = new UpdateDownloader(new HttpClient(new StallHandler()), _root, stallTimeout: TimeSpan.FromMilliseconds(300));
+
+            var work = downloader.PrepareAsync(Info(), null, CancellationToken.None);
+
+            var finished = await Task.WhenAny(work, Task.Delay(TimeSpan.FromSeconds(10)));
+            Assert.Same(work, finished);
+            await Assert.ThrowsAsync<TimeoutException>(() => work);
+            Assert.Empty(Directory.GetFileSystemEntries(_root));
+        }
+
         [Fact]
         public async Task Prepare_Cancelled_LeavesNothingBehind()
         {

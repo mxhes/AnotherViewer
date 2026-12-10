@@ -20,7 +20,7 @@ namespace AnotherViewer.App
                 + $" -AppDir \"{appDir}\" -StagingDir \"{stagingPath}\""
                 + (collectorDir != null ? $" -CollectorDir \"{collectorDir}\"" : string.Empty)
                 + (restart ? " -Restart" : string.Empty);
-            Process.Start(new ProcessStartInfo("powershell.exe", args) { CreateNoWindow = true, UseShellExecute = false });
+            Process.Start(new ProcessStartInfo("powershell.exe", args) { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Path.GetTempPath() });
         }
     }
 }

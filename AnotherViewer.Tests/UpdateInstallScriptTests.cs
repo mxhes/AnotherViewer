@@ -53,11 +53,11 @@ namespace AnotherViewer.Tests
             return p.Id;
         }
 
-        private int Run(int pid, bool withCollector = true, TimeSpan? timeout = null)
+        private int Run(int pid, bool withCollector = true, TimeSpan? timeout = null, string? workingDirectory = null, string extraArgs = "")
         {
             var args = $"-NoProfile -ExecutionPolicy Bypass -File \"{ScriptPath()}\" -ViewerPid {pid} -AppDir \"{AppDir}\" -StagingDir \"{Staging}\" -LogPath \"{Log}\" -SkipTask"
-                + (withCollector ? $" -CollectorDir \"{CollectorDir}\"" : "");
-            using var p = Process.Start(new ProcessStartInfo("powershell.exe", args) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true })!;
+                + (withCollector ? $" -CollectorDir \"{CollectorDir}\"" : "") + extraArgs;
+            using var p = Process.Start(new ProcessStartInfo("powershell.exe", args) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = workingDirectory ?? "" })!;
             p.StandardOutput.ReadToEnd();
             p.StandardError.ReadToEnd();
             Assert.True(p.WaitForExit((int)(timeout ?? TimeSpan.FromSeconds(60)).TotalMilliseconds), "script did not finish");
@@ -78,7 +78,60 @@ namespace AnotherViewer.Tests
             Assert.False(Directory.Exists(AppDir + ".old"));
             Assert.False(Directory.Exists(CollectorDir + ".old"));
             Assert.False(Directory.Exists(Staging));
+            Assert.False(Directory.Exists(Path.GetDirectoryName(Staging)), "the whole update folder goes, not just staging");
             Assert.Contains("updated", File.ReadAllText(Log), StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public void Swap_Works_WhenTheScriptIsStartedWithTheAppFolderAsItsWorkingDirectory()
+        {
+            // the viewer is started from its own folder, and the updater it launches inherits that working directory
+            MakeInstalled(); MakeStaged();
+
+            Assert.Equal(0, Run(ExitedPid(), workingDirectory: AppDir));
+
+            Assert.Equal("new app", File.ReadAllText(Path.Combine(AppDir, "AnotherViewer.App.exe")));
+        }
+
+        [Fact]
+        public void Swap_Works_WhenTheCollectorFolderIsTheWorkingDirectory()
+        {
+            MakeInstalled(); MakeStaged();
+
+            Assert.Equal(0, Run(ExitedPid(), workingDirectory: CollectorDir));
+
+            Assert.Equal("new collector", File.ReadAllText(Path.Combine(CollectorDir, "AnotherViewer.Collector.exe")));
+        }
+
+        [Fact]
+        public void Swap_CopesWithBracketsInThePaths_AndCopiesHiddenFiles()
+        {
+            MakeInstalled();
+            Write(Path.Combine(Staging, "app", "AnotherViewer.App.exe"), "new app");
+            var hidden = Path.Combine(Staging, "app", ".hidden");
+            Write(hidden, "h");
+            File.SetAttributes(hidden, FileAttributes.Hidden);
+            Directory.CreateDirectory(Path.Combine(Staging, "app", "[sub]"));
+            Write(Path.Combine(Staging, "app", "[sub]", "x.txt"), "x");
+
+            Assert.Equal(0, Run(ExitedPid(), withCollector: false));
+
+            Assert.True(File.Exists(Path.Combine(AppDir, ".hidden")));
+            Assert.True(File.Exists(Path.Combine(AppDir, "[sub]", "x.txt")));
+        }
+
+        [Fact]
+        public void FailedSwap_WithRestart_StartsTheOldViewerAgain()
+        {
+            MakeInstalled(); MakeStaged();
+            // a real executable stands in for the viewer so that it can be started
+            File.Copy(Path.Combine(Environment.SystemDirectory, "whoami.exe"), Path.Combine(AppDir, "AnotherViewer.App.exe"), overwrite: true);
+            using var locked = new FileStream(Path.Combine(Staging, "collector", "AnotherViewer.Collector.exe"), FileMode.Open, FileAccess.Read, FileShare.None);
+
+            Assert.Equal(1, Run(ExitedPid(), extraArgs: " -Restart"));
+
+            Assert.True(File.Exists(Path.Combine(AppDir, "old-only.txt")), "the old install is back");
+            Assert.Contains("viewer restarted", File.ReadAllText(Log), StringComparison.OrdinalIgnoreCase);
         }
 
         [Fact]

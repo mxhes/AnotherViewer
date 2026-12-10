@@ -161,9 +161,28 @@ namespace AnotherViewer.Core.ViewModels
             if (_state != UpdateState.Ready)
                 return;
 
-            _applied = true;
-            _applier.Apply(_staging, restart: true);
+            if (!TryApply(restart: true))
+                return;
             ShutdownRequested?.Invoke();
+        }
+
+        /// <summary>Hands the staged release to the applier; a failure is shown and logged, never thrown, and can be retried.</summary>
+        private bool TryApply(bool restart)
+        {
+            _applied = true;
+            try
+            {
+                _applier.Apply(_staging, restart);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Could not start the update");
+                _applied = false;
+                StatusMessage = "Starting the update failed. It will be tried again.";
+                State = UpdateState.Failed;
+                return false;
+            }
         }
 
         /// <summary>Call when the viewer is closing: cancels a running download, or installs a finished one (automatic mode only).</summary>
@@ -175,10 +194,7 @@ namespace AnotherViewer.Core.ViewModels
                 return;
             }
             if (_state == UpdateState.Ready && !_applied && _settings.Current.AutoInstallUpdates && _applier.CanApply)
-            {
-                _applied = true;
-                _applier.Apply(_staging, restart: false);
-            }
+                TryApply(restart: false);
         }
     }
 }

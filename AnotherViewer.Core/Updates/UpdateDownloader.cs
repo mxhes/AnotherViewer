@@ -36,9 +36,13 @@ namespace AnotherViewer.Core.Updates
         private readonly HttpClient _http;
         private readonly string _root;
         private readonly string _repository;
+        private readonly TimeSpan _stallTimeout;
 
-        public UpdateDownloader(HttpClient? http = null, string? rootDirectory = null, string repository = UpdateChecker.DefaultRepository)
+        /// <param name="stallTimeout">How long a connection may deliver nothing before the download is given up (default 2 minutes).</param>
+        public UpdateDownloader(HttpClient? http = null, string? rootDirectory = null, string repository = UpdateChecker.DefaultRepository,
+            TimeSpan? stallTimeout = null)
         {
+            _stallTimeout = stallTimeout ?? TimeSpan.FromMinutes(2);
             _http = http ?? SharedClient;
             _root = rootDirectory ?? DefaultRoot;
             _repository = repository;
@@ -137,32 +141,52 @@ namespace AnotherViewer.Core.Updates
 
         private async Task<string> GetTextAsync(Uri url, CancellationToken ct)
         {
-            using var response = await _http.GetAsync(url, ct).ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
-            return await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            stall.CancelAfter(_stallTimeout);
+            try
+            {
+                using var response = await _http.GetAsync(url, stall.Token).ConfigureAwait(false);
+                response.EnsureSuccessStatusCode();
+                return await response.Content.ReadAsStringAsync(stall.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                throw new TimeoutException("The server did not answer in time.");
+            }
         }
 
         /// <summary>Saves the file and returns its SHA-256 (lower-case hex), hashing while it is written.</summary>
         private async Task<string> DownloadAsync(Uri url, string path, IProgress<double>? progress, CancellationToken ct)
         {
-            using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
-            long? length = response.Content.Headers.ContentLength;
-            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            await using var network = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-            await using var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
-            var buffer = new byte[81920];
-            long total = 0;
-            int read;
-            while ((read = await network.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+            // the stall timer restarts after every chunk: a slow but moving download is fine, a silent one is given up
+            using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            stall.CancelAfter(_stallTimeout);
+            try
             {
-                hash.AppendData(buffer, 0, read);
-                await file.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
-                total += read;
-                if (length is > 0)
-                    progress?.Report(Math.Min(0.99, total / (double)length.Value));
+                using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, stall.Token).ConfigureAwait(false);
+                response.EnsureSuccessStatusCode();
+                long? length = response.Content.Headers.ContentLength;
+                using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                await using var network = await response.Content.ReadAsStreamAsync(stall.Token).ConfigureAwait(false);
+                await using var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+                var buffer = new byte[81920];
+                long total = 0;
+                int read;
+                while ((read = await network.ReadAsync(buffer, stall.Token).ConfigureAwait(false)) > 0)
+                {
+                    stall.CancelAfter(_stallTimeout);
+                    hash.AppendData(buffer, 0, read);
+                    await file.WriteAsync(buffer.AsMemory(0, read), stall.Token).ConfigureAwait(false);
+                    total += read;
+                    if (length is > 0)
+                        progress?.Report(Math.Min(0.99, total / (double)length.Value));
+                }
+                return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
             }
-            return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                throw new TimeoutException("The download stopped delivering data.");
+            }
         }
 
         private static void DeleteQuietly(string dir)

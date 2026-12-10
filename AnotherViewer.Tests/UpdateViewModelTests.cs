@@ -51,8 +51,13 @@ namespace AnotherViewer.Tests
         private sealed class FakeApplier : IUpdateApplier
         {
             public bool CanApply { get; set; } = true;
+            public Exception? Throw;
             public List<(string Staging, bool Restart)> Applied { get; } = new();
-            public void Apply(string stagingPath, bool restart) => Applied.Add((stagingPath, restart));
+            public void Apply(string stagingPath, bool restart)
+            {
+                if (Throw != null) throw Throw;
+                Applied.Add((stagingPath, restart));
+            }
         }
 
         private sealed class FakeShell : IShellActions
@@ -221,6 +226,37 @@ namespace AnotherViewer.Tests
             Assert.Contains("failed", rig.Vm.StatusMessage, StringComparison.OrdinalIgnoreCase);
             Assert.Empty(rig.Applier.Applied);
             Assert.Equal(0, rig.Shutdowns);
+        }
+
+        [Fact]
+        public async Task UpdateNow_WhenTheApplierThrows_ShowsFailed_DoesNotClose_AndCanBeRetried()
+        {
+            var rig = new Rig();
+            rig.Applier.Throw = new InvalidOperationException("cannot start the updater");
+            await rig.Vm.CheckAsync(false);
+
+            await rig.Vm.UpdateNowCommand.ExecuteAsync(null);   // must not throw
+
+            Assert.Equal(UpdateState.Failed, rig.Vm.State);
+            Assert.Contains("failed", rig.Vm.StatusMessage, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(0, rig.Shutdowns);
+
+            rig.Applier.Throw = null;
+            await rig.Vm.UpdateNowCommand.ExecuteAsync(null);
+            Assert.Single(rig.Applier.Applied);
+            Assert.Equal(1, rig.Shutdowns);
+        }
+
+        [Fact]
+        public async Task ClosingInAutoMode_WhenTheApplierThrows_DoesNotThrow()
+        {
+            var rig = new Rig(auto: true);
+            rig.Applier.Throw = new InvalidOperationException("cannot start the updater");
+            await rig.Vm.CheckAsync(false);
+
+            var ex = Record.Exception(() => rig.Vm.OnViewerClosing());
+
+            Assert.Null(ex);
         }
 
         [Fact]
