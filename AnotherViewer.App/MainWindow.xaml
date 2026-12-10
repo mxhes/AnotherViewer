@@ -38,6 +38,7 @@
             <MenuItem Header="_Help">
                 <MenuItem Header="_Check for updates" Click="CheckForUpdatesMenuItem_Click"/>
                 <MenuItem Header="_About" Click="AboutMenuItem_Click"/>
+                <MenuItem x:Name="UninstallMenuItem" Header="_Uninstall…" Click="UninstallMenuItem_Click" Visibility="Collapsed"/>
             </MenuItem>
         </Menu>
 

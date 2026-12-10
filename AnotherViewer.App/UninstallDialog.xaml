@@ -1,0 +1,16 @@
+<Window x:Class="AnotherViewer.App.UninstallDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Uninstall AnotherViewer" Width="520" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="16">
+        <TextBlock Text="Uninstall AnotherViewer?" FontWeight="Bold" FontSize="16" Margin="0,0,0,8"/>
+        <TextBlock Text="This will remove:" Margin="0,0,0,4"/>
+        <TextBlock x:Name="TargetsText" TextWrapping="Wrap" Margin="12,0,0,12"/>
+        <CheckBox x:Name="DataBox" Content="Also delete settings, history and logs (%APPDATA%\TsmViewer)" Margin="0,0,0,12" Checked="DataBox_Changed" Unchecked="DataBox_Changed"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Uninstall" MinWidth="100" Padding="12,4" Margin="0,0,8,0" IsDefault="True" Click="Ok_Click"/>
+            <Button Content="Cancel" MinWidth="100" Padding="12,4" IsCancel="True"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

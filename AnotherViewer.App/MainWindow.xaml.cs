@@ -1,5 +1,7 @@
 using System;
 using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -24,6 +26,7 @@ namespace AnotherViewer.App
             InitializeComponent();
 
             SetupLogging();
+            UninstallMenuItem.Visibility = InstallLayout.TryResolve(AppContext.BaseDirectory, out _, out _) ? Visibility.Visible : Visibility.Collapsed;
             var settings = new SettingsManager(SettingsManager.DefaultFilePath);
             settings.Load();
             ThemeManager.Attach(this);
@@ -282,6 +285,37 @@ namespace AnotherViewer.App
             await updates.CheckAsync(true);
             if (updates.State == UpdateState.Idle && updates.StatusMessage.Length > 0)
                 MessageBox.Show(this, updates.StatusMessage, "Check for updates", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void UninstallMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            if (!InstallLayout.TryResolve(AppContext.BaseDirectory, out var appDir, out _))
+                return;
+            var root = Path.GetDirectoryName(appDir)!;
+            var installer = new Installer(new WindowsInstallSystem(), _logger, root);
+            var dialog = new UninstallDialog(installer.UninstallTargets) { Owner = this };
+            if (dialog.ShowDialog() != true)
+                return;
+            installer.UninstallExceptRoot(dialog.IncludeData);
+            // a running exe cannot delete its own folder: a hidden helper waits for this process, then removes it
+            string Q(string path) => path.Replace("'", "''");
+            var command = $"Wait-Process -Id {Environment.ProcessId} -ErrorAction SilentlyContinue; Remove-Item -LiteralPath '{Q(root)}' -Recurse -Force";
+            if (dialog.IncludeData)
+                command += $"; Remove-Item -LiteralPath '{Q(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TsmViewer"))}' -Recurse -Force";
+            try
+            {
+                Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command \"{command}\"")
+                {
+                    CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Path.GetTempPath(),
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Could not start the uninstall helper");
+                MessageBox.Show(this, "Shortcuts and the collector task are removed, but the folder could not be deleted automatically. Delete it yourself:\n" + root,
+                    "Uninstall", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            Application.Current.Shutdown();
         }
 
         private void AboutMenuItem_Click(object sender, RoutedEventArgs e)
