@@ -10,8 +10,14 @@ namespace AnotherViewer.Core.Crafting
     public enum MaterialPriceBasis { MinBuyout, MarketValue }
 
     /// <summary>One material line of a recipe at the current prices; a null price means the item has no usable price.</summary>
-    public sealed record MaterialCost(int ItemId, string Name, int Count, long? UnitPrice, long? LineTotal, int? Quality = null)
+    public sealed record MaterialCost(int ItemId, string Name, int Count, long? UnitPrice, long? LineTotal, int? Quality = null,
+        long? BuyPrice = null, long? CraftPrice = null, bool Crafted = false, Recipe? Via = null)
     {
+        /// <summary>"craft 1s 0c (buy 1s 65c)", "buy 1s 65c" or "craft 1s 0c"; empty when no source prices are known.</summary>
+        public string SourceText => CraftPrice.HasValue
+            ? $"craft {PriceFormatter.Format(CraftPrice.Value)}" + (BuyPrice.HasValue ? $" (buy {PriceFormatter.Format(BuyPrice.Value)})" : string.Empty)
+            : BuyPrice.HasValue ? $"buy {PriceFormatter.Format(BuyPrice.Value)}" : string.Empty;
+
         /// <summary>"Unpriced" when the item has no usable auction house price.</summary>
         public string Note => UnitPrice.HasValue ? string.Empty : "Unpriced";
     }
@@ -66,14 +72,9 @@ namespace AnotherViewer.Core.Crafting
         /// </summary>
         public static CraftingRun Compute(IReadOnlyList<Recipe> recipes, IReadOnlyList<ItemRow> realmItems, string scope,
             MaterialPriceBasis basis, HistoryStore? store, DateTimeOffset now,
-            IReadOnlyDictionary<string, ItemAnalysis>? reuseAnalysis = null)
+            IReadOnlyDictionary<string, ItemAnalysis>? reuseAnalysis = null, CraftPlanner? planner = null)
         {
-            var rows = new Dictionary<int, ItemRow>();
-            foreach (var row in realmItems)
-            {
-                if (int.TryParse(row.ItemKey, out int id) && id.ToString() == row.ItemKey)
-                    rows.TryAdd(id, row);
-            }
+            var rows = RowsById(realmItems);
 
             // Products that have a value at all, analysed once (sales per day and flags come from the Analysis logic)
             var productRows = recipes
@@ -104,10 +105,15 @@ namespace AnotherViewer.Core.Crafting
                 foreach (var m in recipe.Materials)
                 {
                     rows.TryGetValue(m.ItemId, out var row);
-                    long? unit = row == null ? null : PositiveOrNull(basis == MaterialPriceBasis.MinBuyout ? row.MinBuyout : row.MarketValue);
+                    var unitCost = planner?.CostOf(m.ItemId);
+                    long? unit = unitCost != null ? unitCost.Best
+                        : row == null ? null : PositiveOrNull(basis == MaterialPriceBasis.MinBuyout ? row.MinBuyout : row.MarketValue);
                     long? line = unit.HasValue ? unit.Value * m.Count : null;
                     if (line == null) incomplete = true; else cost += line.Value;
-                    materials.Add(new MaterialCost(m.ItemId, row?.Name ?? NameOf(names, m.ItemId), m.Count, unit, line, row?.Quality));
+                    materials.Add(unitCost == null
+                        ? new MaterialCost(m.ItemId, row?.Name ?? NameOf(names, m.ItemId), m.Count, unit, line, row?.Quality)
+                        : new MaterialCost(m.ItemId, row?.Name ?? NameOf(names, m.ItemId), m.Count, unit, line, row?.Quality,
+                            unitCost.Buy, unitCost.Craft, unitCost.Crafted, unitCost.Crafted ? unitCost.Via : null));
                 }
 
                 long revenue = (long)Math.Round(recipe.ProductCount * value * (1 - AnalysisEngine.AuctionHouseCut));
@@ -124,6 +130,18 @@ namespace AnotherViewer.Core.Crafting
                     a?.SoldPerDay, perDay, a?.Flags ?? AnalysisFlags.None, incomplete, product.Quality, PositiveOrNull(product.MarketValue) == null));
             }
             return new CraftingRun(results, without, analysis);
+        }
+
+        /// <summary>The loaded items of one realm by plain item id (variants are left out).</summary>
+        public static Dictionary<int, ItemRow> RowsById(IEnumerable<ItemRow> realmItems)
+        {
+            var rows = new Dictionary<int, ItemRow>();
+            foreach (var row in realmItems)
+            {
+                if (int.TryParse(row.ItemKey, out int id) && id.ToString() == row.ItemKey)
+                    rows.TryAdd(id, row);
+            }
+            return rows;
         }
 
         private static string NameOf(IItemNameProvider? names, int itemId) =>
