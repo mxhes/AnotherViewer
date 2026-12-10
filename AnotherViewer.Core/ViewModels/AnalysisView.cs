@@ -17,7 +17,8 @@ namespace AnotherViewer.Core.ViewModels
         int? ClassId,
         string SortPath,
         bool SortDescending,
-        IReadOnlyList<string> HiddenColumns)
+        IReadOnlyList<string> HiddenColumns,
+        bool OnlyVendorFlips = false)
     {
         /// <summary>True when everything except the name is the same (hidden columns compared as a set).</summary>
         public bool SameSetup(AnalysisView other) =>
@@ -25,6 +26,7 @@ namespace AnotherViewer.Core.ViewModels
             && MinMarketGold == other.MinMarketGold
             && OnlyProfitable == other.OnlyProfitable
             && HideFlagged == other.HideFlagged
+            && OnlyVendorFlips == other.OnlyVendorFlips
             && ClassId == other.ClassId
             && string.Equals(SortPath, other.SortPath, StringComparison.Ordinal)
             && SortDescending == other.SortDescending
@@ -44,6 +46,8 @@ namespace AnotherViewer.Core.ViewModels
             new AnalysisColumn("MarketValue", "Market Value"),
             new AnalysisColumn("DealPercent", "Deal %"),
             new AnalysisColumn("FlipProfit", "Flip Profit"),
+            new AnalysisColumn("VendorPrice", "Vendor Price"),
+            new AnalysisColumn("VendorProfit", "Vendor Profit"),
             new AnalysisColumn("ProfitPerDay", "Profit/day"),
             new AnalysisColumn("ModelReturn", "Model %"),
             new AnalysisColumn("FlipMarginPercent", "Margin %"),
@@ -81,6 +85,7 @@ namespace AnotherViewer.Core.ViewModels
             new AnalysisView("Quick flips", 30, 1, true, true, null, "ProfitPerDay", true, HistoryColumns),
             new AnalysisView("High volume", 100, 0, false, true, null, "SoldPerDay", true, Array.Empty<string>()),
             new AnalysisView("Dips", 5, 1, false, true, null, "ZScore", false, Array.Empty<string>()),
+            new AnalysisView("Vendor flips", 0, 0, false, false, null, "VendorProfit", true, Array.Empty<string>(), OnlyVendorFlips: true),
         };
 
         public static AnalysisView Default => BuiltIn[0];

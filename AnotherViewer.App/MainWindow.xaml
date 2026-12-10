@@ -262,6 +262,9 @@
                                     </StackPanel>
                                     <CheckBox Content="Only profitable flips" VerticalAlignment="Center" Margin="20,0,0,0"
                                               IsChecked="{Binding Analysis.OnlyProfitable}"/>
+                                    <CheckBox Content="Only vendor flips" VerticalAlignment="Center" Margin="20,0,0,0"
+                                              ToolTip="Only items whose minimum buyout is below the price a vendor pays"
+                                              IsChecked="{Binding Analysis.OnlyVendorFlips}"/>
                                     <CheckBox Content="Hide flagged" VerticalAlignment="Center" Margin="20,0,0,0"
                                               ToolTip="Hide thin markets, price spikes and inflated market values"
                                               IsChecked="{Binding Analysis.HideFlagged}"/>
@@ -324,6 +327,8 @@
                                         </DataGridTextColumn.ElementStyle>
                                     </DataGridTextColumn>
                                     <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Flip Profit" Binding="{Binding FlipProfit}" Width="105" MinWidth="92" SortMemberPath="FlipProfit"/>
+                                    <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Vendor Price" Binding="{Binding VendorPrice}" Width="105" MinWidth="92" SortMemberPath="VendorPrice"/>
+                                    <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Vendor Profit" Binding="{Binding VendorProfit}" Width="105" MinWidth="92" SortMemberPath="VendorProfit"/>
                                     <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Profit/day" Binding="{Binding ProfitPerDayCopper}" Width="105" MinWidth="92" SortMemberPath="ProfitPerDay"/>
                                     <DataGridTextColumn HeaderStyle="{StaticResource NumberHeader}" Header="Model %" Binding="{Binding ModelReturnPercent, StringFormat='{}{0:+0.0;-0.0;0.0}%', TargetNullValue=''}" Width="80" MinWidth="70" SortMemberPath="ModelReturn">
                                         <DataGridTextColumn.ElementStyle>

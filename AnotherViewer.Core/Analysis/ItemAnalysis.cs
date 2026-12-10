@@ -25,7 +25,9 @@ namespace AnotherViewer.Core.Analysis
         PriceStats? Stats,
         double? ProfitPerDay = null,
         AnalysisFlags Flags = AnalysisFlags.None,
-        double? ModelReturn = null)
+        double? ModelReturn = null,
+        long? VendorPrice = null,
+        long? VendorProfit = null)
     {
         /// <summary>The saved model's predicted return in percent (after the AH cut, over the model's horizon); null without a model or score.</summary>
         public double? ModelReturnPercent => ModelReturn * 100;
@@ -108,6 +110,10 @@ namespace AnotherViewer.Core.Analysis
             long? market = ownMarket ?? region;
             bool regionFallback = ownMarket == null && region != null && buyout != null;
 
+            long? vendorPrice = Positive(item.VendorSellPrice);
+            long? vendorProfit = vendorPrice.HasValue && buyout.HasValue && vendorPrice.Value > buyout.Value
+                ? vendorPrice.Value - buyout.Value : null;
+
             double? deal = null, margin = null, regionGap = null;
             long? profit = null;
 
@@ -140,7 +146,8 @@ namespace AnotherViewer.Core.Analysis
 
             return new ItemAnalysis(
                 item, item.MinBuyout, item.MarketValue, item.RegionMarketValue, item.NumAuctions,
-                soldPerDay, saleRate, deal, profit, margin, regionGap, stats, profitPerDay, flags);
+                soldPerDay, saleRate, deal, profit, margin, regionGap, stats, profitPerDay, flags,
+                VendorPrice: vendorPrice, VendorProfit: vendorProfit);
         }
 
         private static long? Positive(long? v) => v.HasValue && v.Value > 0 ? v : null;
@@ -153,7 +160,8 @@ namespace AnotherViewer.Core.Analysis
         bool OnlyProfitable = false,
         string Search = "",
         bool HideFlagged = false,
-        int? ClassId = null)
+        int? ClassId = null,
+        bool OnlyVendorFlips = false)
     {
         public IEnumerable<ItemAnalysis> Apply(IEnumerable<ItemAnalysis> rows)
         {
@@ -163,6 +171,7 @@ namespace AnotherViewer.Core.Analysis
                 if (MinSoldPerDay > 0 && (row.SoldPerDay ?? 0) < MinSoldPerDay) continue;
                 if (MinMarketValueCopper > 0 && (row.MarketValue ?? 0) < MinMarketValueCopper) continue;
                 if (OnlyProfitable && (row.FlipProfit ?? 0) <= 0) continue;
+                if (OnlyVendorFlips && (row.VendorProfit ?? 0) <= 0) continue;
                 if (HideFlagged && row.IsHidden) continue;
                 if (ClassId.HasValue && row.ClassId != ClassId) continue;
                 if (text.Length > 0 &&
