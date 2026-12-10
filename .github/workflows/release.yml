@@ -1,0 +1,66 @@
+name: release
+
+# Push a tag like v1.1.0 to publish a release. A manual run is a dry run: it builds the zip and uploads it as a
+# workflow artifact only.
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+      - run: dotnet test AnotherViewer.Tests --nologo -v q
+
+      - name: Work out the version
+        id: ver
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $v = $env:GITHUB_REF_NAME.TrimStart('v') } else { $v = '0.0.0-dev' }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "zip=AnotherViewer-v$v-win-x64.zip" >> $env:GITHUB_OUTPUT
+
+      - name: Publish viewer and collector (self-contained)
+        shell: pwsh
+        run: |
+          $v = '${{ steps.ver.outputs.version }}'
+          dotnet publish AnotherViewer.App/AnotherViewer.App.csproj -c Release -r win-x64 --self-contained true -p:Version=$v -o stage/app --nologo
+          if ($LASTEXITCODE -ne 0) { throw 'publish of the viewer failed' }
+          dotnet publish AnotherViewer.Collector/AnotherViewer.Collector.csproj -c Release -r win-x64 --self-contained true -p:Version=$v -o stage/collector --nologo
+          if ($LASTEXITCODE -ne 0) { throw 'publish of the collector failed' }
+          Copy-Item scripts/Update-Install.ps1 stage/Update-Install.ps1
+
+      - name: Zip and checksum
+        shell: pwsh
+        run: |
+          $zip = '${{ steps.ver.outputs.zip }}'
+          Compress-Archive -Path stage/app, stage/collector, stage/Update-Install.ps1 -DestinationPath $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -Path "$zip.sha256" -Value "$hash  $zip" -Encoding ascii -NoNewline
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = '${{ steps.ver.outputs.zip }}'
+          gh release create $env:GITHUB_REF_NAME $zip "$zip.sha256" --title $env:GITHUB_REF_NAME --generate-notes
+
+      - name: Keep the files from a dry run
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-dry-run
+          path: |
+            AnotherViewer-v*-win-x64.zip
+            AnotherViewer-v*-win-x64.zip.sha256

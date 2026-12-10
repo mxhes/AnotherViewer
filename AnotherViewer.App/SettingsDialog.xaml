@@ -68,6 +68,10 @@
             </StackPanel>
             <CheckBox Content="Windows notifications for alerts" IsChecked="{Binding ToastsEnabled}"
                       ToolTip="The collector shows a toast when a watchlist or scan rule fires. Alerts are always recorded and shown in the viewer."/>
+            <CheckBox Content="Check for updates" IsChecked="{Binding CheckForUpdates}" Margin="0,8,0,0"
+                      ToolTip="Asks GitHub for a newer release shortly after start and once a day. Nothing about you is sent."/>
+            <CheckBox Content="Install updates automatically" IsChecked="{Binding AutoInstallUpdates}" Margin="0,4,0,0"
+                      ToolTip="Downloads a newer release in the background and installs it when you close the viewer."/>
         </StackPanel>
 
         <StackPanel Grid.Row="5" HorizontalAlignment="Right" Orientation="Horizontal">

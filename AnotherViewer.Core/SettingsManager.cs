@@ -101,6 +101,16 @@ namespace AnotherViewer.Core
         /// </summary>
         public bool ToastsEnabled { get; set; } = true;
 
+        /// <summary>
+        /// Gets or sets whether the viewer asks GitHub for a newer release (shortly after start and once a day)
+        /// </summary>
+        public bool CheckForUpdates { get; set; } = true;
+
+        /// <summary>
+        /// Gets or sets whether a newer release is downloaded in the background and installed when the viewer is closed
+        /// </summary>
+        public bool AutoInstallUpdates { get; set; } = false;
+
         /// <summary>"System" (follow Windows), "Light" or "Dark"; see <see cref="ThemeChoices.Parse"/>.</summary>
         [System.Text.Json.Serialization.JsonConverter(typeof(LenientStringConverter))]
         public string Theme { get; set; } = "System";

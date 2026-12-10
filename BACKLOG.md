@@ -6,6 +6,7 @@ Agreed 2026-12-09. Not scheduled; pulled in when wanted.
 
 - **Per-weekday / hour-of-day price patterns.** Needs weeks of collected history first.
 - ~~Cross-realm comparison~~ dropped: Forever has no realms.
+- **First-time install from the release zip** (Start Menu shortcut and collector logon task for people who only have the zip). Updates already work from it; `Install-App.ps1` / `Install-Collector.ps1` still build from source.
 
 ## Optimizations and code quality
 
