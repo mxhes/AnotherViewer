@@ -56,14 +56,12 @@ namespace AnotherViewer.Collector
                     ? new HistoryStore(options.Database, logger)
                     : new HistoryStore(logger);
 
-                var retention = new RetentionPolicy(
-                    settings.Current.HistoryFullResolutionDays,
-                    settings.Current.HistoryDailyDays);
-                if (!retention.IsValid)
-                {
+                var retention = RetentionPolicy.FromSettings(settings.Current);
+                if (retention == null)
+                    logger.LogInformation("Keep full history is on: history is never thinned");
+                else if (retention.FullResolutionDays != settings.Current.HistoryFullResolutionDays
+                         || retention.DailyDays != settings.Current.HistoryDailyDays)
                     logger.LogWarning("Invalid retention settings; using defaults (7 days full, 90 days daily)");
-                    retention = new RetentionPolicy();
-                }
 
                 // Names make alert messages readable (the viewer's richer name sources are not needed here)
                 var builder = new ItemTableBuilder(new CsvItemNameProvider(settings.Current.ItemNamesCsvPath));

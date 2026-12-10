@@ -162,5 +162,37 @@ namespace AnotherViewer.Tests
             c.Retention = null;
             Assert.Null(c.ThinIfDue(Now.AddDays(5)));
         }
+
+        [Fact]
+        public void FromSettings_KeepFullHistory_DisablesThinning()
+        {
+            Assert.Null(RetentionPolicy.FromSettings(new Settings { KeepFullHistory = true }));
+        }
+
+        [Fact]
+        public void FromSettings_UsesConfiguredDays_OrDefaultsWhenInvalid()
+        {
+            Assert.Equal(new RetentionPolicy(14, 120),
+                RetentionPolicy.FromSettings(new Settings { HistoryFullResolutionDays = 14, HistoryDailyDays = 120 }));
+            Assert.Equal(new RetentionPolicy(),
+                RetentionPolicy.FromSettings(new Settings { HistoryFullResolutionDays = 30, HistoryDailyDays = 10 }));
+        }
+
+        [Fact]
+        public void KeepFullHistory_DefaultsOff_AndSurvivesSaveLoad()
+        {
+            Assert.False(new Settings().KeepFullHistory);
+            var path = Path.Combine(Path.GetTempPath(), "av-settings-" + Guid.NewGuid() + ".json");
+            try
+            {
+                var m = new SettingsManager(path);
+                m.Current.KeepFullHistory = true;
+                m.Save();
+                var m2 = new SettingsManager(path);
+                m2.Load();
+                Assert.True(m2.Current.KeepFullHistory);
+            }
+            finally { File.Delete(path); }
+        }
     }
 }

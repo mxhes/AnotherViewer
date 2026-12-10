@@ -135,5 +135,12 @@ namespace AnotherViewer.Core
         /// Days of history kept at daily resolution (older points are thinned to one per week)
         /// </summary>
         public int HistoryDailyDays { get; set; } = 90;
+
+        /// <summary>
+        /// When true the collector never thins history: every snapshot stays at full resolution (the database grows
+        /// without limit, roughly in proportion to the number of snapshots). Meant for building a data set for analysis or training.
+        /// Already thinned data cannot be restored.
+        /// </summary>
+        public bool KeepFullHistory { get; set; } = false;
     }
 }

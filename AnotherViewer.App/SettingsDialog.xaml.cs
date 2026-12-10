@@ -33,6 +33,7 @@ namespace AnotherViewer.App
                 ToastsEnabled = _settings.Current.ToastsEnabled,
                 CheckForUpdates = _settings.Current.CheckForUpdates,
                 AutoInstallUpdates = _settings.Current.AutoInstallUpdates,
+                KeepFullHistory = _settings.Current.KeepFullHistory,
                 Theme = _settings.Current.Theme
             };
             ThemeManager.Attach(this);
@@ -199,6 +200,7 @@ namespace AnotherViewer.App
             _settings.Current.ToastsEnabled = _originalSettings.ToastsEnabled;
             _settings.Current.CheckForUpdates = _originalSettings.CheckForUpdates;
             _settings.Current.AutoInstallUpdates = _originalSettings.AutoInstallUpdates;
+            _settings.Current.KeepFullHistory = _originalSettings.KeepFullHistory;
             _settings.Current.Theme = _originalSettings.Theme;
             ThemeManager.Apply(ThemeChoices.Parse(_originalSettings.Theme));   // undo the live preview
             DialogResult = false;
