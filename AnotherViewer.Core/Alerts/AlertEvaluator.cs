@@ -31,7 +31,8 @@ namespace AnotherViewer.Core.Alerts
         public static EvaluationResult Evaluate(IReadOnlyList<ItemRow> items, IReadOnlyList<WatchRule> watches,
             ScanRule scan, IReadOnlySet<string> activeKeys, ModelRule? model = null,
             IReadOnlyDictionary<(string scope, string itemKey), double>? modelScores = null, int modelHorizonHours = 0,
-            IReadOnlyDictionary<(string scope, string itemKey), PriceStats>? priceStats = null)
+            IReadOnlyDictionary<(string scope, string itemKey), PriceStats>? priceStats = null,
+            VendorRule? vendor = null)
         {
             var active = new HashSet<string>(activeKeys, StringComparer.Ordinal);
             var alerts = new List<NewAlert>();
@@ -45,8 +46,10 @@ namespace AnotherViewer.Core.Alerts
                 if (w.AboveCopper.HasValue) valid.Add(RuleKey(AlertKind.Above, w.Scope, w.ItemKey));
             }
             bool modelOn = model is { Enabled: true } && modelScores != null;
+            bool vendorOn = vendor is { Enabled: true };
             active.RemoveWhere(k =>
-                k.StartsWith("scan|", StringComparison.Ordinal) ? !scan.Enabled
+                k.StartsWith("vendor|", StringComparison.Ordinal) ? !vendorOn
+                : k.StartsWith("scan|", StringComparison.Ordinal) ? !scan.Enabled
                 : k.StartsWith("model|", StringComparison.Ordinal) ? !modelOn
                 : !valid.Contains(k));
 
@@ -97,6 +100,19 @@ namespace AnotherViewer.Core.Alerts
                     Apply(RuleKey(AlertKind.Scan, row.Scope, row.ItemKey), match, () => new NewAlert(
                         row.Scope, row.ItemKey, AlertKind.Scan,
                         $"{row.Name}: {a.DealPercent:0}% below market at {PriceFormatter.Format(price)}, about {a.SoldPerDay:0.#} sold/day", price));
+                }
+            }
+
+            if (vendorOn)
+            {
+                foreach (var row in items)
+                {
+                    if (row.MinBuyout is not long price || price <= 0 || row.VendorSellPrice is not long sell || sell <= 0)
+                        continue;                                  // no auctions or no vendor price is missing data: keep the state
+                    long profit = sell - price;
+                    Apply(RuleKey(AlertKind.Vendor, row.Scope, row.ItemKey), profit > 0 && profit >= vendor!.MinProfitCopper, () => new NewAlert(
+                        row.Scope, row.ItemKey, AlertKind.Vendor,
+                        $"{row.Name}: min buyout {PriceFormatter.Format(price)} is {PriceFormatter.Format(profit)} below the vendor price ({PriceFormatter.Format(sell)})", price));
                 }
             }
 

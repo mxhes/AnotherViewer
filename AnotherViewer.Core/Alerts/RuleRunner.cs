@@ -48,8 +48,9 @@ namespace AnotherViewer.Core.Alerts
                 var watches = _store.GetWatches();
                 var scan = _store.GetScanRule();
                 var modelRule = _store.GetModelRule();
+                var vendorRule = _store.GetVendorRule();
                 var active = _store.GetActiveRuleKeys();
-                if (watches.Count == 0 && !scan.Enabled && !modelRule.Enabled)
+                if (watches.Count == 0 && !scan.Enabled && !modelRule.Enabled && !vendorRule.Enabled)
                 {
                     if (active.Count > 0)
                         _store.SaveEvaluation(Array.Empty<NewAlert>(), new HashSet<string>(), now);
@@ -75,7 +76,7 @@ namespace AnotherViewer.Core.Alerts
                     }
                 }
 
-                var result = AlertEvaluator.Evaluate(rows, watches, scan, active, modelRule, scores, horizon, stats);
+                var result = AlertEvaluator.Evaluate(rows, watches, scan, active, modelRule, scores, horizon, stats, vendorRule);
                 _store.SaveEvaluation(result.Alerts, result.ActiveKeys, now);
 
                 foreach (var alert in result.Alerts)

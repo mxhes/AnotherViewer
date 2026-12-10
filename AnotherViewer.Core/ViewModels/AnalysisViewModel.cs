@@ -24,6 +24,8 @@ namespace AnotherViewer.Core.ViewModels
             ["NumAuctions"] = a => a.NumAuctions,
             ["DealPercent"] = a => a.DealPercent,
             ["FlipProfit"] = a => a.FlipProfit,
+            ["VendorPrice"] = a => a.VendorPrice,
+            ["VendorProfit"] = a => a.VendorProfit,
             ["ProfitPerDay"] = a => a.ProfitPerDay,
             ["ModelReturn"] = a => a.ModelReturn,
             ["FlipMarginPercent"] = a => a.FlipMarginPercent,
@@ -59,6 +61,8 @@ namespace AnotherViewer.Core.ViewModels
         private double _minMarketGold = 1;
         private bool _onlyProfitable = true;
         private bool _hideFlagged = true;
+        private bool _onlyVendorFlips;
+        private string _analysisStatus = "No data loaded yet.";
         private IReadOnlyList<ClassChoice> _classChoices = new[] { ClassChoice.All };
         private ClassChoice _selectedClass = ClassChoice.All;
         private bool _userPickedClass;   // false while the class just follows the selected view
@@ -140,7 +144,8 @@ namespace AnotherViewer.Core.ViewModels
         public AnalysisView CurrentSetup(string name) => new(
             name, _minSoldPerDay, _minMarketGold, _onlyProfitable, _hideFlagged, _selectedClass.Id,
             _sortPath ?? "FlipProfit", _sortDescending,
-            AnalysisColumns.All.Where(c => _hidden.Contains(c.Id)).Select(c => c.Id).ToList());
+            AnalysisColumns.All.Where(c => _hidden.Contains(c.Id)).Select(c => c.Id).ToList(),
+            _onlyVendorFlips);
 
         private IReadOnlyList<AnalysisView> BuildViews() => AnalysisViews.BuiltIn.Concat(_userViews).ToList();
 
@@ -150,6 +155,7 @@ namespace AnotherViewer.Core.ViewModels
             SetProperty(ref _minMarketGold, view.MinMarketGold, nameof(MinMarketGold));
             SetProperty(ref _onlyProfitable, view.OnlyProfitable, nameof(OnlyProfitable));
             SetProperty(ref _hideFlagged, view.HideFlagged, nameof(HideFlagged));
+            SetProperty(ref _onlyVendorFlips, view.OnlyVendorFlips, nameof(OnlyVendorFlips));
 
             _sortPath = view.SortPath;
             _sortDescending = view.SortDescending;
@@ -271,6 +277,8 @@ namespace AnotherViewer.Core.ViewModels
         public bool OnlyProfitable { get => _onlyProfitable; set { if (SetProperty(ref _onlyProfitable, value)) ApplyFilter(); } }
         /// <summary>Hides items flagged as thin, spiking or inflated (see <see cref="AnalysisFlags"/>).</summary>
         public bool HideFlagged { get => _hideFlagged; set { if (SetProperty(ref _hideFlagged, value)) ApplyFilter(); } }
+        /// <summary>Keeps only items listed below what a vendor pays for them.</summary>
+        public bool OnlyVendorFlips { get => _onlyVendorFlips; set { if (SetProperty(ref _onlyVendorFlips, value)) ApplyFilter(); } }
         public bool HasMeta => _classChoices.Count > 1;
         public IReadOnlyList<ClassChoice> ClassChoices { get => _classChoices; private set { if (SetProperty(ref _classChoices, value)) OnPropertyChanged(nameof(HasMeta)); } }
         public ClassChoice? SelectedClass
@@ -392,7 +400,7 @@ namespace AnotherViewer.Core.ViewModels
                 OnPropertyChanged(nameof(SelectedClass));   // always: the combo box clears its selection when the list is replaced
                 var withHistory = analysed.Count(a => a.Stats is { Count: >= PriceStats.MinSamples });
                 var span = analysed.Where(a => a.Stats != null).Select(a => a.Stats!.SpanHours).DefaultIfEmpty(0).Max();
-                Status = withHistory == 0
+                _analysisStatus = withHistory == 0
                     ? $"{analysed.Count} items analysed. History statistics need at least {PriceStats.MinSamples} snapshots per item (about {span:F0} hours collected so far)."
                     : $"{analysed.Count} items analysed; {withHistory} have enough history ({span / 24:F1} days at most).";
                 ApplyFilter();
@@ -401,7 +409,7 @@ namespace AnotherViewer.Core.ViewModels
             {
                 _logger?.LogError(ex, "Analysis failed");
                 if (version == _version)
-                    Status = $"Analysis failed: {ex.Message}";
+                    Status = _analysisStatus = $"Analysis failed: {ex.Message}";
             }
             finally
             {
@@ -418,7 +426,11 @@ namespace AnotherViewer.Core.ViewModels
                 OnlyProfitable: _onlyProfitable,
                 Search: _searchText,
                 HideFlagged: _hideFlagged,
-                ClassId: _selectedClass.Id);
+                ClassId: _selectedClass.Id,
+                OnlyVendorFlips: _onlyVendorFlips);
+            Status = _onlyVendorFlips && _all.Count > 0 && !_all.Any(a => a.VendorPrice.HasValue)
+                ? "No vendor prices known: download the item data in Settings to find vendor flips."
+                : _analysisStatus;
             Rows = Sort(filter.Apply(_all)).ToList();
             OnPropertyChanged(nameof(IsModified));
         }

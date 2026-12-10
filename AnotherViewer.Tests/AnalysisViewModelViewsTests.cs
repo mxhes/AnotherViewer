@@ -44,7 +44,7 @@ namespace AnotherViewer.Tests
             Assert.Equal("Default", vm.SelectedView.Name);
             Assert.False(vm.IsModified);
             Assert.False(vm.CanDeleteView);
-            Assert.Equal(AnalysisViews.BuiltIn.Select(v => v.Name), vm.Views.Take(4).Select(v => v.Name));
+            Assert.Equal(AnalysisViews.BuiltIn.Select(v => v.Name), vm.Views.Take(AnalysisViews.BuiltIn.Count).Select(v => v.Name));
         }
 
         [Fact]
@@ -288,7 +288,7 @@ namespace AnotherViewer.Tests
             vm.SaveViewAsCommand.Execute(null);
             Assert.Single(_dialogs.Warnings);
             Assert.Equal(saves, _store.SaveCalls);
-            Assert.Equal(4, vm.Views.Count);
+            Assert.Equal(5, vm.Views.Count);
         }
 
         [Fact]
@@ -309,7 +309,7 @@ namespace AnotherViewer.Tests
             var stored = _store.Load().UserViews.Single();
             Assert.Equal(3, stored.MinSoldPerDay);
             Assert.Equal("MINE", stored.Name);
-            Assert.Equal(5, vm.Views.Count);
+            Assert.Equal(6, vm.Views.Count);
         }
 
         // ---- delete ----
@@ -321,7 +321,7 @@ namespace AnotherViewer.Tests
             Assert.False(vm.CanDeleteView);
             Assert.False(vm.DeleteViewCommand.CanExecute(null));
             vm.DeleteViewCommand.Execute(null);
-            Assert.Equal(4, vm.Views.Count);
+            Assert.Equal(5, vm.Views.Count);
         }
 
         [Fact]

@@ -109,6 +109,21 @@ namespace AnotherViewer.Tests
         }
 
         [Fact]
+        public void VendorRule_IsLoadedAndSaved()
+        {
+            var vm = new WatchlistViewModel(_store);
+            Assert.False(vm.VendorEnabled);
+            Assert.Equal(0.1, vm.VendorMinGold);
+            vm.VendorEnabled = true;
+            vm.VendorMinGold = 2.5;
+            Assert.Equal(new VendorRule(true, 25000), _store.GetVendorRule());
+
+            var again = new WatchlistViewModel(_store);
+            Assert.True(again.VendorEnabled);
+            Assert.Equal(2.5, again.VendorMinGold);
+        }
+
+        [Fact]
         public void Reload_ShowsStoredRules_WithNames()
         {
             _store.UpsertWatch(new WatchRule("Realm-A", "1", 50000, null, true));

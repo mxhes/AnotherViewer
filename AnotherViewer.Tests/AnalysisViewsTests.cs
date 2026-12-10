@@ -13,7 +13,7 @@ namespace AnotherViewer.Tests
         [Fact]
         public void BuiltIn_ContainsDefaultQuickFlipsHighVolumeAndDips_InThatOrder()
         {
-            Assert.Equal(new[] { "Default", "Quick flips", "High volume", "Dips" }, AnalysisViews.BuiltIn.Select(v => v.Name));
+            Assert.Equal(new[] { "Default", "Quick flips", "High volume", "Dips", "Vendor flips" }, AnalysisViews.BuiltIn.Select(v => v.Name));
             var d = AnalysisViews.Default;
             Assert.Same(AnalysisViews.BuiltIn[0], d);
             Assert.Equal("FlipProfit", d.SortPath);
@@ -121,7 +121,7 @@ namespace AnotherViewer.Tests
         [Fact]
         public void ColumnCatalog_MatchesTheGrid_AndExcludesName()
         {
-            Assert.Equal(18, AnalysisColumns.All.Count);
+            Assert.Equal(20, AnalysisColumns.All.Count);
             Assert.DoesNotContain(AnalysisColumns.All, c => c.Id == "Name");
             Assert.True(AnalysisColumns.IsKnown("Flags"));
             Assert.False(AnalysisColumns.IsKnown("Name"));
