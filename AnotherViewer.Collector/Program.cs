@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using AnotherViewer.Core;
 using AnotherViewer.Core.Alerts;
+using AnotherViewer.Core.Ledger;
 
 namespace AnotherViewer.Collector
 {
@@ -99,6 +100,7 @@ namespace AnotherViewer.Collector
                     collector.Retention = retention;
                 }
                 ApplyRetention();
+                var ledger = new LedgerSync(store, settings, logger);   // TSM accounting and net worth, imported when the file changes
 
                 // The viewer edits settings.json while the collector runs: pick up a new data file, item names and
                 // retention before every collection instead of only at the next logon
@@ -106,6 +108,7 @@ namespace AnotherViewer.Collector
                 {
                     settings.Load();
                     ApplyRetention();
+                    ledger.ImportIfChanged(collector.File);   // never throws
                     if (options.File == null)
                     {
                         var configured = settings.Current.TsmAppDataPath;
@@ -122,6 +125,7 @@ namespace AnotherViewer.Collector
                     }
                 };
 
+                ledger.ImportIfChanged(collector.File);
                 collector.CollectIfChanged();
                 collector.ThinIfDue();
 
