@@ -90,6 +90,11 @@ namespace AnotherViewer.Core
         public string TsmAppDataPath { get; set; } = string.Empty;
 
         /// <summary>
+        /// Gets or sets the path to TSM's TradeSkillMaster.lua (accounting data for the Ledger); empty = found automatically
+        /// </summary>
+        public string TsmSavedVariablesPath { get; set; } = string.Empty;
+
+        /// <summary>
         /// Gets or sets the path to the item names CSV file
         /// </summary>
         public string ItemNamesCsvPath { get; set; } = string.Empty;
