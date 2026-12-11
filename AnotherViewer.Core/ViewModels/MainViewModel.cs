@@ -69,7 +69,7 @@ namespace AnotherViewer.Core.ViewModels
         private (List<ItemRow> all, string? realm, int? classId, string? sort, bool descending, string text)? _filterBasis;
 
         public MainViewModel(IItemDataLoader loader, IUserDialogs dialogs, HistoryStore? store, ILogger? logger = null,
-            TimeSpan? searchDelay = null, TimeSpan? watchDelay = null, ICollectorProbe? collectorProbe = null, IShellActions? shell = null, IAnalysisViewStore? analysisViewStore = null, SettingsManager? settings = null, UpdateViewModel? updates = null)
+            TimeSpan? searchDelay = null, TimeSpan? watchDelay = null, ICollectorProbe? collectorProbe = null, IShellActions? shell = null, IAnalysisViewStore? analysisViewStore = null, SettingsManager? settings = null, UpdateViewModel? updates = null, IItemsViewStore? itemsViewStore = null)
         {
             _settings = settings ?? new SettingsManager(null);
             _loader = loader;
@@ -117,6 +117,9 @@ namespace AnotherViewer.Core.ViewModels
             CopyTsmShoppingCommand = new RelayCommand<object>(row => CopyTsm(row, shopping: true), IsTsmExportRow);
 
             _searchDebounce = new Debouncer(searchDelay ?? TimeSpan.FromMilliseconds(250), ApplyFilter);
+            ItemColumnChoices = ItemsViews.Columns.Select(c => new ColumnChoice(c.Id, c.Header, OnItemColumnToggled)).ToList();
+            ItemViews = new ItemsViewManager(itemsViewStore ?? new MemoryItemsViewStore(), dialogs, logger, CurrentItemsSetup, ApplyItemsView);
+            ItemViews.ApplySelected();
             _watchDebounce = new Debouncer(watchDelay ?? TimeSpan.FromSeconds(1), () => _ = LoadAsync(_currentFilePath, interactive: false));
 
             RefreshCommand = new AsyncRelayCommand(RefreshAsync);
@@ -127,6 +130,55 @@ namespace AnotherViewer.Core.ViewModels
         }
 
         public ItemDetailViewModel Detail { get; }
+
+        // ---------- Items tab: saved views ----------
+
+        /// <summary>The Items tab's saved-view drop-down (search, class, sort and columns under a name).</summary>
+        public ItemsViewManager ItemViews { get; }
+
+        /// <summary>The Columns menu of the Items tab.</summary>
+        public IReadOnlyList<ColumnChoice> ItemColumnChoices { get; }
+
+        /// <summary>Ids of the Items grid columns that are hidden.</summary>
+        public IReadOnlySet<string> HiddenItemColumns => _hiddenItemColumns;
+
+        /// <summary>Raised when the set of hidden Items columns changed (the window shows or hides the grid columns).</summary>
+        public event EventHandler? ItemColumnsChanged;
+
+        private readonly HashSet<string> _hiddenItemColumns = new(StringComparer.Ordinal);
+
+        private ItemsView CurrentItemsSetup(string name) => new(
+            name, _searchText.Trim(), _selectedClass.Id, _sortPath, _sortDescending,
+            ItemsViews.Columns.Where(c => _hiddenItemColumns.Contains(c.Id)).Select(c => c.Id).ToList());
+
+        private void OnItemColumnToggled(string id, bool visible)
+        {
+            if (visible) _hiddenItemColumns.Remove(id); else _hiddenItemColumns.Add(id);
+            ItemColumnsChanged?.Invoke(this, EventArgs.Empty);
+            ItemViews.NotifySetupChanged();
+        }
+
+        private void ApplyItemsView(ItemsView view)
+        {
+            _searchText = view.SearchText ?? string.Empty;
+            _sortPath = view.SortPath;
+            _sortDescending = view.SortDescending;
+            _selectedClass = _classChoices.FirstOrDefault(c => c.Id == view.ClassId)
+                             ?? (view.ClassId is int id ? new ClassChoice(id, ItemClasses.NameOf(id)) : ClassChoice.All);
+
+            _hiddenItemColumns.Clear();
+            foreach (var id in view.HiddenColumns ?? Array.Empty<string>())
+                if (ItemsViews.IsKnownColumn(id)) _hiddenItemColumns.Add(id);
+            foreach (var choice in ItemColumnChoices)
+                choice.SetVisibleQuietly(!_hiddenItemColumns.Contains(choice.Id));
+
+            OnPropertyChanged(nameof(SearchText));
+            OnPropertyChanged(nameof(SelectedClass));
+            OnPropertyChanged(nameof(SortPath));
+            OnPropertyChanged(nameof(SortDescending));
+            ItemColumnsChanged?.Invoke(this, EventArgs.Empty);
+            if (_all.Count > 0) ApplyFilter();   // before the first load there is nothing to filter, and LoadAsync filters anyway
+        }
         public AnalysisViewModel Analysis { get; }
         public CraftingViewModel Crafting { get; }
         public LedgerViewModel Ledger { get; }
@@ -185,6 +237,7 @@ namespace AnotherViewer.Core.ViewModels
             {
                 if (value == null || !SetProperty(ref _selectedClass, value)) return;   // the combo box clears its selection while the list is replaced
                 ApplyFilter();
+                ItemViews.NotifySetupChanged();
             }
         }
 
@@ -207,7 +260,7 @@ namespace AnotherViewer.Core.ViewModels
                 switch (SelectedView)
                 {
                     case AppView.Items:
-                        if (SetProperty(ref _searchText, value ?? string.Empty)) _searchDebounce.Trigger();
+                        if (SetProperty(ref _searchText, value ?? string.Empty)) { _searchDebounce.Trigger(); ItemViews.NotifySetupChanged(); }
                         break;
                     case AppView.Analysis: Analysis.SearchText = value ?? string.Empty; break;
                     case AppView.Crafting: Crafting.SearchText = value ?? string.Empty; break;
@@ -324,6 +377,7 @@ namespace AnotherViewer.Core.ViewModels
             OnPropertyChanged(nameof(SortPath));
             OnPropertyChanged(nameof(SortDescending));
             ApplyFilter();
+            ItemViews.NotifySetupChanged();
             return true;
         }
 

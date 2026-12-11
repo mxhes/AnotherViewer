@@ -160,6 +160,17 @@ namespace AnotherViewer.Core
         [System.Text.Json.Serialization.JsonConverter(typeof(LenientElementListConverter))]
         public System.Collections.Generic.List<System.Text.Json.JsonElement> AnalysisViews { get; set; } = new();
 
+        /// <summary>
+        /// The user's saved Items views (search, class, sort, columns). Raw JSON for the same reason as <see cref="AnalysisViews"/>
+        /// (see <see cref="ViewModels.SettingsItemsViewStore"/>).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonConverter(typeof(LenientElementListConverter))]
+        public System.Collections.Generic.List<System.Text.Json.JsonElement> ItemsViews { get; set; } = new();
+
+        /// <summary>Name of the Items view used last; empty = the default view.</summary>
+        [System.Text.Json.Serialization.JsonConverter(typeof(LenientStringConverter))]
+        public string LastItemsView { get; set; } = string.Empty;
+
         /// <summary>Name of the Analysis view used last; empty = the default view.</summary>
         [System.Text.Json.Serialization.JsonConverter(typeof(LenientStringConverter))]
         public string LastAnalysisView { get; set; } = string.Empty;

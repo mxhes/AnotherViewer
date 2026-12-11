@@ -312,14 +312,39 @@
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
 
-                            <!-- Class filter (the realm picker lives in the left panel) -->
-                            <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" Background="{DynamicResource PanelBrush}"
-                                    Visibility="{Binding HasMeta, Converter={StaticResource BoolToVisibility}}">
-                                <StackPanel Orientation="Horizontal" Margin="10,5,10,5">
-                                    <TextBlock Text="Class:" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                    <ComboBox Width="170" Height="25" ToolTip="Filter by item class"
-                                              ItemsSource="{Binding ClassChoices}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedClass}"/>
-                                </StackPanel>
+                            <!-- Saved views, columns and class filter (the realm picker and the search live in the left panel) -->
+                            <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" Background="{DynamicResource PanelBrush}">
+                                <WrapPanel Margin="10,6,10,6">
+                                    <TextBlock Text="View:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                    <ComboBox Width="150" Height="25" ToolTip="Applies the search, class, sort and columns of a saved view"
+                                              ItemsSource="{Binding ItemViews.Views}" DisplayMemberPath="Name" SelectedItem="{Binding ItemViews.SelectedView}"/>
+                                    <TextBlock Text="(modified)" VerticalAlignment="Center" Margin="6,0,0,0" Foreground="{DynamicResource WarnTextBrush}" FontWeight="SemiBold"
+                                               ToolTip="The search, class, sort or columns differ from the selected view"
+                                               Visibility="{Binding ItemViews.IsModified, Converter={StaticResource BoolToVisibility}}"/>
+                                    <Button Content="Reset" Width="55" Height="25" Margin="8,0,0,0" Command="{Binding ItemViews.ResetViewCommand}"
+                                            ToolTip="Put the search, class, sort and columns back as saved in this view"/>
+                                    <Button Content="Save as..." Width="75" Height="25" Margin="6,0,0,0" Command="{Binding ItemViews.SaveViewAsCommand}"
+                                            ToolTip="Save the current search, class, sort and columns as a view"/>
+                                    <Button Content="Delete" Width="60" Height="25" Margin="6,0,0,0" Command="{Binding ItemViews.DeleteViewCommand}"
+                                            ToolTip="Delete the selected view (the Default view cannot be deleted)"/>
+                                    <Menu Background="Transparent" VerticalAlignment="Center" Margin="6,0,0,0">
+                                        <MenuItem Header="Columns ▾" ItemsSource="{Binding ItemColumnChoices}">
+                                            <MenuItem.ItemContainerStyle>
+                                                <Style TargetType="MenuItem">
+                                                    <Setter Property="Header" Value="{Binding Header}"/>
+                                                    <Setter Property="IsCheckable" Value="True"/>
+                                                    <Setter Property="StaysOpenOnClick" Value="True"/>
+                                                    <Setter Property="IsChecked" Value="{Binding IsVisible, Mode=TwoWay}"/>
+                                                </Style>
+                                            </MenuItem.ItemContainerStyle>
+                                        </MenuItem>
+                                    </Menu>
+                                    <StackPanel Orientation="Horizontal" Visibility="{Binding HasMeta, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="Class:" VerticalAlignment="Center" Margin="20,0,5,0"/>
+                                        <ComboBox Width="170" Height="25" ToolTip="Filter by item class"
+                                                  ItemsSource="{Binding ClassChoices}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedClass}"/>
+                                    </StackPanel>
+                                </WrapPanel>
                             </Border>
 
                             <!-- DataGrid -->
