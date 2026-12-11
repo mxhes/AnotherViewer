@@ -94,7 +94,7 @@
                         <Setter Property="Width" Value="260"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsSidebarCollapsed}" Value="True">
-                                <Setter Property="Width" Value="52"/>
+                                <Setter Property="Width" Value="62"/>
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -349,7 +349,7 @@
                                     </Style>
                                 </DataGrid.RowStyle>
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="240" SortMemberPath="Name">
+                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="280" MinWidth="120" SortMemberPath="Name">
                                         <DataGridTextColumn.ElementStyle>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Foreground" Value="{Binding Quality, Converter={StaticResource QualityBrush}}"/>
@@ -466,7 +466,7 @@
                                     </Style>
                                 </DataGrid.RowStyle>
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="240" SortMemberPath="Name">
+                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="280" MinWidth="120" SortMemberPath="Name">
                                         <DataGridTextColumn.ElementStyle>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Foreground" Value="{Binding Quality, Converter={StaticResource QualityBrush}}"/>
@@ -636,7 +636,7 @@
                                     </Style>
                                 </DataGrid.Style>
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="*" MinWidth="220" SortMemberPath="Name">
+                                    <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="260" MinWidth="120" SortMemberPath="Name">
                                         <DataGridTextColumn.ElementStyle>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Foreground" Value="{Binding Quality, Converter={StaticResource QualityBrush}}"/>
@@ -845,7 +845,7 @@
                                     </Style>
                                 </DataGrid.RowStyle>
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="200" IsReadOnly="True"/>
+                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="280" MinWidth="120" IsReadOnly="True"/>
                                     <DataGridTextColumn Header="Scope" Binding="{Binding Scope}" Width="130" MinWidth="114" IsReadOnly="True"/>
                                     <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Alert below (gold)" Binding="{Binding BelowGold, UpdateSourceTrigger=LostFocus, TargetNullValue=''}" Width="130" MinWidth="114"/>
                                     <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Alert above (gold)" Binding="{Binding AboveGold, UpdateSourceTrigger=LostFocus, TargetNullValue=''}" Width="130" MinWidth="114"/>
@@ -953,7 +953,7 @@
                                               ItemsSource="{Binding Ledger.Rows}" SelectionMode="Single" CanUserSortColumns="True"
                                               Sorting="LedgerGrid_Sorting" MouseDoubleClick="LedgerGrid_MouseDoubleClick" EnableRowVirtualization="True">
                                         <DataGrid.Columns>
-                                            <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="*" MinWidth="200" SortMemberPath="Name"/>
+                                            <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="280" MinWidth="120" SortMemberPath="Name"/>
                                             <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Sold" Binding="{Binding Sold}" Width="65" MinWidth="55" SortMemberPath="Sold"/>
                                             <local:PriceColumn HeaderStyle="{StaticResource NumberHeader}" Header="Revenue" Binding="{Binding Revenue}" Width="105" MinWidth="92" SortMemberPath="Revenue"/>
                                             <DataGridTextColumn ElementStyle="{StaticResource NumberCell}" HeaderStyle="{StaticResource NumberHeader}" Header="Bought" Binding="{Binding Bought}" Width="70" MinWidth="60" SortMemberPath="Bought"/>
