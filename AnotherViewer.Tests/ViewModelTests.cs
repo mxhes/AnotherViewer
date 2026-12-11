@@ -631,5 +631,63 @@ namespace AnotherViewer.Tests
             Assert.Equal(0, store.CountPoints());
             Assert.Contains("No stored history", detail.ChartMessage);
         }
+
+        [Fact]
+        public async Task Palette_FindsViewsActionsAndItemsOfTheSelectedRealm()
+        {
+            _loader.Handler = _ => Task.FromResult(Result(Sample()));
+            var vm = Vm();
+            await vm.LoadAsync(FakeFile(), true);
+
+            vm.Palette.Open();
+            Assert.True(vm.Palette.IsOpen);
+            Assert.Equal(7 + 5, vm.Palette.Results.Count);                       // empty query: every view and action, no items
+
+            vm.Palette.Query = "sword";
+            Assert.Equal(new[] { "Iron Sword", "Silver Sword" }, vm.Palette.Results.Select(r => r.Title));   // Realm-B items are not offered
+
+            vm.Palette.Query = "led";
+            Assert.Equal("Ledger", vm.Palette.Results[0].Title);
+            Assert.Equal(0, vm.Palette.SelectedIndex);
+        }
+
+        [Fact]
+        public async Task Palette_Execute_OpensTheViewOrTheItemAndCloses()
+        {
+            _loader.Handler = _ => Task.FromResult(Result(Sample()));
+            var vm = Vm();
+            await vm.LoadAsync(FakeFile(), true);
+
+            vm.OpenPaletteCommand.Execute(null);
+            vm.Palette.Query = "alerts";
+            vm.Palette.Execute();
+            Assert.Equal(AppView.Alerts, vm.SelectedView);
+            Assert.False(vm.Palette.IsOpen);
+
+            vm.Palette.Open();
+            vm.Palette.Query = "silver";
+            vm.Palette.Execute();
+            Assert.Equal("3", vm.SelectedItem!.ItemKey);
+            Assert.Equal(AppView.Details, vm.SelectedView);
+        }
+
+        [Fact]
+        public async Task Palette_Move_WrapsAndNoMatchLeavesNothingSelected()
+        {
+            _loader.Handler = _ => Task.FromResult(Result(Sample()));
+            var vm = Vm();
+            await vm.LoadAsync(FakeFile(), true);
+
+            vm.Palette.Open();
+            vm.Palette.Move(-1);
+            Assert.Equal(vm.Palette.Results.Count - 1, vm.Palette.SelectedIndex);
+            vm.Palette.Move(1);
+            Assert.Equal(0, vm.Palette.SelectedIndex);
+
+            vm.Palette.Query = "zzzz";
+            Assert.Empty(vm.Palette.Results);
+            Assert.Equal(-1, vm.Palette.SelectedIndex);
+            vm.Palette.Execute();                                                  // nothing to run: no exception
+        }
     }
 }

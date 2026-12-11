@@ -116,7 +116,7 @@ When that file exists, the Analysis tab gets a **Model %** column: the predicted
 
 ## Left panel
 
-The views (Items, Analysis, Crafting, Watchlist, Ledger, Alerts, Details) are listed in the left panel; **Ctrl+1** to **Ctrl+7** open them, and the viewer opens on the one you used last. The realm picker above the list applies to every view. The search box (**Ctrl+F**) searches the view that is open and each view keeps its own text; Watchlist, Alerts and Details have nothing to search. Small badges show the number of watched items, unread alerts and the item shown in Details. **Ctrl+B** (or the button at the top) folds the panel to icons; it stays folded the next time you start.
+The views (Items, Analysis, Crafting, Watchlist, Ledger, Alerts, Details) are listed in the left panel; **Ctrl+1** to **Ctrl+7** open them, and the viewer opens on the one you used last. The realm picker above the list applies to every view. The search box (**Ctrl+F**) searches the view that is open and each view keeps its own text; Watchlist, Alerts and Details have nothing to search. Small badges show the number of watched items, unread alerts and the item shown in Details. **Ctrl+B** (or the button at the top) folds the panel to icons; it stays folded the next time you start. **Ctrl+K** opens the command palette: type part of a view, action or item name (or an item ID), pick with the arrow keys and press Enter; Esc closes it.
 
 ## Analysis tab
 

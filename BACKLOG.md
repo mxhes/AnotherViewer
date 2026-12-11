@@ -15,6 +15,7 @@ implementation plan in `docs/superpowers/plans/` (all dated 2026-12-10).
 | 5 | **Collector tray icon** | `2026-12-10-collector-tray.md` | #41 |
 | 12 | **First-time install from the release zip;** uninstall from Help | `2026-12-10-first-install.md` | #42 |
 | 8 | **History chart:** rolling typical range and the model's forecast | `2026-12-10-chart-range-forecast.md` | #43 |
+| 14 | **Command palette (Ctrl+K):** jump to a view, run an action or open an item. F5, Ctrl+F and Ctrl+1 to 7 already existed | none | this PR |
 
 ## Deferred
 
