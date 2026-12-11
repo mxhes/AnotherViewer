@@ -12,8 +12,46 @@
         Title="AnotherViewer" Height="800" Width="1200" MinHeight="500" MinWidth="900"
         WindowStartupLocation="CenterScreen">
 
+    <Window.Resources>
+        <!-- Shown only while the left panel is open / folded -->
+        <Style x:Key="WhenExpanded" TargetType="FrameworkElement">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSidebarCollapsed}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="WhenCollapsed" TargetType="FrameworkElement">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSidebarCollapsed}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="NavGlyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="SidebarSectionLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
+            <Setter Property="Margin" Value="4,14,0,4"/>
+        </Style>
+    </Window.Resources>
+
     <Window.InputBindings>
         <KeyBinding Key="F5" Command="{Binding RefreshCommand}"/>
+        <KeyBinding Key="D1" Modifiers="Control" Command="{Binding SelectViewCommand}" CommandParameter="1"/>
+        <KeyBinding Key="D2" Modifiers="Control" Command="{Binding SelectViewCommand}" CommandParameter="2"/>
+        <KeyBinding Key="D3" Modifiers="Control" Command="{Binding SelectViewCommand}" CommandParameter="3"/>
+        <KeyBinding Key="D4" Modifiers="Control" Command="{Binding SelectViewCommand}" CommandParameter="4"/>
+        <KeyBinding Key="D5" Modifiers="Control" Command="{Binding SelectViewCommand}" CommandParameter="5"/>
+        <KeyBinding Key="D6" Modifiers="Control" Command="{Binding SelectViewCommand}" CommandParameter="6"/>
+        <KeyBinding Key="D7" Modifiers="Control" Command="{Binding SelectViewCommand}" CommandParameter="7"/>
+        <KeyBinding Key="B" Modifiers="Control" Command="{Binding ToggleSidebarCommand}"/>
         <KeyBinding Key="E" Modifiers="Control" Command="{Binding ExportItemsCommand}"/>
     </Window.InputBindings>
 
@@ -45,26 +83,134 @@
         <!-- Main Content Area -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="300"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Left Panel - Search and Filters -->
+            <!-- Left Panel - search, realm, view list, actions -->
             <Border Grid.Column="0" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,1,0" Background="{DynamicResource PanelBrush}">
-                <StackPanel Margin="10">
-                    <TextBlock Text="Search Items" FontWeight="Bold" Margin="0,0,0,5"/>
-                    <TextBox x:Name="SearchTextBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                             Height="26" Margin="0,0,0,2" VerticalContentAlignment="Center"
-                             ToolTip="Name or item ID (Ctrl+F)"/>
-                    <TextBlock Text="Name or item ID  (Ctrl+F)" Foreground="{DynamicResource MutedTextBrush}"
-                               FontSize="11" Margin="0,0,0,12"/>
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Width" Value="260"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsSidebarCollapsed}" Value="True">
+                                <Setter Property="Width" Value="52"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <DockPanel Margin="8">
+                    <!-- Bottom: Refresh and Settings -->
+                    <Grid DockPanel.Dock="Bottom" Margin="0,8,0,0" Style="{StaticResource WhenExpanded}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="RefreshButton" Grid.Column="0" Content="Refresh Data" Command="{Binding RefreshCommand}" Height="30" ToolTip="Reload the data file (F5)"/>
+                        <Button x:Name="SettingsButton" Grid.Column="2" Content="Settings" Command="{Binding SettingsCommand}" Height="30"/>
+                    </Grid>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" Style="{StaticResource WhenCollapsed}">
+                        <Button Command="{Binding RefreshCommand}" Height="32" Padding="0" Margin="0,0,0,6" ToolTip="Refresh data (F5)">
+                            <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE72C;"/>
+                        </Button>
+                        <Button Command="{Binding SettingsCommand}" Height="32" Padding="0" ToolTip="Settings">
+                            <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE713;"/>
+                        </Button>
+                    </StackPanel>
 
-                    <Button x:Name="RefreshButton" Content="Refresh Data" Command="{Binding RefreshCommand}" 
-                            Height="30" Margin="0,0,0,8"/>
+                    <!-- Top: fold button, search and realm -->
+                    <DockPanel DockPanel.Dock="Top">
+                        <Button DockPanel.Dock="Right" Command="{Binding ToggleSidebarCommand}" Width="32" Height="28" Padding="0"
+                                ToolTip="Fold or unfold this panel (Ctrl+B)">
+                            <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE700;"/>
+                        </Button>
+                        <TextBlock Text="Search" FontWeight="Bold" VerticalAlignment="Center" Margin="4,0,0,0" Style="{StaticResource WhenExpanded}"/>
+                    </DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Style="{StaticResource WhenExpanded}">
+                        <TextBox x:Name="SearchTextBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding SearchEnabled}"
+                                 Height="26" Margin="0,6,0,2" VerticalContentAlignment="Center" ToolTip="Searches the open view (Ctrl+F)"/>
+                        <TextBlock Text="{Binding SearchHint}" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" Margin="2,0,0,0"/>
+                        <TextBlock Text="Realm" Style="{StaticResource SidebarSectionLabel}"/>
+                        <ComboBox x:Name="RealmComboBox" Height="26" ToolTip="The realm every view shows"
+                                  ItemsSource="{Binding Realms}" SelectedItem="{Binding SelectedRealm}"/>
+                        <TextBlock Text="Views" Style="{StaticResource SidebarSectionLabel}"/>
+                    </StackPanel>
+                    <Separator DockPanel.Dock="Top" Margin="0,10,0,6" Style="{StaticResource WhenCollapsed}"/>
 
-                    <Button x:Name="SettingsButton" Content="Settings" Command="{Binding SettingsCommand}" 
-                            Height="30" Margin="0,0,0,8"/>
-                </StackPanel>
+                    <!-- View list: replaces the tab strip -->
+                    <ListBox x:Name="NavList" ItemsSource="{Binding NavItems}" SelectedIndex="{Binding SelectedViewIndex, Mode=TwoWay}"
+                             Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" VerticalAlignment="Top">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
+                                <Setter Property="ToolTip" Value="{Binding Shortcut}"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Bd" Padding="6,7" Margin="0,1" BorderThickness="3,0,0,0" BorderBrush="Transparent" Background="Transparent" CornerRadius="3">
+                                                <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedBrush}"/>
+                                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="28"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Style="{StaticResource NavGlyph}" Text="{Binding Glyph}"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" Margin="4,0,0,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding DataContext.IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <Border Grid.Column="2" CornerRadius="9" Padding="7,0" BorderThickness="1" VerticalAlignment="Center" MaxWidth="110"
+                                            Background="{DynamicResource InfoBgBrush}" BorderBrush="{DynamicResource InfoBorderBrush}">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding HasBadge}" Value="True"/>
+                                                            <Condition Binding="{Binding DataContext.IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="False"/>
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Text="{Binding Badge}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource InfoTextBrush}" TextTrimming="CharacterEllipsis"/>
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
             </Border>
 
             <!-- Right Panel - Main Content -->
@@ -148,7 +294,17 @@
                 </Border>
 
                 <!-- Main Content -->
-                <TabControl Name="MainTabControl" Grid.Row="1">
+                <TabControl Name="MainTabControl" Grid.Row="1" SelectedIndex="{Binding SelectedViewIndex, Mode=TwoWay}">
+                    <TabControl.Template>
+                        <ControlTemplate TargetType="TabControl">
+                            <Grid>
+                                <TabPanel IsItemsHost="True" Visibility="Collapsed"/>
+                                <Border Background="{TemplateBinding Background}">
+                                    <ContentPresenter ContentSource="SelectedContent"/>
+                                </Border>
+                            </Grid>
+                        </ControlTemplate>
+                    </TabControl.Template>
                     <TabItem Header="Items">
                         <Grid>
                             <Grid.RowDefinitions>
@@ -156,14 +312,12 @@
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
 
-                            <!-- Realm Dropdown -->
-                            <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" Background="{DynamicResource PanelBrush}">
+                            <!-- Class filter (the realm picker lives in the left panel) -->
+                            <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" Background="{DynamicResource PanelBrush}"
+                                    Visibility="{Binding HasMeta, Converter={StaticResource BoolToVisibility}}">
                                 <StackPanel Orientation="Horizontal" Margin="10,5,10,5">
-                                    <TextBlock Text="Realm:" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                    <ComboBox x:Name="RealmComboBox" Width="200" Height="25"
-                                              ItemsSource="{Binding Realms}" SelectedItem="{Binding SelectedRealm}"/>
-                                    <ComboBox Width="170" Height="25" Margin="15,0,0,0" ToolTip="Filter by item class"
-                                              Visibility="{Binding HasMeta, Converter={StaticResource BoolToVisibility}}"
+                                    <TextBlock Text="Class:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                    <ComboBox Width="170" Height="25" ToolTip="Filter by item class"
                                               ItemsSource="{Binding ClassChoices}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedClass}"/>
                                 </StackPanel>
                             </Border>
@@ -251,10 +405,6 @@
                                             </MenuItem.ItemContainerStyle>
                                         </MenuItem>
                                     </Menu>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="Search:" VerticalAlignment="Center" Margin="20,0,5,0"/>
-                                        <TextBox Width="150" Height="25" Text="{Binding Analysis.SearchText, UpdateSourceTrigger=PropertyChanged}"/>
-                                    </StackPanel>
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="Min region sold/day:" VerticalAlignment="Center" Margin="20,0,5,0"/>
                                         <TextBox Width="60" Height="25" Text="{Binding Analysis.MinSoldPerDay, UpdateSourceTrigger=LostFocus}"/>
@@ -400,12 +550,7 @@
 
                             <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" Background="{DynamicResource PanelBrush}">
                                 <WrapPanel Margin="10,6,10,6">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                        <TextBox Width="170" Height="25" ToolTip="Finds a recipe by recipe, product or material name, or by item id"
-                                                 Text="{Binding Crafting.SearchText, UpdateSourceTrigger=PropertyChanged}"/>
-                                    </StackPanel>
-                                    <ComboBox Width="150" Height="25" Margin="20,0,0,0" ToolTip="Show one profession only"
+                                    <ComboBox Width="150" Height="25" ToolTip="Show one profession only"
                                               ItemsSource="{Binding Crafting.ProfessionChoices}" DisplayMemberPath="Name" SelectedItem="{Binding Crafting.SelectedProfession}"/>
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="Materials at:" VerticalAlignment="Center" Margin="20,0,5,0"/>
@@ -779,10 +924,6 @@
                                                 </ComboBox>
                                             </StackPanel>
                                             <ComboBox Width="150" Height="25" Margin="20,0,0,0" ItemsSource="{Binding Ledger.Characters}" SelectedItem="{Binding Ledger.SelectedCharacter}"/>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="Search:" VerticalAlignment="Center" Margin="20,0,5,0"/>
-                                                <TextBox Width="170" Height="25" ToolTip="Item name or id" Text="{Binding Ledger.SearchText, UpdateSourceTrigger=PropertyChanged}"/>
-                                            </StackPanel>
                                         </WrapPanel>
                                     </Border>
 

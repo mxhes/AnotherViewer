@@ -1,0 +1,191 @@
+/*
+ * TSMViewer (AnotherViewer) design tokens.
+ * Source of truth: AnotherViewer.App/Themes/Light.xaml and Dark.xaml (brushes),
+ * Themes/Controls.xaml (sizes, radii, paddings), Core/ItemQuality.cs (quality colors),
+ * HistoryPlotBuilder.cs / WealthPlotBuilder.cs (chart colors). Keep in step with them.
+ * Default theme: Light (App.xaml). Dark: [data-theme="dark"]. The app's own default is
+ * "Follow Windows", which picks one of the two from the Windows app theme.
+ * Sizes are WPF device-independent pixels (1 token px = 1/96 inch).
+ */
+:root {
+  /* ---- Surfaces ---- */
+  --color-bg: #f4f5f8;              /* WindowBrush: window background, tab content area */
+  --color-surface: #ffffff;         /* PanelBrush: menu bar, left panel, tab strip, toolbars, status bars, popups, chart area */
+  --color-surface-2: #eef0f4;       /* Panel2Brush: buttons, tooltips */
+  --color-input: #ffffff;           /* InputBrush: text boxes, combo boxes, checkbox box, list boxes */
+  --color-hover: #eaedf3;           /* HoverBrush: button / row / tab / menu item under the mouse */
+  --color-pressed: #dce1ea;         /* PressedBrush */
+  --color-row: #ffffff;             /* RowBrush: grid rows */
+  --color-row-alt: #f8f9fb;         /* RowAltBrush: every second grid row */
+  --color-selected: #dce7fb;        /* SelectedBrush: selected row, selected combo item, text highlight */
+  --color-selected-text: #1d2330;   /* SelectedTextBrush */
+
+  /* ---- Lines ---- */
+  --color-border: #dde0e7;          /* BorderBrushSoft: control edges, 1 px rules between areas, separators */
+  --color-border-strong: #b9bfcb;   /* BorderStrongBrush: hover edges, popup / menu / tooltip edges, checkbox box */
+
+  /* ---- Text ---- */
+  --color-text: #1d2330;            /* TextBrush: body, values, active tab */
+  --color-text-muted: #667085;      /* MutedTextBrush: hints, column headers, status lines, inactive tabs, chevrons */
+  --opacity-disabled: 0.5;          /* disabled controls are the same control at 50% */
+
+  /* ---- Accent (blue) ---- */
+  --color-accent: #2f5fd0;          /* AccentBrush: focus edge, active tab underline, checked box, menu tick, "Loading..." */
+  --color-accent-bg: #e3ebfc;       /* AccentBgBrush */
+  --color-on-accent: #ffffff;       /* AccentTextBrush: tick on a checked box */
+
+  /* ---- Money (coin text colors, PriceText) ---- */
+  --color-money-gold: #9a7200;
+  --color-money-silver: #6b7280;
+  --color-money-copper: #a4531c;
+
+  /* ---- Direction (SignBrushConverter, sparklines) ---- */
+  --color-up: #18794e;              /* positive number, rising sparkline */
+  --color-down: #c23a3a;            /* negative number, falling sparkline, minus sign of a price */
+
+  /* ---- Status badges: bg / border / text per tone ---- */
+  --color-neutral-bg: #eef0f2;  --color-neutral-border: #c4c9ce; --color-neutral-text: #4a5560;  /* data age (fresh) */
+  --color-warn-bg: #fff3d6;     --color-warn-border: #e8b64c;    --color-warn-text: #8a5a00;     /* data age (stale), "(modified)", chart message */
+  --color-bad-bg: #fbe4e4;      --color-bad-border: #d98c8c;     --color-bad-text: #8a2e2e;      /* collector not running */
+  --color-ok-bg: #e3f4e5;       --color-ok-border: #86c28e;      --color-ok-text: #2b6b34;       /* collector running */
+  --color-info-bg: #e6f0ff;     --color-info-border: #7ba7e6;    --color-info-text: #1d4f91;     /* alerts / update banners, hyperlinks */
+
+  /* ---- Scrollbar ---- */
+  --color-scroll-thumb: #c3c8d2;
+  --color-scroll-thumb-hover: #a5acb8;
+
+  /* ---- Item quality (name text; common quality uses --color-text) ---- */
+  --color-quality-poor: #9d9d9d;
+  --color-quality-uncommon: #1a9a00;
+  --color-quality-rare: #0070dd;
+  --color-quality-epic: #a335ee;
+  --color-quality-legendary: #ff8000;
+  --color-quality-artifact: #b8a15a;
+  --color-quality-heirloom: #00a6d6;  /* heirloom and WoW token */
+
+  /* ---- Charts (OxyPlot) ---- */
+  --color-chart-text: #1d2330;
+  --color-chart-grid: rgba(0, 0, 0, 0.157);           /* black at alpha 40 */
+  --color-chart-frame: rgba(29, 35, 48, 0.35);        /* text at alpha 90 */
+  /* Series colors in order (Okabe-Ito, color-blind safe); solid = realm, dashed = region */
+  --color-series-1: #0072b2;
+  --color-series-2: #d55e00;
+  --color-series-3: #009e73;
+  --color-series-4: #cc79a7;
+  --color-series-5: #e69f00;
+  --color-series-6: #56b4e9;
+  --color-series-7: #333333;        /* becomes #e6e8ee in Dark so it stays visible */
+  --color-series-8: #999999;
+  --color-series-9: #883366;
+  --color-series-10: #447733;
+  --color-chart-gold: #e69f00;      /* Wealth chart: gold on hand */
+  --color-chart-networth: #0072b2;  /* Wealth chart: net worth (gold + items) */
+  --chart-band-fill-alpha: 0.20;    /* Typical range band: series color at 20% */
+  --chart-band-edge-alpha: 0.59;    /* its edge lines */
+
+  /* ---- Type ---- */
+  --font-family: "Segoe UI", system-ui, sans-serif;   /* WPF default; the app sets no font of its own */
+  --font-weight-regular: 400;
+  --font-weight-semibold: 600;      /* column headers, badges, "(modified)", overlay heading */
+  --font-weight-bold: 700;          /* panel and settings labels, dialog titles, chart warning */
+  --font-size-hint: 11px;           /* hint under the search box */
+  --font-size-body: 12px;           /* everything else: grid cells, controls, menus, tabs, badges */
+  --font-size-title: 16px;          /* dialog titles (Settings, Install, Uninstall) */
+
+  /* ---- Radii ---- */
+  --radius-small: 4px;              /* checkbox box, menu item highlight, scroll thumb */
+  --radius-control: 5px;            /* buttons, text boxes, combo boxes */
+  --radius-popup: 6px;              /* combo drop-down, context menu, sub-menu */
+  --radius-badge: 9px;              /* status badges (fully round at their height) */
+
+  /* ---- Spacing and sizes ---- */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 10px;                  /* area padding: left panel, toolbars, dialogs */
+  --space-6: 12px;                  /* gap between status badges */
+  --space-7: 20px;                  /* gap between filter groups in a toolbar */
+  --border-width: 1px;
+  --rule-accent: 2px;               /* active tab underline */
+  --control-height: 25px;           /* toolbar text boxes, combo boxes, buttons */
+  --control-height-large: 30px;     /* left-panel and History action buttons */
+  --search-height: 26px;
+  --button-pad: 4px 12px;
+  --input-pad: 2px 5px;
+  --combo-pad: 2px 26px 2px 8px;    /* room for the chevron (8 x 4 px, 9 px from the right) */
+  --popup-item-pad: 4px 8px;
+  --popup-pad: 3px;
+  --tab-pad: 7px 14px;
+  --tab-gap: 2px;
+  --tab-strip-pad: 6px 6px 0 6px;
+  --toolbar-pad: 5px 10px;          /* 6 px top/bottom on the Analysis toolbar */
+  --row-height: 26px;               /* data grid row */
+  --header-pad: 6px 8px;            /* data grid column header (number headers: 6px 10px 6px 8px) */
+  --cell-pad: 2px 6px;
+  --number-cell-pad-right: 6px;
+  --checkbox-size: 16px;
+  --checkbox-label-gap: 7px;
+  --badge-pad: 1px 8px;
+  --scrollbar-size: 12px;
+  --scroll-thumb-inset: 2px;
+  --sparkline-width: 90px;
+  --sparkline-height: 18px;
+  --sparkline-stroke: 1.5px;
+  --sparkline-dot: 4px;             /* end point marks "now" */
+  --progress-width: 90px;
+  --progress-height: 8px;
+  --side-panel-width: 300px;
+  --window-width: 1200px;
+  --window-height: 800px;
+  --window-min-width: 900px;
+  --window-min-height: 500px;
+  --dialog-width: 500px;            /* Settings */
+  --dialog-height: 545px;
+  --chart-stroke: 2px;              /* wealth lines; history markers 3 px */
+}
+
+/* ---- Dark (same roles; only the colors change) ---- */
+[data-theme="dark"] {
+  --color-bg: #14161b;
+  --color-surface: #1b1e25;
+  --color-surface-2: #222630;
+  --color-input: #14161b;
+  --color-hover: #2a2f3b;
+  --color-pressed: #343a48;
+  --color-row: #1b1e25;
+  --color-row-alt: #1f232b;
+  --color-selected: #22304f;
+  --color-selected-text: #e6e8ee;
+  --color-border: #2d323e;
+  --color-border-strong: #454c5c;
+  --color-text: #e6e8ee;
+  --color-text-muted: #8b93a3;
+  --color-accent: #5b8def;
+  --color-accent-bg: #22304f;
+  --color-on-accent: #0e1014;
+  --color-money-gold: #f0c040;
+  --color-money-silver: #b9bfcb;
+  --color-money-copper: #d98a55;
+  --color-up: #4fc38a;
+  --color-down: #ef6b6b;
+  --color-neutral-bg: #2a2f3b;  --color-neutral-border: #454c5c; --color-neutral-text: #b9bfcb;
+  --color-warn-bg: #3a2f17;     --color-warn-border: #8a6a24;    --color-warn-text: #e8b04a;
+  --color-bad-bg: #3b1f22;      --color-bad-border: #8a3f44;     --color-bad-text: #f08a8a;
+  --color-ok-bg: #17301f;       --color-ok-border: #2f6b45;      --color-ok-text: #6fd39c;
+  --color-info-bg: #1e2a45;     --color-info-border: #3f5fa8;    --color-info-text: #8db0f5;
+  --color-scroll-thumb: #3a4050;
+  --color-scroll-thumb-hover: #4f5668;
+  /* quality colors lifted 35% toward white so they read on dark */
+  --color-quality-poor: #bfbfbf;
+  --color-quality-uncommon: #6abd59;
+  --color-quality-rare: #59a2e8;
+  --color-quality-epic: #c37bf3;
+  --color-quality-legendary: #ffac59;
+  --color-quality-artifact: #d0c193;
+  --color-quality-heirloom: #59c5e4;
+  --color-chart-text: #e6e8ee;
+  --color-chart-grid: rgba(255, 255, 255, 0.19);      /* white at alpha 48 */
+  --color-chart-frame: rgba(230, 232, 238, 0.35);
+  --color-series-7: #e6e8ee;
+}

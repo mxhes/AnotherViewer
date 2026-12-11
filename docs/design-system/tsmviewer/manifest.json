@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "od-design-system-project/v1",
+  "id": "tsmviewer",
+  "name": "TSMViewer",
+  "category": "Gaming",
+  "description": "Calm slate-and-blue desktop UI of TSMViewer (AnotherViewer), a Windows app for Trade Skill Master auction data: dense sortable data grids with gold/silver/copper prices, an underline tab bar, toolbar filter strips, status badges, sparklines and price charts. Light and Dark themes share every role.",
+  "source": {
+    "type": "local",
+    "provenance": "AnotherViewer.App/Themes/Light.xaml, Dark.xaml and Controls.xaml in github.com/mxhes/AnotherViewer (branch main)"
+  },
+  "files": {
+    "design": "DESIGN.md",
+    "tokens": "tokens.css"
+  }
+}

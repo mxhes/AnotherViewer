@@ -91,14 +91,16 @@ namespace AnotherViewer.App
             // the collector may have imported since the last load: opening the tab reads the database again
             MainTabControl.SelectionChanged += (_, e) =>
             {
-                if (e.OriginalSource == MainTabControl && LedgerTab.IsSelected)
+                if (e.OriginalSource == MainTabControl && _vm.SelectedView == AppView.Ledger)
                     _vm.RefreshLedger();
             };
             PreviewKeyDown += (_, e) =>
             {
                 if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
                 {
-                    SearchTextBox.Focus();
+                    // the search box is hidden while the left panel is folded: unfold it first
+                    _vm.IsSidebarCollapsed = false;
+                    Dispatcher.BeginInvoke(new Action(() => { SearchTextBox.Focus(); SearchTextBox.SelectAll(); }), System.Windows.Threading.DispatcherPriority.Input);
                     e.Handled = true;
                 }
             };
@@ -140,7 +142,7 @@ namespace AnotherViewer.App
             }
         }
 
-        private void AlertsBanner_Click(object sender, RoutedEventArgs e) => AlertsTab.IsSelected = true;
+        private void AlertsBanner_Click(object sender, RoutedEventArgs e) => _vm.ShowView(AppView.Alerts);
 
         private void AlertsGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
@@ -148,7 +150,7 @@ namespace AnotherViewer.App
             {
                 _vm.OpenAlert(alert);
                 if (_vm.SelectedItem != null)
-                    DetailsTab.IsSelected = true;
+                    _vm.ShowView(AppView.Details);
             }
         }
 
@@ -209,7 +211,7 @@ namespace AnotherViewer.App
         private void LedgerGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
             if (LedgerGrid.SelectedItem is AnotherViewer.Core.Ledger.LedgerItemRow row && _vm.ShowLedgerItem(row))
-                DetailsTab.IsSelected = true;
+                _vm.ShowView(AppView.Details);
         }
 
         // Numeric columns sort through the view model so the order survives reloads and searches
@@ -250,7 +252,7 @@ namespace AnotherViewer.App
         private void ItemsDataGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
             if (ItemsDataGrid.SelectedItem != null)
-                DetailsTab.IsSelected = true;
+                _vm.ShowView(AppView.Details);
         }
 
         private void AnalysisGrid_Sorting(object sender, DataGridSortingEventArgs e)
@@ -272,7 +274,7 @@ namespace AnotherViewer.App
             if (AnalysisGrid.SelectedItem is AnotherViewer.Core.Analysis.ItemAnalysis row)
             {
                 _vm.ShowItem(row.Item);
-                DetailsTab.IsSelected = true;
+                _vm.ShowView(AppView.Details);
             }
         }
 
