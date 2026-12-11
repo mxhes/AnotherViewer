@@ -24,6 +24,8 @@ namespace AnotherViewer.Core.ViewModels
             ["NumAuctions"] = a => a.NumAuctions,
             ["DealPercent"] = a => a.DealPercent,
             ["FlipProfit"] = a => a.FlipProfit,
+            ["Deposit"] = a => a.Deposit,
+            ["ProfitAfterDeposit"] = a => a.ProfitAfterDeposit,
             ["VendorPrice"] = a => a.VendorPrice,
             ["VendorProfit"] = a => a.VendorProfit,
             ["DeValue"] = a => a.DeValue,

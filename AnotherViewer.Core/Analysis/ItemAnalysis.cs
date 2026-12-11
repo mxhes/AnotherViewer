@@ -30,7 +30,9 @@ namespace AnotherViewer.Core.Analysis
         long? VendorProfit = null,
         long? DeValue = null,
         long? DeProfit = null,
-        AnotherViewer.Core.Disenchant.DisenchantResult? DeDetail = null)
+        AnotherViewer.Core.Disenchant.DisenchantResult? DeDetail = null,
+        long? Deposit = null,
+        long? ProfitAfterDeposit = null)
     {
         /// <summary>The saved model's predicted return in percent (after the AH cut, over the model's horizon); null without a model or score.</summary>
         public double? ModelReturnPercent => ModelReturn * 100;
@@ -133,6 +135,12 @@ namespace AnotherViewer.Core.Analysis
             double? saleRate = item.RegionSalePercent.HasValue ? item.RegionSalePercent.Value / FieldCatalog.Divisor("regionSalePercent") : null;
             double? profitPerDay = profit.HasValue && soldPerDay.HasValue ? profit.Value * soldPerDay.Value : null;
 
+            // The deposit comes back when the item sells, so only the expected loss on unsold stock is charged
+            long deposit = AuctionDeposit.ForUnit(vendorPrice);
+            long? profitAfterDeposit = profit.HasValue
+                ? profit.Value - (long)Math.Round(AuctionDeposit.ExpectedLoss(deposit, saleRate), MidpointRounding.AwayFromZero)
+                : null;
+
             var flags = AnalysisFlags.None;
             if ((item.NumAuctions.HasValue && item.NumAuctions.Value < ThinMinAuctions) ||
                 (soldPerDay.HasValue && soldPerDay.Value < ThinMinSoldPerDay))
@@ -150,7 +158,8 @@ namespace AnotherViewer.Core.Analysis
             return new ItemAnalysis(
                 item, item.MinBuyout, item.MarketValue, item.RegionMarketValue, item.NumAuctions,
                 soldPerDay, saleRate, deal, profit, margin, regionGap, stats, profitPerDay, flags,
-                VendorPrice: vendorPrice, VendorProfit: vendorProfit);
+                VendorPrice: vendorPrice, VendorProfit: vendorProfit,
+                Deposit: vendorPrice.HasValue ? deposit : null, ProfitAfterDeposit: profitAfterDeposit);
         }
 
         private static long? Positive(long? v) => v.HasValue && v.Value > 0 ? v : null;

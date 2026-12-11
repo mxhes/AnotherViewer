@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using AnotherViewer.Core.Analysis;
 
 namespace AnotherViewer.Core.Training
 {
@@ -60,7 +61,7 @@ namespace AnotherViewer.Core.Training
 
     public sealed record StrategyResult(
         string Name, int Anchors, int Picks, double MeanReturn, double MedianReturn, double HitRate,
-        double Over10PercentRate, double MeanLift, double StdError);
+        double Over10PercentRate, double MeanLift, double StdError, double MeanAfterDeposit = double.NaN);
 
     public sealed record BacktestReport(
         int TrainAnchors, int TestAnchors, int TrainRows, int TestRows, int UnlabeledTestRows,
@@ -73,10 +74,11 @@ namespace AnotherViewer.Core.Training
             sb.AppendLine(string.Create(ci, $"Train: {TrainRows} rows over {TrainAnchors} snapshots | Test: {TestRows} rows over {TestAnchors} snapshots ({UnlabeledTestRows} without an outcome, excluded)"));
             sb.AppendLine(string.Create(ci, $"Each snapshot: buy the top {Options.TopK} by score among items with >= {Options.MinSoldPerDay:0.#} sold/day, >= {Options.MinAuctions} auctions, >= {Options.MinBuyoutCopper / 10000.0:0.##}g price."));
             sb.AppendLine(string.Create(ci, $"Return = sell price after the 5% cut / buy price - 1, capped at +{Options.ReturnCap * 100:0}%. 'lift' = mean return minus the average candidate's."));
+            sb.AppendLine("'after dep.' = mean return minus the expected lost deposit (20% of vendor value x chance the item does not sell; n/a without item data).");
             sb.AppendLine();
-            sb.AppendLine(string.Create(ci, $"{"strategy",-28}{"picks",7}{"mean",9}{"median",9}{"win%",7}{">10%",7}{"lift",9}{"+-se",8}"));
+            sb.AppendLine(string.Create(ci, $"{"strategy",-28}{"picks",7}{"mean",9}{"median",9}{"win%",7}{">10%",7}{"lift",9}{"+-se",8}{"after dep.",12}"));
             foreach (var r in new[] { Universe }.Concat(Strategies))
-                sb.AppendLine(string.Create(ci, $"{r.Name,-28}{r.Picks,7}{Pct(r.MeanReturn),9}{Pct(r.MedianReturn),9}{Pct0(r.HitRate),7}{Pct0(r.Over10PercentRate),7}{Pct(r.MeanLift),9}{Pct(r.StdError),8}"));
+                sb.AppendLine(string.Create(ci, $"{r.Name,-28}{r.Picks,7}{Pct(r.MeanReturn),9}{Pct(r.MedianReturn),9}{Pct0(r.HitRate),7}{Pct0(r.Over10PercentRate),7}{Pct(r.MeanLift),9}{Pct(r.StdError),8}{Pct(r.MeanAfterDeposit),12}"));
             sb.AppendLine();
             sb.AppendLine("Caution: snapshots are hours apart and their outcomes overlap, so 'se' is optimistic. A lift is only believable");
             sb.AppendLine("once the test period spans many days and the strategy beats the baselines in most of them.");
@@ -93,7 +95,8 @@ namespace AnotherViewer.Core.Training
         /// Splits by time (latest anchors are the test set, with an embargo), fits each strategy on the earlier part,
         /// and scores the picks it would have made at every test anchor.
         /// </summary>
-        public static BacktestReport Run(IReadOnlyList<TrainingExample> examples, IReadOnlyList<IStrategy> strategies, BacktestOptions options)
+        public static BacktestReport Run(IReadOnlyList<TrainingExample> examples, IReadOnlyList<IStrategy> strategies, BacktestOptions options,
+            Func<string, long?>? vendorPrice = null)
         {
             if (options.TopK < 1 || options.TestFraction <= 0 || options.TestFraction >= 1)
                 throw new ArgumentException("TopK must be >= 1 and TestFraction between 0 and 1", nameof(options));
@@ -118,7 +121,7 @@ namespace AnotherViewer.Core.Training
 
             // The average candidate at each anchor is the yardstick every strategy's lift is measured against
             var universeMeans = byAnchor.Select(l => l.Average(e => Capped(e, options))).ToList();
-            var universe = Summarize("all candidates", byAnchor, universeMeans, picksOf: l => l, options);
+            var universe = Summarize("all candidates", byAnchor, universeMeans, picksOf: l => l, options, vendorPrice);
 
             var results = new List<StrategyResult>();
             foreach (var strategy in strategies)
@@ -126,7 +129,7 @@ namespace AnotherViewer.Core.Training
                 strategy.Fit(train);
                 results.Add(Summarize(strategy.Name, byAnchor, universeMeans,
                     l => l.Select(e => (e, s: strategy.Score(e))).Where(x => x.s.HasValue)
-                          .OrderByDescending(x => x.s!.Value).Take(options.TopK).Select(x => x.e).ToList(), options));
+                          .OrderByDescending(x => x.s!.Value).Take(options.TopK).Select(x => x.e).ToList(), options, vendorPrice));
             }
 
             return new BacktestReport(
@@ -146,11 +149,13 @@ namespace AnotherViewer.Core.Training
         private static double Capped(TrainingExample e, BacktestOptions o) => Math.Min(e.NetReturn!.Value, o.ReturnCap);
 
         private static StrategyResult Summarize(string name, List<List<TrainingExample>> byAnchor, List<double> universeMeans,
-            Func<List<TrainingExample>, List<TrainingExample>> picksOf, BacktestOptions o)
+            Func<List<TrainingExample>, List<TrainingExample>> picksOf, BacktestOptions o,
+            Func<string, long?>? vendorPrice = null)
         {
             var anchorMeans = new List<double>();
             var lifts = new List<double>();
             var all = new List<double>();
+            var afterDeposit = new List<double>();
             for (int i = 0; i < byAnchor.Count; i++)
             {
                 var picks = picksOf(byAnchor[i]);
@@ -160,6 +165,8 @@ namespace AnotherViewer.Core.Training
                 anchorMeans.Add(mean);
                 lifts.Add(mean - universeMeans[i]);
                 all.AddRange(returns);
+                if (vendorPrice != null)
+                    afterDeposit.AddRange(picks.Select(e => Capped(e, o) - DepositCost(e, vendorPrice)));
             }
             if (all.Count == 0)
                 return new StrategyResult(name, 0, 0, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN);
@@ -169,7 +176,15 @@ namespace AnotherViewer.Core.Training
             double stdErr = lifts.Count > 1 ? StdDev(lifts) / Math.Sqrt(lifts.Count) : double.NaN;
             return new StrategyResult(name, anchorMeans.Count, all.Count, anchorMeans.Average(), median,
                 all.Count(r => r > 0) / (double)all.Count, all.Count(r => r > 0.10) / (double)all.Count,
-                lifts.Average(), stdErr);
+                lifts.Average(), stdErr, afterDeposit.Count > 0 ? afterDeposit.Average() : double.NaN);
+        }
+
+        /// <summary>Expected lost deposit as a share of the buy price: deposit x (1 - sale rate) / buyout.</summary>
+        internal static double DepositCost(TrainingExample e, Func<string, long?> vendorPrice)
+        {
+            long deposit = AuctionDeposit.ForUnit(vendorPrice(e.ItemKey));
+            double rate = e.Feature(TrainingFeatures.SaleRate);
+            return AuctionDeposit.ExpectedLoss(deposit, double.IsNaN(rate) ? null : rate) / e.BuyoutCopper;
         }
 
         private static double StdDev(List<double> v)
