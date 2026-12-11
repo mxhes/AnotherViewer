@@ -164,7 +164,7 @@ namespace AnotherViewer.Core.ViewModels
             _sortPath = view.SortPath;
             _sortDescending = view.SortDescending;
             _selectedClass = _classChoices.FirstOrDefault(c => c.Id == view.ClassId)
-                             ?? (view.ClassId is int id ? new ClassChoice(id, ItemClasses.NameOf(id)) : ClassChoice.All);
+                             ?? (view.ClassId is int classId ? new ClassChoice(classId, ItemClasses.NameOf(classId)) : ClassChoice.All);
 
             _hiddenItemColumns.Clear();
             foreach (var id in view.HiddenColumns ?? Array.Empty<string>())
