@@ -28,6 +28,15 @@ implementation plan in `docs/superpowers/plans/` (all dated 2026-12-10).
 - **Weekday / hour-of-day price patterns** (heatmap per item). Needs weeks of history.
 - **Model honesty panel:** how past model alerts turned out after their horizon. Needs 2+ weeks of alerts.
 
+## Ideas (added 2026-12-11, not yet designed)
+
+- **Price-change digest on startup:** a summary of what moved most since the last session. _Small to medium._
+- **Compare items on one chart:** 2 to 4 items normalized to percent change. _Medium._
+- **Alert snooze and quiet hours.** _Small to medium._
+- **Batch crafting planner:** plan crafts across professions with one merged shopping list, exported to TSM. _Medium._
+- **Ledger profit over time:** by day, week or month, with a goal line. _Medium._
+- **Pop-out multi-window layout.** _Large._
+
 ## Dropped
 
 - ~~Cross-realm comparison~~: Forever has no realms.
