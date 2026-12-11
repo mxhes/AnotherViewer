@@ -106,6 +106,12 @@ namespace AnotherViewer.App
                     e.Handled = true;
                 }
             };
+            // focus the palette's text box whenever it opens
+            _vm.Palette.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(CommandPaletteViewModel.IsOpen) && _vm.Palette.IsOpen)
+                    Dispatcher.BeginInvoke(new Action(() => { PaletteTextBox.Focus(); PaletteTextBox.SelectAll(); }), System.Windows.Threading.DispatcherPriority.Input);
+            };
             // The collector records alerts while the viewer is open too; the same timer is the file watcher's safety net
             var alertTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
             alertTimer.Tick += (_, _) =>
@@ -155,6 +161,25 @@ namespace AnotherViewer.App
         }
 
         private void AlertsBanner_Click(object sender, RoutedEventArgs e) => _vm.ShowView(AppView.Alerts);
+
+        private void PaletteTextBox_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            switch (e.Key)
+            {
+                case Key.Down: _vm.Palette.Move(1); break;
+                case Key.Up: _vm.Palette.Move(-1); break;
+                case Key.Enter: _vm.Palette.Execute(); break;
+                case Key.Escape: _vm.Palette.Close(); break;
+                default: return;
+            }
+            e.Handled = true;
+        }
+
+        private void PaletteList_MouseDoubleClick(object sender, MouseButtonEventArgs e) => _vm.Palette.Execute();
+
+        private void PaletteOverlay_MouseDown(object sender, MouseButtonEventArgs e) => _vm.Palette.Close();
+
+        private void PalettePanel_MouseDown(object sender, MouseButtonEventArgs e) => e.Handled = true;   // clicks inside the panel must not reach the overlay
 
         private void AlertsGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {

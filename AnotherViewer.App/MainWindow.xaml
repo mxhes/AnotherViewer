@@ -13,6 +13,7 @@
         WindowStartupLocation="CenterScreen">
 
     <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
         <!-- Shown only while the left panel is open / folded -->
         <Style x:Key="WhenExpanded" TargetType="FrameworkElement">
             <Style.Triggers>
@@ -53,6 +54,7 @@
         <KeyBinding Key="D7" Modifiers="Control" Command="{Binding SelectViewCommand}" CommandParameter="7"/>
         <KeyBinding Key="B" Modifiers="Control" Command="{Binding ToggleSidebarCommand}"/>
         <KeyBinding Key="E" Modifiers="Control" Command="{Binding ExportItemsCommand}"/>
+        <KeyBinding Key="K" Modifiers="Control" Command="{Binding OpenPaletteCommand}"/>
     </Window.InputBindings>
 
     <Grid>
@@ -70,6 +72,7 @@
                 <MenuItem Header="Export _Analysis CSV" Command="{Binding ExportAnalysisCommand}"/>
                 <Separator/>
                 <MenuItem Header="_Settings" Command="{Binding SettingsCommand}"/>
+                <MenuItem Header="_Command palette" Command="{Binding OpenPaletteCommand}" InputGestureText="Ctrl+K"/>
                 <Separator/>
                 <MenuItem Header="_Exit" Click="ExitMenuItem_Click"/>
             </MenuItem>
@@ -1161,5 +1164,37 @@
                              Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}"/>
             </StatusBarItem>
         </StatusBar>
+        <!-- Command palette (Ctrl+K) -->
+        <Grid x:Name="PaletteOverlay" Grid.RowSpan="3" Visibility="{Binding Palette.IsOpen, Converter={StaticResource BoolToVisibility}}"
+              Background="#80000000" MouseDown="PaletteOverlay_MouseDown">
+            <Border Width="520" VerticalAlignment="Top" Margin="0,90,0,0" CornerRadius="6" Padding="8"
+                    Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderStrongBrush}" BorderThickness="1"
+                    MouseDown="PalettePanel_MouseDown">
+                <DockPanel>
+                    <TextBox x:Name="PaletteTextBox" DockPanel.Dock="Top" Height="30" VerticalContentAlignment="Center"
+                             Text="{Binding Palette.Query, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Type a view, action or item name. Enter runs, Esc closes."
+                             PreviewKeyDown="PaletteTextBox_PreviewKeyDown"/>
+                    <ListBox x:Name="PaletteList" Margin="0,6,0,0" MaxHeight="360" Background="Transparent" BorderThickness="0"
+                             ItemsSource="{Binding Palette.Results}" SelectedIndex="{Binding Palette.SelectedIndex, Mode=TwoWay}"
+                             HorizontalContentAlignment="Stretch" MouseDoubleClick="PaletteList_MouseDoubleClick">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="60"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding Kind}" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Hint}" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" VerticalAlignment="Center"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

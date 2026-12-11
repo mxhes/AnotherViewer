@@ -78,6 +78,7 @@ namespace AnotherViewer.Core.ViewModels
             _dialogs = dialogs;
             _logger = logger;
             Detail = new ItemDetailViewModel(store, dialogs, logger);
+            Palette = new CommandPaletteViewModel(this);
             Analysis = new AnalysisViewModel(store, logger, viewStore: analysisViewStore, dialogs: dialogs);
             Crafting = new CraftingViewModel(_settings, store, logger, shell: _shell);
             Ledger = new LedgerViewModel(store, _settings, logger, sync: _ledger);
@@ -99,6 +100,7 @@ namespace AnotherViewer.Core.ViewModels
             _selectedViewIndex = RestoreViewIndex(_settings.Current.LastView);
             _sidebarCollapsed = _settings.Current.SidebarCollapsed;
             SelectViewCommand = new RelayCommand<string>(n => { if (int.TryParse(n, out var number)) SelectedViewIndex = number - 1; });
+            OpenPaletteCommand = new RelayCommand(() => Palette.Open());
             ToggleSidebarCommand = new RelayCommand(() => IsSidebarCollapsed = !IsSidebarCollapsed);
             Watchlist.Rows.CollectionChanged += (_, _) => UpdateNavBadges();
             Alerts.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(AlertsViewModel.UnreadCount)) UpdateNavBadges(); };
@@ -130,6 +132,7 @@ namespace AnotherViewer.Core.ViewModels
         }
 
         public ItemDetailViewModel Detail { get; }
+        public CommandPaletteViewModel Palette { get; }
 
         // ---------- Items tab: saved views ----------
 
@@ -288,6 +291,7 @@ namespace AnotherViewer.Core.ViewModels
         public IReadOnlyList<NavItem> NavItems { get; }
 
         public IRelayCommand<string> SelectViewCommand { get; }
+        public IRelayCommand OpenPaletteCommand { get; }
         public IRelayCommand ToggleSidebarCommand { get; }
 
         /// <summary>Index into <see cref="NavItems"/> of the open view; the window's tab control follows it.</summary>
@@ -645,6 +649,24 @@ namespace AnotherViewer.Core.ViewModels
 
         /// <summary>Opens an item from the analysis table in the detail view.</summary>
         public void ShowItem(ItemRow item) => SelectedItem = item;
+
+        /// <summary>Items of the selected realm whose name contains the text, or whose item ID equals it; at most <paramref name="max"/>.</summary>
+        public IReadOnlyList<ItemRow> FindItems(string text, int max)
+        {
+            text = text.Trim();
+            if (text.Length == 0 || max <= 0) return Array.Empty<ItemRow>();
+            return _all.Where(i => i.Scope == _selectedRealm
+                                   && (i.Name.Contains(text, StringComparison.OrdinalIgnoreCase)
+                                       || (i.ItemId.HasValue && i.ItemId.Value.ToString() == text)))
+                       .Take(max).ToList();
+        }
+
+        /// <summary>Shows an item and opens the Details view (command palette).</summary>
+        public void OpenItem(ItemRow item)
+        {
+            SelectedItem = item;
+            ShowView(AppView.Details);
+        }
 
         /// <summary>Opens the item of a Ledger row in the detail view; false (and a note in the status bar) when it is not in the loaded data.</summary>
         public bool ShowLedgerItem(AnotherViewer.Core.Ledger.LedgerItemRow row)
