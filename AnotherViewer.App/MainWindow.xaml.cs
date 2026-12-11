@@ -47,10 +47,12 @@ namespace AnotherViewer.App
             var shell = new WpfShellActions(_logger);
             var updates = new UpdateViewModel(new UpdateChecker(), new UpdateDownloader(), new WpfUpdateApplier(), shell, settings, AppVersion.Current, _logger);
             updates.ShutdownRequested += () => Application.Current.Shutdown();
-            _vm = new MainViewModel(new ItemDataLoader(store, _logger, settings), new WpfUserDialogs(settings), store, _logger, shell: shell, analysisViewStore: new SettingsAnalysisViewStore(settings), settings: settings, updates: updates);
+            _vm = new MainViewModel(new ItemDataLoader(store, _logger, settings), new WpfUserDialogs(settings), store, _logger, shell: shell, analysisViewStore: new SettingsAnalysisViewStore(settings), itemsViewStore: new SettingsItemsViewStore(settings), settings: settings, updates: updates);
             DataContext = _vm;
             _vm.Analysis.ColumnsChanged += (_, _) => ApplyAnalysisColumnVisibility();
             ApplyAnalysisColumnVisibility();
+            _vm.ItemColumnsChanged += (_, _) => ApplyItemColumnVisibility();
+            ApplyItemColumnVisibility();
 
             _vm.PropertyChanged += OnViewModelPropertyChanged;
             _vm.Detail.ChartChanged += (_, _) => RedrawPlot();
@@ -145,6 +147,16 @@ namespace AnotherViewer.App
                 column.Visibility = noModel || (id != null && _vm.Analysis.HiddenColumns.Contains(id))
                     ? Visibility.Collapsed
                     : Visibility.Visible;
+            }
+        }
+
+        /// <summary>Shows or hides the Items grid's columns as the current view says (the Name column is always shown).</summary>
+        private void ApplyItemColumnVisibility()
+        {
+            foreach (var column in ItemsDataGrid.Columns)
+            {
+                var id = ItemsViews.IdForHeader(column.Header as string);
+                column.Visibility = id != null && _vm.HiddenItemColumns.Contains(id) ? Visibility.Collapsed : Visibility.Visible;
             }
         }
 

@@ -184,6 +184,10 @@ Right-click selected rows in the Items, Analysis, Crafting or Watchlist grid and
 
 Pets and anything else TSM cannot import are skipped; if nothing is exportable, nothing is copied. Nothing is written to the WoW folder: the app only reads it.
 
+## Items views
+
+The Items tab has the same **View** dropdown. An Items view stores the search text, the class filter, the sort and which columns are shown (the realm and the selected item are not part of it). **Save as...**, **Reset**, **Delete** and **Columns** work as in the Analysis tab; the only built-in view is *Default* (no search, all classes, unsorted, every column). Your views and the last one used are kept in `%APPDATA%\TsmViewer\settings.json`, separately from the Analysis views. A saved class that the loaded data does not contain falls back to "All classes" and the view then shows "(modified)".
+
 ## Analysis views
 
 A **view** is a named setup of the Analysis tab: the filters (min sold/day, min market value, only profitable, only vendor/disenchant flips, hide flagged, class), the sort and which columns are shown. Pick one from the **View** dropdown to apply all of it at once; "(modified)" appears when you have changed something since, and **Reset** puts the view back as saved. **Save as...** stores the current setup under a name (saving over one of your own views asks first), **Delete** removes one of yours (after asking), and **Columns** shows or hides columns (the Name column is always shown). Built-in examples: *Default*, *Quick flips*, *High volume*, *Dips*, *Vendor flips* and *Disenchant flips*; they cannot be changed or deleted. Your views and the last one used are kept in `%APPDATA%\TsmViewer\settings.json`; search text and the realm are not part of a view.
