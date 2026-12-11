@@ -155,7 +155,7 @@ namespace AnotherViewer.Tests
 
             _dialogs.ConfirmAnswer = true;
             vm.ItemViews.SaveViewAsCommand.Execute(null);
-            Assert.Equal("", vm.ItemViews.Views.Single(v => v.Name == "Mine").SearchText);   // replaced by the (empty) current setup
+            Assert.Equal("", vm.ItemViews.Views.Single(v => v.Name.Equals("Mine", StringComparison.OrdinalIgnoreCase)).SearchText);   // replaced by the (empty) current setup
             Assert.Single(_store.State.UserViews);
         }
 
