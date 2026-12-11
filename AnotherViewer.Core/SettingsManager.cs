@@ -136,6 +136,13 @@ namespace AnotherViewer.Core
         [System.Text.Json.Serialization.JsonConverter(typeof(LenientStringConverter))]
         public string Theme { get; set; } = "System";
 
+        /// <summary>The view that was open when the viewer closed (an <see cref="ViewModels.AppView"/> name); it opens there again.</summary>
+        [System.Text.Json.Serialization.JsonConverter(typeof(LenientStringConverter))]
+        public string LastView { get; set; } = "Items";
+
+        /// <summary>The left panel is folded to its icon strip.</summary>
+        public bool SidebarCollapsed { get; set; } = false;
+
         /// <summary>Crafting tab: use the cheaper of buying and crafting for each material (recursively).</summary>
         public bool CraftIntermediates { get; set; } = true;
 

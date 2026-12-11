@@ -44,6 +44,8 @@ namespace AnotherViewer.Core.ViewModels
         private IReadOnlyList<ClassChoice> _classChoices = new[] { ClassChoice.All };
         private ClassChoice _selectedClass = ClassChoice.All;
         private string _searchText = string.Empty;
+        private int _selectedViewIndex;
+        private bool _sidebarCollapsed;
         private ItemRow? _selectedItem;
         private string _statusText = "Ready";
         private string _bottomStatusText = "Ready";
@@ -84,6 +86,23 @@ namespace AnotherViewer.Core.ViewModels
             _rules = store == null ? null : new RuleRunner(store, logger);
             _ledger = store == null ? null : new LedgerSync(store, _settings, logger);
             Updates = updates;
+            NavItems = new[]
+            {
+                new NavItem(AppView.Items, "Items", "\uE8FD"),
+                new NavItem(AppView.Analysis, "Analysis", "\uE9D9"),
+                new NavItem(AppView.Crafting, "Crafting", "\uE90F"),
+                new NavItem(AppView.Watchlist, "Watchlist", "\uE7B3"),
+                new NavItem(AppView.Ledger, "Ledger", "\uE8C7"),
+                new NavItem(AppView.Alerts, "Alerts", "\uEA8F"),
+                new NavItem(AppView.Details, "Details", "\uE946"),
+            };
+            _selectedViewIndex = RestoreViewIndex(_settings.Current.LastView);
+            _sidebarCollapsed = _settings.Current.SidebarCollapsed;
+            SelectViewCommand = new RelayCommand<string>(n => { if (int.TryParse(n, out var number)) SelectedViewIndex = number - 1; });
+            ToggleSidebarCommand = new RelayCommand(() => IsSidebarCollapsed = !IsSidebarCollapsed);
+            Watchlist.Rows.CollectionChanged += (_, _) => UpdateNavBadges();
+            Alerts.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(AlertsViewModel.UnreadCount)) UpdateNavBadges(); };
+            UpdateNavBadges();
             CopyItemNameCommand = new RelayCommand<ItemRow>(
                 item => { var row = item ?? _selectedItem; if (row != null) _shell.CopyText(row.Name); },
                 item => (item ?? _selectedItem) != null);
@@ -169,11 +188,97 @@ namespace AnotherViewer.Core.ViewModels
             }
         }
 
+        /// <summary>
+        /// The text of the left panel's search box: it reads and writes the search of the view that is open (each view keeps its
+        /// own text). Views without a search (Watchlist, Alerts, Details) show an empty box and ignore typing.
+        /// </summary>
         public string SearchText
         {
-            get => _searchText;
-            set { if (SetProperty(ref _searchText, value ?? string.Empty)) _searchDebounce.Trigger(); }
+            get => SelectedView switch
+            {
+                AppView.Items => _searchText,
+                AppView.Analysis => Analysis.SearchText,
+                AppView.Crafting => Crafting.SearchText,
+                AppView.Ledger => Ledger.SearchText,
+                _ => string.Empty,
+            };
+            set
+            {
+                switch (SelectedView)
+                {
+                    case AppView.Items:
+                        if (SetProperty(ref _searchText, value ?? string.Empty)) _searchDebounce.Trigger();
+                        break;
+                    case AppView.Analysis: Analysis.SearchText = value ?? string.Empty; break;
+                    case AppView.Crafting: Crafting.SearchText = value ?? string.Empty; break;
+                    case AppView.Ledger: Ledger.SearchText = value ?? string.Empty; break;
+                }
+            }
         }
+
+        /// <summary>False in the views that have nothing to search.</summary>
+        public bool SearchEnabled => SelectedView is AppView.Items or AppView.Analysis or AppView.Crafting or AppView.Ledger;
+
+        /// <summary>The line under the search box: what the open view searches in.</summary>
+        public string SearchHint => SelectedView switch
+        {
+            AppView.Items => "Name or item ID  (Ctrl+F)",
+            AppView.Analysis => "Item name or ID  (Ctrl+F)",
+            AppView.Crafting => "Recipe, product or material  (Ctrl+F)",
+            AppView.Ledger => "Item name or ID  (Ctrl+F)",
+            _ => "This view has no search",
+        };
+
+        // ---------- left panel: view list ----------
+
+        /// <summary>The views in the order of the left panel.</summary>
+        public IReadOnlyList<NavItem> NavItems { get; }
+
+        public IRelayCommand<string> SelectViewCommand { get; }
+        public IRelayCommand ToggleSidebarCommand { get; }
+
+        /// <summary>Index into <see cref="NavItems"/> of the open view; the window's tab control follows it.</summary>
+        public int SelectedViewIndex
+        {
+            get => _selectedViewIndex;
+            set
+            {
+                if (value < 0 || value >= NavItems.Count || !SetProperty(ref _selectedViewIndex, value)) return;   // the list clears its selection while rebuilding
+                OnPropertyChanged(nameof(SelectedView));
+                OnPropertyChanged(nameof(SearchText));
+                OnPropertyChanged(nameof(SearchEnabled));
+                OnPropertyChanged(nameof(SearchHint));
+                _settings.Current.LastView = SelectedView.ToString();
+                _settings.Save();
+            }
+        }
+
+        public AppView SelectedView => NavItems[_selectedViewIndex].View;
+
+        /// <summary>The left panel is folded to icons only.</summary>
+        public bool IsSidebarCollapsed
+        {
+            get => _sidebarCollapsed;
+            set
+            {
+                if (!SetProperty(ref _sidebarCollapsed, value)) return;
+                _settings.Current.SidebarCollapsed = value;
+                _settings.Save();
+            }
+        }
+
+        /// <summary>Opens a view from code (alerts and grid double-clicks jump to Details).</summary>
+        public void ShowView(AppView view) => SelectedViewIndex = (int)view;
+
+        private void UpdateNavBadges()
+        {
+            NavItems[(int)AppView.Watchlist].Badge = Watchlist.Rows.Count > 0 ? Watchlist.Rows.Count.ToString() : string.Empty;
+            NavItems[(int)AppView.Alerts].Badge = Alerts.UnreadCount > 0 ? $"{Alerts.UnreadCount} new" : string.Empty;
+            NavItems[(int)AppView.Details].Badge = _selectedItem?.Name ?? string.Empty;
+        }
+
+        private static int RestoreViewIndex(string? name) =>
+            Enum.TryParse<AppView>(name, out var view) && view != AppView.Details ? (int)view : (int)AppView.Items;   // Details is empty without a chosen item
 
         public ItemRow? SelectedItem
         {
@@ -185,6 +290,7 @@ namespace AnotherViewer.Core.ViewModels
                 Detail.Show(value, Analysis.DisenchantFor(value));
                 Detail.SetModelForecast(Analysis.ModelReturnFor(value), Analysis.ModelHorizonHours);
                 AddToWatchlistCommand.NotifyCanExecuteChanged();
+                UpdateNavBadges();
             }
         }
 
