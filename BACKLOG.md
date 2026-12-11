@@ -22,6 +22,19 @@ implementation plan in `docs/superpowers/plans/` (all dated 2026-12-10).
   maintainer to create the signing key and the `RELEASE_SIGNING_KEY` secret (plan Task 3); merging it without the
   public key in `UpdateSignature.TrustedKeys` would make every viewer refuse every update.
 
+## Ideas (proposed 2026-12-11, not yet triaged)
+
+Small first: 1, 3 and 5. Best medium: 7.
+
+1. **Saved views and filter presets** (small): name and switch search, class filter, sort and columns (Items, Analysis).
+2. **Price-change digest on startup** (small to medium): biggest movers since the last open, for watchlist and ledger items.
+3. **Keyboard shortcuts and command palette** (small): Ctrl+F, Ctrl+1..6 tabs, F5, Ctrl+K jump to item or tab.
+4. **Compare items side by side** (medium): 2 to 4 items on one chart, normalized to percent change (History).
+5. **Alert snooze and quiet hours** (small to medium): snooze an alert, optional toast quiet window (Alerts, collector).
+6. **Crafting batch planner** (medium): merge shopping lists across crafts, subtract owned, one TSM shopping string.
+7. **Ledger profit over time** (medium): realized profit per day/week/month with an optional gold-per-week goal line.
+8. **Pop-out windows** (large): chart or grids in separate windows for a second monitor.
+
 ## Later (needs more collected history)
 
 - **Weekday / hour-of-day price patterns** (heatmap per item). Needs weeks of history.
