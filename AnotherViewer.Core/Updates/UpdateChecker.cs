@@ -6,8 +6,9 @@ using System.Threading.Tasks;
 
 namespace AnotherViewer.Core.Updates
 {
-    /// <summary>A newer release that can be installed: its version, the two files to download and its release notes.</summary>
-    public sealed record UpdateInfo(AppVersion Version, Uri ZipUrl, Uri ChecksumUrl, string Notes);
+    /// <summary>A newer release that can be installed: its version, the files to download and its release notes. <paramref name="SignatureUrl"/> is null
+    /// when the release carries no .sig file; such an update is refused when it is downloaded.</summary>
+    public sealed record UpdateInfo(AppVersion Version, Uri ZipUrl, Uri ChecksumUrl, string Notes, Uri? SignatureUrl);
 
     /// <summary>Finds out whether a newer release exists.</summary>
     public interface IUpdateSource
@@ -19,7 +20,7 @@ namespace AnotherViewer.Core.Updates
     /// <summary>
     /// Asks GitHub for the repository's latest release (one unauthenticated request with a generic user agent; nothing
     /// about the user is sent). A release is offered only when it is newer, is not a draft or prerelease, is tagged
-    /// exactly vX.Y.Z and carries both the zip and its .sha256 file from this repository's release downloads.
+    /// exactly vX.Y.Z and carries the zip and its .sha256 file (and, to be installable, its .sig file) from this repository's release downloads.
     /// </summary>
     public sealed class UpdateChecker : IUpdateSource
     {
@@ -90,8 +91,9 @@ namespace AnotherViewer.Core.Updates
                 var sha = AssetUrl(root, zipName + ".sha256", repository);
                 if (zip == null || sha == null)
                     return null;
+                var sig = AssetUrl(root, zipName + ".sig", repository);
                 var notes = root.TryGetProperty("body", out var body) && body.ValueKind == JsonValueKind.String ? body.GetString() ?? string.Empty : string.Empty;
-                return new UpdateInfo(version, zip, sha, notes);
+                return new UpdateInfo(version, zip, sha, notes, sig);
             }
             catch (JsonException)
             {

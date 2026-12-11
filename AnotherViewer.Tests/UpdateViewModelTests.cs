@@ -15,7 +15,8 @@ namespace AnotherViewer.Tests
         private static AppVersion V(string s) { Assert.True(AppVersion.TryParse(s, out var v)); return v; }
         private static readonly AppVersion Current = V("1.1.0");
         private static UpdateInfo Info() => new(V("1.2.0"), new Uri("https://github.com/mxhes/AnotherViewer/releases/download/v1.2.0/a.zip"),
-            new Uri("https://github.com/mxhes/AnotherViewer/releases/download/v1.2.0/a.zip.sha256"), "notes");
+            new Uri("https://github.com/mxhes/AnotherViewer/releases/download/v1.2.0/a.zip.sha256"), "notes",
+            new Uri("https://github.com/mxhes/AnotherViewer/releases/download/v1.2.0/a.zip.sig"));
 
         private sealed class FakeSource : IUpdateSource
         {
@@ -226,6 +227,36 @@ namespace AnotherViewer.Tests
             Assert.Contains("failed", rig.Vm.StatusMessage, StringComparison.OrdinalIgnoreCase);
             Assert.Empty(rig.Applier.Applied);
             Assert.Equal(0, rig.Shutdowns);
+        }
+
+        [Fact]
+        public async Task UnsignedUpdate_ShowsTheRefusal_Fails_AndNeverApplies()
+        {
+            var rig = new Rig();
+            rig.Preparer.Throw = new UpdateSignatureException(UpdateSignatureException.RefusalText);
+            await rig.Vm.CheckAsync(false);
+
+            await rig.Vm.UpdateNowCommand.ExecuteAsync(null);
+
+            Assert.Equal(UpdateState.Failed, rig.Vm.State);
+            Assert.Equal(UpdateSignatureException.RefusalText, rig.Vm.StatusMessage);
+            Assert.Empty(rig.Applier.Applied);
+            Assert.Equal(0, rig.Shutdowns);
+        }
+
+        [Fact]
+        public async Task RefusedVersion_IsNotDownloadedAgainAtTheNextCheck()
+        {
+            var rig = new Rig(auto: true);
+            rig.Preparer.Throw = new UpdateSignatureException(UpdateSignatureException.RefusalText);
+            await rig.Vm.CheckAsync(false);
+            await rig.Vm.CheckAsync(false);
+
+            Assert.Equal(1, rig.Preparer.Calls);
+            Assert.Equal(UpdateSignatureException.RefusalText, rig.Vm.StatusMessage);
+            Assert.Empty(rig.Applier.Applied);
+            rig.Vm.OnViewerClosing();
+            Assert.Empty(rig.Applier.Applied);   // nothing staged, nothing swapped on close
         }
 
         [Fact]

@@ -50,6 +50,25 @@ jobs:
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content -Path "$zip.sha256" -Value "$hash  $zip" -Encoding ascii -NoNewline
 
+      - name: Sign the zip
+        shell: pwsh
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          $zip = '${{ steps.ver.outputs.zip }}'
+          if ([string]::IsNullOrWhiteSpace($env:RELEASE_SIGNING_KEY)) {
+            if ($env:GITHUB_REF_TYPE -eq 'tag') { throw 'The secret RELEASE_SIGNING_KEY is missing: a release without a signature would be refused by every viewer.' }
+            Write-Host '::notice::RELEASE_SIGNING_KEY is not set; this dry run is not signed.'
+            return
+          }
+          # ECDSA P-256 / SHA-256 over the zip, IEEE P1363 (r||s) as base64 text: what UpdateSignature.Verify expects. The key is never echoed.
+          $ecdsa = [System.Security.Cryptography.ECDsa]::Create()
+          $ecdsa.ImportFromPem($env:RELEASE_SIGNING_KEY)
+          $stream = [System.IO.File]::OpenRead((Resolve-Path $zip).Path)
+          try { $sig = $ecdsa.SignData($stream, [System.Security.Cryptography.HashAlgorithmName]::SHA256, [System.Security.Cryptography.DSASignatureFormat]::IeeeP1363FixedFieldConcatenation) }
+          finally { $stream.Dispose(); $ecdsa.Dispose() }
+          Set-Content -Path "$zip.sig" -Value ([Convert]::ToBase64String($sig)) -Encoding ascii -NoNewline
+
       - name: Publish the release
         if: github.ref_type == 'tag'
         shell: pwsh
@@ -60,7 +79,7 @@ jobs:
           # a tag with a label (v1.2.0-beta) is a prerelease: the viewer ignores those and GitHub's "latest" skips them
           $flags = @()
           if ($env:GITHUB_REF_NAME -match '-') { $flags += '--prerelease' }
-          gh release create $env:GITHUB_REF_NAME $zip "$zip.sha256" --title $env:GITHUB_REF_NAME --generate-notes @flags
+          gh release create $env:GITHUB_REF_NAME $zip "$zip.sha256" "$zip.sig" --title $env:GITHUB_REF_NAME --generate-notes @flags
 
       - name: Keep the files from a dry run
         if: github.ref_type != 'tag'
@@ -70,3 +89,4 @@ jobs:
           path: |
             AnotherViewer-v*-win-x64.zip
             AnotherViewer-v*-win-x64.zip.sha256
+            AnotherViewer-v*-win-x64.zip.sig

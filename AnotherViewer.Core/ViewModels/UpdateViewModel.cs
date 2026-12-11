@@ -32,6 +32,7 @@ namespace AnotherViewer.Core.ViewModels
         private UpdateInfo? _info;
         private double _progress;
         private string _statusMessage = string.Empty;
+        private string? _refusedVersion;
 
         public UpdateViewModel(IUpdateSource source, IUpdatePreparer preparer, IUpdateApplier applier, IShellActions shell,
             SettingsManager settings, AppVersion current, ILogger? logger = null)
@@ -115,6 +116,13 @@ namespace AnotherViewer.Core.ViewModels
 
         private async Task DownloadAsync(UpdateInfo info)
         {
+            if (_refusedVersion == info.Version.ToString())
+            {
+                // already refused for its signature in this run: do not download it again at every check
+                StatusMessage = UpdateSignatureException.RefusalText;
+                State = UpdateState.Failed;
+                return;
+            }
             if (_preparer.TryGetPrepared(info, out var prepared))
             {
                 _staging = prepared;
@@ -133,6 +141,13 @@ namespace AnotherViewer.Core.ViewModels
             catch (OperationCanceledException)
             {
                 State = UpdateState.Available;
+            }
+            catch (UpdateSignatureException ex)
+            {
+                _logger?.LogWarning("Version {Version} was refused: {Reason}", info.Version, ex.Message);
+                _refusedVersion = info.Version.ToString();
+                StatusMessage = ex.Message;
+                State = UpdateState.Failed;
             }
             catch (Exception ex)
             {

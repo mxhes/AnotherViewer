@@ -6,6 +6,7 @@ namespace AnotherViewer.Research
 {
     /// <summary>
     /// Offline tools for the price history: info, export (training CSV) and backtest.
+    /// Also: keygen --out file (makes the release signing key pair; prints only the public key).
     /// Usage: AnotherViewer.Research info|export|backtest|train|score [--db file] [--realm scope] [--region scope]
     ///        [--horizon hours] [--step hours] [--out file.csv] [--top n] [--test-fraction f] [--min-sold n] [--lightgbm false]
     /// Reads the database only; run it on a copy if you want to be sure nothing is touched.
@@ -16,10 +17,14 @@ namespace AnotherViewer.Research
         {
             if (args.Length == 0 || args[0] is "-h" or "--help")
             {
-                Console.WriteLine("usage: AnotherViewer.Research info|export|backtest|train|score [--db file] [--realm scope] [--region scope]");
+                Console.WriteLine("usage: AnotherViewer.Research keygen --out <file>   (release signing key; see README)");
+                Console.WriteLine("       AnotherViewer.Research info|export|backtest|train|score [--db file] [--realm scope] [--region scope]");
                 Console.WriteLine("       [--horizon 24] [--step 1] [--out training.csv] [--top 20] [--test-fraction 0.3] [--min-sold 1] [--lightgbm false]");
                 return args.Length == 0 ? 1 : 0;
             }
+
+            if (args[0] == "keygen")
+                return KeyGenCommand.Run(args.Skip(1).ToArray(), Console.Out, Console.Error);
 
             try
             {

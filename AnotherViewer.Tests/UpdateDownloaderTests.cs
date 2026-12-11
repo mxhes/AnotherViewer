@@ -24,7 +24,16 @@ namespace AnotherViewer.Tests
         private static readonly Uri ZipUrl = new($"https://github.com/mxhes/AnotherViewer/releases/download/v1.2.0/{ZipName}");
         private static readonly Uri ShaUrl = new(ZipUrl + ".sha256");
         private static AppVersion Version { get { AppVersion.TryParse("1.2.0", out var v); return v; } }
-        private static UpdateInfo Info(Uri? zip = null) => new(Version, zip ?? ZipUrl, ShaUrl, "notes");
+        private static readonly Uri SigUrl = new(ZipUrl + ".sig");
+        private static UpdateInfo Info(Uri? zip = null, Uri? sig = null) => new(Version, zip ?? ZipUrl, ShaUrl, "notes", sig ?? SigUrl);
+
+        // throwaway keys made at runtime; the maintainer's real key is never involved
+        private static readonly (string Private, string Public) Key = UpdateSignature.CreateKeyPair();
+        private static string SignText(byte[] zip, string? privateKey = null)
+        {
+            using var ms = new MemoryStream(zip);
+            return UpdateSignature.Sign(ms, privateKey ?? Key.Private);
+        }
 
         private static byte[] MakeZip(params (string Name, string Content)[] entries)
         {
@@ -58,11 +67,76 @@ namespace AnotherViewer.Tests
             }
         }
 
-        private (UpdateDownloader Downloader, FakeHandler Handler) Make(byte[] zip, string? checksumText = null)
+        private (UpdateDownloader Downloader, FakeHandler Handler) Make(byte[] zip, string? checksumText = null, string? sigText = null, bool withSig = true,
+            IReadOnlyList<string>? trusted = null)
         {
             var sha = checksumText ?? $"{Hex(zip)}  {ZipName}";
-            var handler = new FakeHandler(new() { [ZipUrl.ToString()] = zip, [ShaUrl.ToString()] = Encoding.ASCII.GetBytes(sha) });
-            return (new UpdateDownloader(new HttpClient(handler), _root), handler);
+            var files = new Dictionary<string, byte[]> { [ZipUrl.ToString()] = zip, [ShaUrl.ToString()] = Encoding.ASCII.GetBytes(sha) };
+            if (withSig)
+                files[SigUrl.ToString()] = Encoding.ASCII.GetBytes(sigText ?? SignText(zip));
+            var handler = new FakeHandler(files);
+            return (new UpdateDownloader(new HttpClient(handler), _root, trustedKeys: trusted ?? new[] { Key.Public }), handler);
+        }
+
+        [Fact]
+        public async Task Prepare_ValidSignature_Extracts()
+        {
+            var (downloader, handler) = Make(GoodZip());
+            var staging = await downloader.PrepareAsync(Info(), null, CancellationToken.None);
+            Assert.True(File.Exists(Path.Combine(staging, "app", "AnotherViewer.App.exe")));
+            Assert.Contains(SigUrl.ToString(), handler.Requested);
+        }
+
+        [Fact]
+        public async Task Prepare_MissingSig_Refuses_AndLeavesNothingStaged()
+        {
+            var (downloader, _) = Make(GoodZip(), withSig: false);
+            var ex = await Assert.ThrowsAsync<UpdateSignatureException>(() => downloader.PrepareAsync(Info(), null, CancellationToken.None));
+            Assert.Equal(UpdateSignatureException.RefusalText, ex.Message);
+            Assert.Empty(Directory.GetFileSystemEntries(_root));
+
+            // and a release without a sig asset at all (SignatureUrl null)
+            var (d2, _) = Make(GoodZip());
+            await Assert.ThrowsAsync<UpdateSignatureException>(() => d2.PrepareAsync(new UpdateInfo(Version, ZipUrl, ShaUrl, "n", null), null, CancellationToken.None));
+            Assert.Empty(Directory.GetFileSystemEntries(_root));
+        }
+
+        [Fact]
+        public async Task Prepare_SwappedZip_Refuses()
+        {
+            var original = GoodZip();
+            var swapped = MakeZip(("app/AnotherViewer.App.exe", "evil"));
+            // the attacker replaces the zip and its checksum, but can only reuse the original signature
+            var (downloader, _) = Make(swapped, sigText: SignText(original));
+            await Assert.ThrowsAsync<UpdateSignatureException>(() => downloader.PrepareAsync(Info(), null, CancellationToken.None));
+            Assert.Empty(Directory.GetFileSystemEntries(_root));
+        }
+
+        [Fact]
+        public async Task Prepare_GarbageSig_Refuses_NotCrash()
+        {
+            var (downloader, _) = Make(GoodZip(), sigText: "%%%garbage%%%");
+            await Assert.ThrowsAsync<UpdateSignatureException>(() => downloader.PrepareAsync(Info(), null, CancellationToken.None));
+            Assert.Empty(Directory.GetFileSystemEntries(_root));
+        }
+
+        [Fact]
+        public async Task Prepare_NoTrustedKeys_RefusesEverything()
+        {
+            var (downloader, _) = Make(GoodZip(), trusted: Array.Empty<string>());
+            await Assert.ThrowsAsync<UpdateSignatureException>(() => downloader.PrepareAsync(Info(), null, CancellationToken.None));
+            Assert.Empty(Directory.GetFileSystemEntries(_root));
+        }
+
+        [Fact]
+        public void TryGetPrepared_FolderFromBeforeSignatures_IsNotReused()
+        {
+            var versionDir = Path.Combine(_root, "1.2.0");
+            Directory.CreateDirectory(Path.Combine(versionDir, "staging", "app"));
+            File.WriteAllText(Path.Combine(versionDir, "staging", "app", "AnotherViewer.App.exe"), "unverified");
+            File.WriteAllText(Path.Combine(versionDir, "ready"), "1.2.0");   // what an older viewer wrote
+            var (downloader, _) = Make(GoodZip());
+            Assert.False(downloader.TryGetPrepared(Info(), out _));
         }
 
         [Fact]
