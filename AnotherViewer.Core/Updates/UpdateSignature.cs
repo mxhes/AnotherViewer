@@ -26,7 +26,11 @@ namespace AnotherViewer.Core.Updates
         /// SubjectPublicKeyInfo (base64) of every key whose signature is accepted. Empty means every update is refused,
         /// never "accept all". To rotate: add the new key one release before signing with it.
         /// </summary>
-        public static IReadOnlyList<string> TrustedKeys { get; } = Array.Empty<string>();
+        public static IReadOnlyList<string> TrustedKeys { get; } = new[]
+        {
+            // Maintainer release key, created 2026-12-11 (private half is the RELEASE_SIGNING_KEY secret)
+            "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEfPLBzcV0sRDDYkGaZCHd4xTXXGw7o9iUu7b8M2/iEtXyeAa/VSIQwc2UZRaipQUUZXahSHnfyZemvqPEU+o7Ig==",
+        };
 
         /// <summary>Signs the stream with a PKCS#8 PEM private key; returns the base64 signature.</summary>
         public static string Sign(Stream data, string privateKeyPem)

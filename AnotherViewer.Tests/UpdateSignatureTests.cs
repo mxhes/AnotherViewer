@@ -74,5 +74,19 @@ namespace AnotherViewer.Tests
             var sig = UpdateSignature.Sign(Data("x"), priv);
             Assert.True(UpdateSignature.Verify(Data("x"), sig, new[] { otherPub, "garbage", pub }));
         }
+
+        [Fact]
+        public void TrustedKeys_HasTheMaintainerKey()
+        {
+            Assert.NotEmpty(UpdateSignature.TrustedKeys);
+            foreach (var key in UpdateSignature.TrustedKeys)
+            {
+                using var ecdsa = System.Security.Cryptography.ECDsa.Create();
+                ecdsa.ImportSubjectPublicKeyInfo(Convert.FromBase64String(key), out var read);
+                Assert.Equal(Convert.FromBase64String(key).Length, read);
+                Assert.Equal(256, ecdsa.KeySize);
+                Assert.Equal(System.Security.Cryptography.ECCurve.NamedCurves.nistP256.Oid.Value, ecdsa.ExportParameters(false).Curve.Oid.Value);
+            }
+        }
     }
 }
