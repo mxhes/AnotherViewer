@@ -48,6 +48,8 @@ namespace AnotherViewer.Core.ViewModels
             new AnalysisColumn("MarketValue", "Market Value"),
             new AnalysisColumn("DealPercent", "Deal %"),
             new AnalysisColumn("FlipProfit", "Flip Profit"),
+            new AnalysisColumn("Deposit", "Deposit"),
+            new AnalysisColumn("ProfitAfterDeposit", "Profit After Deposit"),
             new AnalysisColumn("VendorPrice", "Vendor Price"),
             new AnalysisColumn("VendorProfit", "Vendor Profit"),
             new AnalysisColumn("DeValue", "DE Value"),

@@ -90,7 +90,12 @@ namespace AnotherViewer.Research
             if (opt.GetValueOrDefault("lightgbm") != "false")
                 strategies.Add(gbm = new LightGbmStrategy(bt));
 
-            Console.WriteLine(BacktestRunner.Run(examples, strategies, bt).ToText());
+            // Vendor prices (from the downloaded item data) let the backtest charge the deposit; without them 'after dep.' is n/a
+            var meta = new CsvItemMetaProvider(opt.GetValueOrDefault("meta") ?? ItemNamesDownloader.DefaultMetaDestination);
+            Func<string, long?>? vendorPrice = meta.Count > 0
+                ? key => meta.TryGetMeta(key, out var m) && m.SellPrice > 0 ? m.SellPrice : null
+                : null;
+            Console.WriteLine(BacktestRunner.Run(examples, strategies, bt, vendorPrice).ToText());
             if (gbm != null)
             {
                 if (gbm.TrainedRows == 0)
