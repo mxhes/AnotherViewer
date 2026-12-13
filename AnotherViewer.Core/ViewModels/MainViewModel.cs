@@ -81,6 +81,7 @@ namespace AnotherViewer.Core.ViewModels
             Palette = new CommandPaletteViewModel(this);
             Analysis = new AnalysisViewModel(store, logger, viewStore: analysisViewStore, dialogs: dialogs);
             Crafting = new CraftingViewModel(_settings, store, logger, shell: _shell);
+            Farming = new FarmingViewModel(_settings, store, logger);
             Ledger = new LedgerViewModel(store, _settings, logger, sync: _ledger);
             Watchlist = new WatchlistViewModel(store, logger);
             Alerts = new AlertsViewModel(store, logger);
@@ -92,6 +93,7 @@ namespace AnotherViewer.Core.ViewModels
                 new NavItem(AppView.Items, "Items", "\uE8FD"),
                 new NavItem(AppView.Analysis, "Analysis", "\uE9D9"),
                 new NavItem(AppView.Crafting, "Crafting", "\uE90F"),
+                new NavItem(AppView.Farming, "Farming", "\uE707"),
                 new NavItem(AppView.Watchlist, "Watchlist", "\uE7B3"),
                 new NavItem(AppView.Ledger, "Ledger", "\uE8C7"),
                 new NavItem(AppView.Alerts, "Alerts", "\uEA8F"),
@@ -184,6 +186,7 @@ namespace AnotherViewer.Core.ViewModels
         }
         public AnalysisViewModel Analysis { get; }
         public CraftingViewModel Crafting { get; }
+        public FarmingViewModel Farming { get; }
         public LedgerViewModel Ledger { get; }
         public WatchlistViewModel Watchlist { get; }
         public AlertsViewModel Alerts { get; }
@@ -255,6 +258,7 @@ namespace AnotherViewer.Core.ViewModels
                 AppView.Items => _searchText,
                 AppView.Analysis => Analysis.SearchText,
                 AppView.Crafting => Crafting.SearchText,
+                AppView.Farming => Farming.SearchText,
                 AppView.Ledger => Ledger.SearchText,
                 _ => string.Empty,
             };
@@ -267,13 +271,14 @@ namespace AnotherViewer.Core.ViewModels
                         break;
                     case AppView.Analysis: Analysis.SearchText = value ?? string.Empty; break;
                     case AppView.Crafting: Crafting.SearchText = value ?? string.Empty; break;
+                    case AppView.Farming: Farming.SearchText = value ?? string.Empty; break;
                     case AppView.Ledger: Ledger.SearchText = value ?? string.Empty; break;
                 }
             }
         }
 
         /// <summary>False in the views that have nothing to search.</summary>
-        public bool SearchEnabled => SelectedView is AppView.Items or AppView.Analysis or AppView.Crafting or AppView.Ledger;
+        public bool SearchEnabled => SelectedView is AppView.Items or AppView.Analysis or AppView.Crafting or AppView.Farming or AppView.Ledger;
 
         /// <summary>The line under the search box: what the open view searches in.</summary>
         public string SearchHint => SelectedView switch
@@ -281,6 +286,7 @@ namespace AnotherViewer.Core.ViewModels
             AppView.Items => "Name or item ID  (Ctrl+F)",
             AppView.Analysis => "Item name or ID  (Ctrl+F)",
             AppView.Crafting => "Recipe, product or material  (Ctrl+F)",
+            AppView.Farming => "Item name or ID  (Ctrl+F)",
             AppView.Ledger => "Item name or ID  (Ctrl+F)",
             _ => "This view has no search",
         };
@@ -621,6 +627,7 @@ namespace AnotherViewer.Core.ViewModels
             Analysis.AppDataPath = _currentFilePath;
             _ = Analysis.UpdateAsync(realmItems, _selectedRealm);
             _ = Crafting.UpdateAsync(realmItems, _selectedRealm);
+            _ = Farming.UpdateAsync(realmItems, _selectedRealm);
             RefreshLedger();
         }
 
@@ -886,6 +893,7 @@ namespace AnotherViewer.Core.ViewModels
             _watchDebounce.Dispose();
             Analysis.Dispose();
             Crafting.Dispose();
+            Farming.Dispose();
             Ledger.Dispose();
         }
     }

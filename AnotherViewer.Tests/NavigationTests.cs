@@ -20,7 +20,7 @@ namespace AnotherViewer.Tests
         {
             var vm = Vm();
             Assert.Equal(AppView.Items, vm.SelectedView);
-            Assert.Equal(new[] { "Items", "Analysis", "Crafting", "Watchlist", "Ledger", "Alerts", "Details" }, vm.NavItems.Select(n => n.Title));
+            Assert.Equal(new[] { "Items", "Analysis", "Crafting", "Farming", "Watchlist", "Ledger", "Alerts", "Details" }, vm.NavItems.Select(n => n.Title));
             Assert.Equal("Ctrl+3", vm.NavItems[2].Shortcut);
         }
 
@@ -30,9 +30,9 @@ namespace AnotherViewer.Tests
             var vm = Vm();
             vm.SelectViewCommand.Execute("2");
             Assert.Equal(AppView.Analysis, vm.SelectedView);
-            vm.SelectViewCommand.Execute("7");
-            Assert.Equal(AppView.Details, vm.SelectedView);
             vm.SelectViewCommand.Execute("8");
+            Assert.Equal(AppView.Details, vm.SelectedView);
+            vm.SelectViewCommand.Execute("9");
             vm.SelectViewCommand.Execute("0");
             vm.SelectViewCommand.Execute("x");
             Assert.Equal(AppView.Details, vm.SelectedView);

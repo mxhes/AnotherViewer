@@ -101,6 +101,9 @@ namespace AnotherViewer.Core.Models
         /// <summary>Item class id (see <see cref="AnotherViewer.Core.ItemClasses"/>), or null when unknown.</summary>
         public int? ClassId => Meta == null || Meta.ClassId < 0 ? null : Meta.ClassId;
 
+        /// <summary>Item subclass id within the class, or null when unknown.</summary>
+        public int? SubclassId => Meta == null || Meta.SubclassId < 0 ? null : Meta.SubclassId;
+
         /// <summary>Vendor sell price in copper, or null when unknown.</summary>
         public long? VendorSellPrice => Meta?.SellPrice;
 
