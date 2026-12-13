@@ -61,7 +61,7 @@ namespace AnotherViewer.App
                 RedrawPlot();
                 RedrawWealthPlot();
                 // cells computed their colours (quality, up/down) from the old theme: rebuild them
-                foreach (var grid in new[] { ItemsDataGrid, AnalysisGrid, CraftingGrid, LedgerGrid, WatchlistGrid, AlertsGrid })
+                foreach (var grid in new[] { ItemsDataGrid, AnalysisGrid, CraftingGrid, FarmingGrid, LedgerGrid, WatchlistGrid, AlertsGrid })
                     grid.Items.Refresh();
             };
             _vm.Analysis.PropertyChanged += (_, e) =>
@@ -70,6 +70,14 @@ namespace AnotherViewer.App
                     foreach (var column in AnalysisGrid.Columns)
                         column.SortDirection = column.SortMemberPath == _vm.Analysis.SortPath
                             ? (_vm.Analysis.SortDescending ? ListSortDirection.Descending : ListSortDirection.Ascending)
+                            : null;
+            };
+            _vm.Farming.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(FarmingViewModel.Rows) or nameof(FarmingViewModel.SortPath) or nameof(FarmingViewModel.SortDescending))
+                    foreach (var column in FarmingGrid.Columns)
+                        column.SortDirection = column.SortMemberPath == _vm.Farming.SortPath
+                            ? (_vm.Farming.SortDescending ? ListSortDirection.Descending : ListSortDirection.Ascending)
                             : null;
             };
             _vm.Crafting.PropertyChanged += (_, e) =>
@@ -297,6 +305,25 @@ namespace AnotherViewer.App
             if (!_vm.Analysis.SortBy(e.Column.SortMemberPath))
                 return;
             e.Handled = true;
+        }
+
+        private void FarmingGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+            _vm.Farming.SetSelectedRows(FarmingGrid.SelectedItems.OfType<AnotherViewer.Core.Farming.FarmRow>());
+
+        private void FarmingGrid_Sorting(object sender, DataGridSortingEventArgs e)
+        {
+            if (!_vm.Farming.SortBy(e.Column.SortMemberPath))
+                return;
+            e.Handled = true;
+        }
+
+        private void FarmingGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (FarmingGrid.SelectedItem is AnotherViewer.Core.Farming.FarmRow row)
+            {
+                _vm.ShowItem(row.Item);
+                _vm.ShowView(AppView.Details);
+            }
         }
 
         private void CraftingGrid_Sorting(object sender, DataGridSortingEventArgs e)

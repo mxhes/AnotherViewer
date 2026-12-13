@@ -2,8 +2,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AnotherViewer.Core.ViewModels
 {
-    /// <summary>The views of the main window, in the order of the left panel (Ctrl+1 to Ctrl+7 pick them in this order).</summary>
-    public enum AppView { Items, Analysis, Crafting, Watchlist, Ledger, Alerts, Details }
+    /// <summary>The views of the main window, in the order of the left panel (Ctrl+1 to Ctrl+8 pick them in this order).</summary>
+    public enum AppView { Items, Analysis, Crafting, Farming, Watchlist, Ledger, Alerts, Details }
 
     /// <summary>One entry of the left panel's view list: its title, icon glyph and a small badge (a count or a name, may be empty).</summary>
     public sealed class NavItem : ObservableObject
