@@ -18,7 +18,7 @@ namespace AnotherViewer.Core.ViewModels
     }
 
     /// <summary>
-    /// The Farming tab: herbs, ore, leather, cloth, meat and elemental materials that are gathered or dropped (not crafted),
+    /// The Farming tab: herbs, ore, leather, cloth, meat, elemental materials and fishing catches that are gathered or dropped (not crafted),
     /// with the same price and history numbers as the Analysis tab. There are no drop chances: the game tables do not have them.
     /// </summary>
     public sealed class FarmingViewModel : ObservableObject, IDisposable
@@ -138,7 +138,7 @@ namespace AnotherViewer.Core.ViewModels
                     _baseStatus = "No item data: download the item data in Settings to see which items can be farmed.";
                 else
                 {
-                    _baseStatus = $"{rows.Count} farmable items (herbs, ore, leather, cloth, meat, elementals)."
+                    _baseStatus = $"{rows.Count} farmable items (herbs, ore, leather, cloth, meat, elementals, fishing)."
                         + " Drop chances are not included.";
                     if (!recipesKnown)
                         _baseStatus += " Download the recipe data in Settings to leave out crafted items such as bars and bolts.";

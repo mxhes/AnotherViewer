@@ -42,6 +42,26 @@ namespace AnotherViewer.Tests
         }
 
         [Fact]
+        public void Build_ListsFishingCatchesWhateverTheirItemClass()
+        {
+            var items = new List<ItemRow>
+            {
+                Row("6291", 7, 8),    // Raw Brilliant Smallfish (Trade Goods)
+                Row("6359", 7, 11),   // Firefin Snapper (Trade Goods, other)
+                Row("13755", 0, 5),   // Raw Winter Squid (Consumable)
+                Row("6355", 15, 0),   // Sturdy Locked Chest (Miscellaneous)
+                Row("6645", 15, 4),   // Bloated Mud Snapper (Miscellaneous)
+                Row("6300", 7, 8),    // some other cooking material stays "Meat"
+                Row("6301", 15, 0),   // some other miscellaneous item is not farmed
+            };
+
+            var rows = FarmingEngine.Build(items, "Realm", null, DateTimeOffset.UtcNow, new HashSet<int>());
+
+            Assert.Equal(new[] { "6291", "6359", "13755", "6355", "6645", "6300" }, rows.Select(r => r.ItemKey));
+            Assert.Equal(new[] { "Fishing", "Fishing", "Fishing", "Fishing", "Fishing", "Meat" }, rows.Select(r => r.CategoryName));
+        }
+
+        [Fact]
         public void Build_LeavesOutItemsThatARecipeMakes()
         {
             var items = new List<ItemRow> { Row("2840", 7, 7), Row("2770", 7, 7) };   // bar and ore
