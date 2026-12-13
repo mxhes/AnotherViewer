@@ -18,6 +18,13 @@ namespace AnotherViewer.Core.Farming
         /// <summary>The "Trade Goods" item class.</summary>
         public const int TradeGoodsClass = 7;
 
+        /// <summary>
+        /// Fish and the other things fishing brings up (shellfish, bloated fish, crates, chests, bottles). The game tables
+        /// file them under several item classes (Trade Goods, Consumable, Miscellaneous), so they are listed by item id.
+        /// </summary>
+        // Declared before All: static initializers run in the order written
+        public static FarmCategory Fishing { get; } = new(-1, "Fishing", "Fishing");
+
         public static IReadOnlyList<FarmCategory> All { get; } = new[]
         {
             new FarmCategory(9, "Herb", "Herbalism"),
@@ -28,12 +35,6 @@ namespace AnotherViewer.Core.Farming
             new FarmCategory(10, "Elemental", "Drops"),
             Fishing,
         };
-
-        /// <summary>
-        /// Fish and the other things fishing brings up (shellfish, bloated fish, crates, chests, bottles). The game tables
-        /// file them under several item classes (Trade Goods, Consumable, Miscellaneous), so they are listed by item id.
-        /// </summary>
-        public static FarmCategory Fishing { get; } = new(-1, "Fishing", "Fishing");
 
         private static readonly HashSet<int> FishingCatches = new()
         {
