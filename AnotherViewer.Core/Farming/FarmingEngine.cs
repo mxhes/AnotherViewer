@@ -26,12 +26,34 @@ namespace AnotherViewer.Core.Farming
             new FarmCategory(8, "Meat", "Skinning and drops"),
             new FarmCategory(5, "Cloth", "Drops"),
             new FarmCategory(10, "Elemental", "Drops"),
+            Fishing,
         };
 
-        public static FarmCategory? For(ItemRow item) =>
-            item.Meta is { } meta && meta.ClassId == TradeGoodsClass
+        /// <summary>
+        /// Fish and the other things fishing brings up (shellfish, bloated fish, crates, chests, bottles). The game tables
+        /// file them under several item classes (Trade Goods, Consumable, Miscellaneous), so they are listed by item id.
+        /// </summary>
+        public static FarmCategory Fishing { get; } = new(-1, "Fishing", "Fishing");
+
+        private static readonly HashSet<int> FishingCatches = new()
+        {
+            // raw fish and shellfish
+            4603, 5503, 5504, 5523, 5524, 6289, 6291, 6303, 6308, 6317, 6358, 6359, 6361, 6362, 7974, 8365, 8959,
+            13422, 13754, 13755, 13756, 13757, 13758, 13759, 13760, 13888, 13889, 13893, 21071, 21153,
+            // bloated and heavy fish, big fish
+            6292, 6294, 6295, 6643, 6644, 6645, 6647, 8366, 13891, 13901, 13902, 13903, 13904, 13905, 13906, 21163,
+            // crates, chests, trunks and bottles
+            6307, 6351, 6352, 6353, 6354, 6355, 6356, 6357, 10752, 13874, 13875, 13918, 21113, 21228,
+        };
+
+        public static FarmCategory? For(ItemRow item)
+        {
+            if (item.ItemId is int id && FishingCatches.Contains(id))
+                return Fishing;
+            return item.Meta is { } meta && meta.ClassId == TradeGoodsClass
                 ? All.FirstOrDefault(c => c.SubclassId == meta.SubclassId)
                 : null;
+        }
     }
 
     /// <summary>One row of the Farming tab: an analysed item with its category and what an hour of farming sells for per day.</summary>

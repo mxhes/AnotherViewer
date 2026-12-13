@@ -860,7 +860,7 @@
                             <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" Background="{DynamicResource PanelBrush}">
                                 <WrapPanel Margin="10,6,10,6">
                                     <TextBlock Text="Category:" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                    <ComboBox Width="170" Height="25" ToolTip="Herbs, ore, leather, cloth, meat or elemental materials"
+                                    <ComboBox Width="170" Height="25" ToolTip="Herbs, ore, leather, cloth, meat, elemental materials or fishing catches"
                                               ItemsSource="{Binding Farming.CategoryChoices}" DisplayMemberPath="Name" SelectedItem="{Binding Farming.SelectedCategory}"/>
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="Min region sold/day:" VerticalAlignment="Center" Margin="20,0,5,0"/>
