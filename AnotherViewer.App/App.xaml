@@ -12,6 +12,7 @@
             </ResourceDictionary.MergedDictionaries>
         <converters:PriceConverter x:Key="PriceConverter"/>
         <converters:QualityBrushConverter x:Key="QualityBrush"/>
+        <converters:ItemTooltipConverter x:Key="ItemTooltip"/>
         <converters:LocalTimeConverter x:Key="LocalTimeConverter"/>
         <converters:StringToVisibilityConverter x:Key="StringToVisibility"/>
         <converters:BooleanNegationConverter x:Key="BooleanNegationConverter"/>

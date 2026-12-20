@@ -26,6 +26,22 @@ namespace AnotherViewer.Core.ViewModels
         /// <summary>"Ctrl+3" and so on, for the tooltip.</summary>
         public string Shortcut => $"Ctrl+{(int)View + 1}";
 
+        /// <summary>The tooltip: what the view shows, and its shortcut.</summary>
+        public string ToolTipText => $"{Description} ({Shortcut})";
+
+        private string Description => View switch
+        {
+            AppView.Items => "TSM's raw auction data per item: prices, auctions and region sales",
+            AppView.Analysis => "Flip profit, deals, vendor and disenchant flips and price trends per item",
+            AppView.Crafting => "Profit of every recipe at current auction prices, and a shopping list",
+            AppView.Farming => "Herbs, ore, leather, cloth and other farmable goods ranked by what they sell for",
+            AppView.Watchlist => "Items you track, price alerts and the rules the collector scans with",
+            AppView.Ledger => "What you really sold and bought, and your net worth, from TSM's accounting",
+            AppView.Alerts => "Alerts the collector recorded",
+            AppView.Details => "Price history, overview and raw data of the selected item",
+            _ => Title,
+        };
+
         public string Badge
         {
             get => _badge;
