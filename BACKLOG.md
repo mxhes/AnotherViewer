@@ -17,6 +17,7 @@ implementation plan in `docs/superpowers/plans/` (all dated 2026-12-10).
 | 8 | **History chart:** rolling typical range and the model's forecast | `2026-12-10-chart-range-forecast.md` | #43 |
 | 14 | **Command palette (Ctrl+K):** jump to a view, run an action or open an item. F5, Ctrl+F and Ctrl+1 to 7 already existed | none | this PR |
 | 15 | **Saved views for the Items tab:** search, class, sort and columns under a name (Analysis already had views) | _no plan; small change_ | #51 |
+| 17 | **Data health window** (File menu or Ctrl+K): snapshots per day, longest gap, database size and growth, thinning note, "Back up database"; alert refresh moved off the UI thread; accessibility names on the main grids | none | this PR |
 | 16 | **Farming tab:** herbs, ore, leather, cloth, meat and elementals with the Analysis numbers and value per day. No drop chances yet (no Forever loot data) | none | this PR |
 
 ## Deferred
@@ -45,7 +46,7 @@ implementation plan in `docs/superpowers/plans/` (all dated 2026-12-10).
 - ~~Cross-realm comparison~~: Forever has no realms.
 - ~~Commodity depth~~: no commodity order-book data in this game.
 - ~~Discord / ntfy alerts~~: Windows toasts are enough.
-- ~~Store changed values only~~ (skip unchanged values in `InsertDatasetValues`): the database is ~11 MB; it would bias the 7-day stats and the "6 snapshots" rule.
+- ~~Store changed values only~~ (skip unchanged values in `InsertDatasetValues`): the database was ~11 MB at the time (99 MB after 11 days of full history, about 8.6 MB per day, measured 2026-12-20); it would bias the 7-day stats and the "6 snapshots" rule.
 - ~~Search filter/sort off the UI thread~~: typing more of a search already only filters the rows shown.
 - _Measured 2026-12-09, not needed:_ caching `QueryFieldForScope` / computing `PriceStats` in SQL (~60 ms for one realm's 7-day query).
 

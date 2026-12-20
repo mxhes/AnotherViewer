@@ -85,6 +85,7 @@ namespace AnotherViewer.Core.ViewModels
             entries.Add(new PaletteEntry("Export CSV", "Ctrl+E", "Action", () => _main.ExportItemsCommand.Execute(null)));
             entries.Add(new PaletteEntry("Fold or unfold left panel", "Ctrl+B", "Action", () => _main.ToggleSidebarCommand.Execute(null)));
             entries.Add(new PaletteEntry("Settings", string.Empty, "Action", () => _main.SettingsCommand.Execute(null)));
+            entries.Add(new PaletteEntry("Data health", "history size, gaps, backup", "Action", () => _main.ShowDataHealthCommand.Execute(null)));
 
             var matches = text.Length == 0
                 ? entries

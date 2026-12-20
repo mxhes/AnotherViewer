@@ -79,6 +79,8 @@ namespace AnotherViewer.Core.ViewModels
             _logger = logger;
             Detail = new ItemDetailViewModel(store, dialogs, logger);
             Palette = new CommandPaletteViewModel(this);
+            DataHealth = new DataHealthViewModel(store, _settings, dialogs, logger);
+            ShowDataHealthCommand = new RelayCommand(() => DataHealthRequested?.Invoke());
             Analysis = new AnalysisViewModel(store, logger, viewStore: analysisViewStore, dialogs: dialogs);
             Crafting = new CraftingViewModel(_settings, store, logger, shell: _shell);
             Farming = new FarmingViewModel(_settings, store, logger);
@@ -298,6 +300,14 @@ namespace AnotherViewer.Core.ViewModels
 
         public IRelayCommand<string> SelectViewCommand { get; }
         public IRelayCommand OpenPaletteCommand { get; }
+
+        /// <summary>The "Data health" window's state: history size, gaps, thinning and the backup button.</summary>
+        public DataHealthViewModel DataHealth { get; }
+
+        public IRelayCommand ShowDataHealthCommand { get; }
+
+        /// <summary>Raised when the Data health window should open (menu or command palette); the window shows <see cref="DataHealth"/>.</summary>
+        public event Action? DataHealthRequested;
         public IRelayCommand ToggleSidebarCommand { get; }
 
         /// <summary>Index into <see cref="NavItems"/> of the open view; the window's tab control follows it.</summary>
@@ -488,7 +498,10 @@ namespace AnotherViewer.Core.ViewModels
                 RefreshClassChoices(result.Items);
                 ApplyFilter();
                 RefreshAnalysis();
-                Watchlist.Reload((scope, key) => _all.FirstOrDefault(i => i.Scope == scope && i.ItemKey == key)?.Name);
+                var rowsByItem = new Dictionary<(string, string), ItemRow>();
+                foreach (var item in _all)
+                    rowsByItem.TryAdd((item.Scope, item.ItemKey), item);
+                Watchlist.Reload((scope, key) => rowsByItem.TryGetValue((scope, key), out var row) ? row.Name : null);
                 await EvaluateAlertsWithoutCollectorAsync();
                 await ImportLedgerWithoutCollectorAsync();
                 Alerts.Refresh();

@@ -14,6 +14,7 @@ namespace AnotherViewer.Core
     public class HistoryStore : IDisposable
     {
         private readonly string _connectionString;
+        private readonly string _databasePath;
         private readonly ILogger? _logger;
 
         /// <summary>
@@ -51,6 +52,7 @@ namespace AnotherViewer.Core
             // writers wait for each other instead of failing. Pooling keeps closed connections open underneath, so the
             // many small calls (alerts and status every minute, the watchlist) do not open the file and apply these
             // settings again each time.
+            _databasePath = databasePath;
             _connectionString = $"Data Source={databasePath};Journal Mode=WAL;Default Timeout=30;Synchronous=Normal;Pooling=True";
             InitializeDatabase();
         }
@@ -391,6 +393,74 @@ namespace AnotherViewer.Core
             command.Parameters.AddWithValue("@field", field);
             var value = command.ExecuteScalar();
             return value == null || value is DBNull ? null : Convert.ToInt64(value);
+        }
+
+        /// <summary>
+        /// Counts the stored history and how regularly it was collected. Reads the whole samples table (a second or two
+        /// for millions of values), so call it on demand and off the UI thread.
+        /// </summary>
+        public HistoryStats GetStats()
+        {
+            var times = new List<long>();
+            long samples, series;
+            using (var connection = new SQLiteConnection(_connectionString))
+            {
+                connection.Open();
+                using (var command = new SQLiteCommand(@"
+                    SELECT DISTINCT m.download_time FROM samples m JOIN series s ON s.id = m.series_id
+                    WHERE s.field = 'minBuyout' ORDER BY m.download_time", connection))
+                using (var reader = command.ExecuteReader())
+                    while (reader.Read())
+                        times.Add(reader.GetInt64(0));
+                using (var command = new SQLiteCommand("SELECT COUNT(*) FROM samples", connection))
+                    samples = Convert.ToInt64(command.ExecuteScalar());
+                using (var command = new SQLiteCommand("SELECT COUNT(*) FROM series", connection))
+                    series = Convert.ToInt64(command.ExecuteScalar());
+            }
+            return HistoryStats.FromTimes(times, samples, series, DatabaseFileBytes());
+        }
+
+        /// <summary>Size of the database file and its write-ahead log; 0 when they cannot be read.</summary>
+        public long DatabaseFileBytes()
+        {
+            long total = 0;
+            foreach (var path in new[] { _databasePath, _databasePath + "-wal" })
+            {
+                try { if (File.Exists(path)) total += new FileInfo(path).Length; }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            return total;
+        }
+
+        /// <summary>
+        /// Copies the whole database (history, watchlist, alerts) to <paramref name="destination"/> with SQLite's online
+        /// backup, so it is safe while the collector writes. An existing file is replaced.
+        /// </summary>
+        public void BackupTo(string destination)
+        {
+            var directory = Path.GetDirectoryName(Path.GetFullPath(destination));
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+            string temp = destination + ".tmp";
+            if (File.Exists(temp))
+                File.Delete(temp);
+            try
+            {
+                using (var source = new SQLiteConnection(_connectionString))
+                using (var target = new SQLiteConnection($"Data Source={temp};Pooling=False"))
+                {
+                    source.Open();
+                    target.Open();
+                    source.BackupDatabase(target, "main", "main", -1, null, 0);
+                }
+                File.Move(temp, destination, overwrite: true);
+            }
+            finally
+            {
+                if (File.Exists(temp))
+                    try { File.Delete(temp); } catch (IOException) { }
+            }
         }
 
         /// <summary>Every stored series grouped by scope and field, with the number of items that have it.</summary>
