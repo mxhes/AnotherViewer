@@ -224,6 +224,7 @@ namespace AnotherViewer.Core
 
                 int totalRowsInserted = 0;
                 int totalRowsSkipped = 0;
+                int totalRowsFailed = 0;
 
                 foreach (var dataset in datasets)
                 {
@@ -265,7 +266,9 @@ namespace AnotherViewer.Core
                             }
                             catch (Exception ex)
                             {
-                                _logger?.LogWarning(ex, "Failed to insert row for item {ItemKey}, field {Field}", row.ItemKey, dataset.Fields[i]);
+                                // one systematic failure would otherwise write a log line (and open the log file) per value
+                                if (++totalRowsFailed <= 5)
+                                    _logger?.LogWarning(ex, "Failed to insert row for item {ItemKey}, field {Field}", row.ItemKey, dataset.Fields[i]);
                                 // Continue with other rows instead of failing the entire operation
                             }
                         }
@@ -278,6 +281,8 @@ namespace AnotherViewer.Core
                 {
                     _logger?.LogInformation("History store updated: {Inserted} inserted, {Skipped} skipped", totalRowsInserted, totalRowsSkipped);
                 }
+                if (totalRowsFailed > 5)
+                    _logger?.LogWarning("{Failed} values could not be stored (the first 5 are logged above)", totalRowsFailed);
             }
             catch (SQLiteException ex)
             {

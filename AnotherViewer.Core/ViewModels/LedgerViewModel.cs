@@ -238,7 +238,9 @@ namespace AnotherViewer.Core.ViewModels
             string? appData = !string.IsNullOrWhiteSpace(AppDataPath) ? AppDataPath : _settings.Current.TsmAppDataPath;
             string? file = TsmSavedVariables.FindFile(appData, _settings.Current.TsmSavedVariablesPath);
             string fileNote = string.Empty;
-            TsmSavedData? data = _sync?.LastData;
+            // reuse what the sync parsed, but only while it is still the file on disk (the collector may have imported a newer one)
+            TsmSavedData? data = file != null && _sync?.LastData != null && _sync.LastImportedFileTimeUtc == SafeWriteTime(file)
+                ? _sync.LastData : null;
             if (file == null)
             {
                 var flavour = WowPaths.FlavourDirectory(appData);
@@ -282,12 +284,18 @@ namespace AnotherViewer.Core.ViewModels
                 craft = LedgerReport.CheapestCraftCost(recipes, items);
 
             string importNote = string.Empty;
-            var writeUtc = _sync?.LastImportedFileTimeUtc ?? (file != null ? File.GetLastWriteTimeUtc(file) : (DateTime?)null);
+            var writeUtc = file != null ? SafeWriteTime(file) : _sync?.LastImportedFileTimeUtc;
             if (writeUtc != null)
                 importNote = writeUtc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
 
             return new Loaded(records, own, factionNames, names, craft, realm, fileNote, importNote, goldSeries, netWorth,
                 BuildLocations(scope, group, data));
+        }
+
+        private static DateTime? SafeWriteTime(string file)
+        {
+            try { return File.GetLastWriteTimeUtc(file); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
         }
 
         private IReadOnlyList<LedgerLocationRow> BuildLocations(string scope, List<TsmCharacter> group, TsmSavedData? data)

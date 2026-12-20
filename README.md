@@ -10,22 +10,42 @@ A WPF application for viewing Trade Skill Master auction data.
 - **Analysis:** deal %, flip profit, vendor flips, disenchant value, profit/day, trust flags, trend and z-score indicators
 - **Ledger:** what you actually sold and bought per item, and your net worth over time, from TSM's own accounting data
 - **Watchlist and alerts:** price rules and a deal scan, recorded by the collector and shown as in-app alerts and Windows toasts
+- **Crafting and Farming:** recipe profit with craft-or-buy intermediates and a shopping list; value per day of gathered materials
+- **Updates:** signed releases, installed from inside the viewer
 
 ## Project Structure
 
 ```
 AnotherViewer.sln
-├── AnotherViewer.Core/    parsing (AppDataParser, Base36), ItemTableBuilder, HistoryStore (SQLite),
-│                      PathLocator, SettingsManager, item-name providers
-├── AnotherViewer.Collector/ headless background collector (saves snapshots while the viewer is closed)
-├── AnotherViewer.App/     WPF UI (MainWindow, SettingsDialog, converters, FileLogger)
-└── AnotherViewer.Tests/   xUnit tests (incl. a real-file smoke test that skips without a WoW install)
+├── AnotherViewer.Core/       everything that is not WPF (net11.0, builds on any OS):
+│   ├── *.cs                  parsing (AppDataParser, Base36), ItemTableBuilder, HistoryStore (SQLite),
+│   │                         SnapshotCollector, PathLocator, SettingsManager, FileLogger, item-name providers
+│   ├── ViewModels/           one view model per tab (MainViewModel owns the others), command palette, saved views
+│   ├── Analysis/ Alerts/ Crafting/ Farming/ Disenchant/ Ledger/   the numbers behind each tab
+│   ├── Training/             features, backtest and the tree model the viewer reads (model.json)
+│   └── Updates/              update check, download, signature check, installer
+├── AnotherViewer.App/        WPF UI (MainWindow, dialogs, Themes/, converters, chart builders)
+├── AnotherViewer.Collector/  headless background collector with a tray icon (snapshots, thinning, alerts, ledger import)
+├── AnotherViewer.Research/   console tool: info, export, backtest, train, score, keygen
+├── AnotherViewer.Tests/      xUnit tests (incl. a real-file smoke test that skips without a WoW install)
+├── scripts/                  Install-App.ps1, Install-Collector.ps1 (from source), Update-Install.ps1 (used by updates)
+└── docs/                     design system, feature specs and plans (docs/superpowers), early plans
 ```
 
 ## Requirements
 
-- .NET SDK matching the projects' target framework (currently `net11.0`)
-- Windows (WPF)
+- .NET 11 SDK (the projects target `net11.0` / `net11.0-windows`)
+- Windows for the viewer and the collector (WPF, toasts, tray icon). Core, Research and the tests also build on Linux
+  or macOS, where the tests that start `cmd.exe` or `powershell.exe` or use Windows paths fail.
+
+## Build and test
+
+```powershell
+dotnet build AnotherViewer.sln
+dotnet test AnotherViewer.Tests
+```
+
+CI (`.github/workflows/test.yml`) runs both on Windows for every pull request and push to `main`.
 
 ## Install for friends
 
@@ -124,7 +144,7 @@ When that file exists, the Analysis tab gets a **Model %** column: the predicted
 
 ## Left panel
 
-The views (Items, Analysis, Crafting, Farming, Watchlist, Ledger, Alerts, Details) are listed in the left panel; **Ctrl+1** to **Ctrl+8** open them, and the viewer opens on the one you used last. The realm picker above the list applies to every view. The search box (**Ctrl+F**) searches the view that is open and each view keeps its own text; Watchlist, Alerts and Details have nothing to search. Small badges show the number of watched items, unread alerts and the item shown in Details. **Ctrl+B** (or the button at the top) folds the panel to icons; it stays folded the next time you start. **Ctrl+K** opens the command palette: type part of a view, action or item name (or an item ID), pick with the arrow keys and press Enter; Esc closes it.
+The views (Items, Analysis, Crafting, Farming, Watchlist, Ledger, Alerts, Details) are listed in the left panel; **Ctrl+1** to **Ctrl+8** open them, and the viewer opens on the one you used last. The realm picker above the list applies to every view. The search box (**Ctrl+F**) searches the view that is open and each view keeps its own text; Watchlist, Alerts and Details have nothing to search. Small badges show the number of watched items, unread alerts and the item shown in Details. **Ctrl+B** (or the button at the top) folds the panel to icons; it stays folded the next time you start. **Ctrl+K** opens the command palette: type part of a view, action or item name (or an item ID), pick with the arrow keys and press Enter; Esc closes it. In the Items, Analysis, Farming, Ledger and Alerts grids, **Enter** or a double-click on a row opens it in Details. **F5** reloads the data file and **Ctrl+E** exports the Items grid to CSV.
 
 ## Analysis tab
 
@@ -150,7 +170,7 @@ The expected amounts come from TradeSkillMaster's own disenchant tables, which t
 
 ## Watchlist and alerts
 
-Add items from the right-click menu on the Items or Analysis grid, or the **Add to watchlist** button in an item's details, then set a price below and/or above (in gold) on the **Watchlist** tab. Optionally enable the **scan rule** to be told about any item whose deal % and region sales per day pass your minimums. It skips the same items the Analysis tab's *Hide flagged* hides (thin markets, spikes and inflated market values, judged on the last 7 days of history).
+Add items from the right-click menu on the Items, Analysis or Farming grid, or the **Add to watchlist** button in an item's details, then set a price below and/or above (in gold) on the **Watchlist** tab. Optionally enable the **scan rule** to be told about any item whose deal % and region sales per day pass your minimums. It skips the same items the Analysis tab's *Hide flagged* hides (thin markets, spikes and inflated market values, judged on the last 7 days of history).
 
 The collector checks the rules after every snapshot. While it is not running, the viewer checks them itself for the data it loads (each snapshot once), so alerts still arrive while the viewer is open; for alerts while it is closed the collector must be running (see *Background collection*; re-run `scripts\Install-Collector.ps1` after updating to deploy the new version). An alert fires once when a condition becomes true and again only after it has gone back to false. Alerts appear in the **Alerts** tab with an unread banner, and - unless you turn off *Windows notifications for alerts* in Settings - as Windows toasts (at most 5 at a time plus a summary). `AnotherViewer.Collector.exe --test-toast` shows a test toast. Read alerts are removed after 30 days, unread ones after 180.
 
@@ -208,7 +228,7 @@ The Analysis grid's **Price 7d** column draws a small line of the item's minimum
 
 ## Themes and colours
 
-**Settings > Theme** switches between Light, Dark and Follow Windows (the default); the choice previews straight away and Cancel undoes it. Prices are drawn as gold, silver and copper in their own colours, item names keep their quality colour (lightened on the dark theme), and gains and losses in the Analysis grid are green and red. The colours live in `AnotherViewer.App/Themes/Light.xaml` and `Dark.xaml`; the control styles in `Controls.xaml` read them, so a new theme is one more dictionary.
+**Settings > Theme** switches between Light, Dark and Follow Windows (the default); the choice previews straight away and Cancel (or closing the dialog without OK) undoes it, like every other change in the dialog. Prices are drawn as gold, silver and copper in their own colours, item names keep their quality colour (lightened on the dark theme), and gains and losses in the Analysis grid are green and red. The colours live in `AnotherViewer.App/Themes/Light.xaml` and `Dark.xaml`; the control styles in `Controls.xaml` read them, so a new theme is one more dictionary.
 
 ## Renaming note
 

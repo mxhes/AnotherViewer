@@ -34,6 +34,12 @@ namespace AnotherViewer.App
             DispatcherUnhandledException += OnDispatcherUnhandledException;
             AppDomain.CurrentDomain.UnhandledException += (_, args) =>
                 _crashLogger?.LogCritical(args.ExceptionObject as Exception, "Fatal unhandled exception");
+            // fire-and-forget refreshes (alerts, data health, model check) would otherwise fail without a trace
+            TaskScheduler.UnobservedTaskException += (_, args) =>
+            {
+                _crashLogger?.LogError(args.Exception, "Unobserved background task exception");
+                args.SetObserved();
+            };
 
             // StartupUri opens the main window in base.OnStartup, so the install question comes first. A bug in it must
             // never keep the viewer from starting.

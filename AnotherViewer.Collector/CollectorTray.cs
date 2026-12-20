@@ -100,9 +100,7 @@ namespace AnotherViewer.Collector
 
         private void ToggleToasts()
         {
-            _settings.Load();
-            _settings.Current.ToastsEnabled = !_settings.Current.ToastsEnabled;
-            _settings.Save();
+            _settings.Update(s => s.ToastsEnabled = !s.ToastsEnabled);
             _logger.LogInformation("Windows notifications {State}", _settings.Current.ToastsEnabled ? "on" : "off");
         }
 

@@ -9,7 +9,8 @@ namespace AnotherViewer.Research
     /// Also: keygen --out file (makes the release signing key pair; prints only the public key).
     /// Usage: AnotherViewer.Research info|export|backtest|train|score [--db file] [--realm scope] [--region scope]
     ///        [--horizon hours] [--step hours] [--out file.csv] [--top n] [--test-fraction f] [--min-sold n] [--lightgbm false]
-    /// Reads the database only; run it on a copy if you want to be sure nothing is touched.
+    /// Only reads the price history, but opening the database applies the same schema checks and upgrades as the viewer
+    /// (HistoryStore's start-up); run it on a copy if you want to be sure nothing is touched.
     /// </summary>
     internal static class Program
     {

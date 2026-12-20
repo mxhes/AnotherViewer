@@ -11,7 +11,6 @@ namespace AnotherViewer.Core
     /// </summary>
     public static class PathLocator
     {
-        private static readonly string[] WoWInstallations = { "_retail_", "_classic_", "_classic_era_", "_forever_" };
         private static readonly string AppHelperFolder = @"Interface\AddOns\TradeSkillMaster_AppHelper";
 
         /// <summary>

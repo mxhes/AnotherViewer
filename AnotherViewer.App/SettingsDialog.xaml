@@ -93,8 +93,8 @@
         </StackPanel>
 
         <StackPanel Grid.Row="6" HorizontalAlignment="Right" Orientation="Horizontal">
-            <Button Content="OK" Width="75" Height="25" Click="OkButton_Click" Margin="0,0,10,0"/>
-            <Button Content="Cancel" Width="75" Height="25" Click="CancelButton_Click"/>
+            <Button Content="OK" Width="75" Height="25" Click="OkButton_Click" IsDefault="True" Margin="0,0,10,0"/>
+            <Button Content="Cancel" Width="75" Height="25" Click="CancelButton_Click" IsCancel="True"/>
         </StackPanel>
     </Grid>
 </Window>

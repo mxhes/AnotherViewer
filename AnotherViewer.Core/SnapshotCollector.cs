@@ -18,6 +18,8 @@ namespace AnotherViewer.Core
         private string _file;
         private ItemTableBuilder _builder;
         private string? _lastSignature;
+        // write time and length of the file the signature came from: an unchanged file is not parsed again every poll
+        private (DateTime WriteUtc, long Length)? _lastStamp;
         private DateTimeOffset _lastThinned = DateTimeOffset.MinValue;
         private readonly AutoResetEvent _check = new AutoResetEvent(false);
 
@@ -115,6 +117,13 @@ namespace AnotherViewer.Core
                 return false;
             try
             {
+                var stamp = FileStamp(_file);
+                if (_lastSignature != null && stamp != null && stamp == _lastStamp)
+                {
+                    Status.CheckedOk();
+                    return false;
+                }
+
                 var parse = AppDataParser.ParseFile(_file, _logger);
                 var datasets = parse.Datasets.Where(d => d.Tag != "APP_INFO").ToList();
                 if (datasets.Count == 0)
@@ -128,12 +137,14 @@ namespace AnotherViewer.Core
                     .Select(d => $"{d.Tag}|{d.Scope}|{d.DownloadTime}"));
                 if (signature == _lastSignature)
                 {
+                    _lastStamp = stamp;
                     Status.CheckedOk();
                     return false;
                 }
 
                 _store.InsertDatasetValues(datasets);
                 _lastSignature = signature;
+                _lastStamp = stamp;
                 int items = EvaluateRules(datasets);
                 Status.Snapshot(DateTimeOffset.Now, items);
                 _logger.LogInformation("Snapshot collected: {Count} datasets, {Skipped} skipped rows",
@@ -147,6 +158,16 @@ namespace AnotherViewer.Core
                 Status.Failed(ex.Message);
                 return false;
             }
+        }
+
+        private static (DateTime, long)? FileStamp(string path)
+        {
+            try
+            {
+                var info = new FileInfo(path);
+                return info.Exists ? (info.LastWriteTimeUtc, info.Length) : null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
         }
 
         /// <summary>Checks the alert rules against the snapshot just stored; returns the item count. Never throws.</summary>
@@ -183,7 +204,8 @@ namespace AnotherViewer.Core
                 watched = _file;
                 try
                 {
-                    watcher = DataFileWatcher.Watch(_file, () => wake.Set());
+                    // an event already in flight can arrive after Run disposed the event; that must not end the process
+                    watcher = DataFileWatcher.Watch(_file, () => { try { wake.Set(); } catch (ObjectDisposedException) { } });
                     if (watcher == null && !sameFile)   // retried every cycle: say it once per file
                         _logger.LogWarning("The folder of {File} does not exist; relying on polling", _file);
                 }

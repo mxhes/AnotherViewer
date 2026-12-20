@@ -11,7 +11,8 @@ namespace AnotherViewer.Core
     {
         private readonly string _directory;
         private readonly string _prefix;
-        private readonly object _lock = new();
+        // shared by every provider in the process: the viewer's crash logger and main logger append to the same daily file
+        private static readonly object _lock = new();
 
         /// <summary>The log folder the viewer, the collector and the updater share (%APPDATA%\TsmViewer\logs, kept from before the rename).</summary>
         public static string DefaultDirectory { get; } = Path.Combine(
@@ -68,7 +69,7 @@ namespace AnotherViewer.Core
         {
             try
             {
-                var path = Path.Combine(_directory, $"{_prefix}-{DateTime.Now:yyyyMMdd}.log");
+                var path = Path.Combine(_directory, $"{_prefix}-{DateTime.Now.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture)}.log");
                 lock (_lock)
                     File.AppendAllText(path, line + Environment.NewLine);
             }

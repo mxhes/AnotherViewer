@@ -68,8 +68,8 @@ $viewer = Get-Process -Id $ViewerPid -ErrorAction SilentlyContinue
 if ($viewer) {
     Write-Log "Waiting for the viewer (pid $ViewerPid) to exit"
     if (-not $viewer.WaitForExit(60000)) {
+        # the old viewer is still running: starting another one would leave two open
         Write-Log 'The viewer did not exit within 60 s; nothing was changed'
-        Start-Viewer
         exit 1
     }
 }

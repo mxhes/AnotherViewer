@@ -15,8 +15,8 @@ namespace AnotherViewer.Core
 
     /// <summary>
     /// Downloads the ItemSparse table from wago.tools for the user's own game build and stores a compact
-    /// "id,name" CSV. This is the only network access in the application and only runs when the user
-    /// asks for it. Nothing about the user or their files is sent: just a fixed URL plus the public build number.
+    /// "id,name" CSV. It only runs when the user asks for it (the update check in Updates/ is the app's other network
+    /// access). Nothing about the user or their files is sent: just a fixed URL plus the public build number.
     /// </summary>
     public sealed class ItemNamesDownloader
     {
@@ -340,6 +340,7 @@ namespace AnotherViewer.Core
             private readonly long _limit;
             private readonly IProgress<long>? _progress;
             private readonly CancellationToken _token;
+            private readonly CancellationTokenRegistration _abort;
             private long _lastReported;
 
             public long BytesRead { get; private set; }
@@ -347,12 +348,26 @@ namespace AnotherViewer.Core
             public CountingStream(Stream inner, long limit, IProgress<long>? progress, CancellationToken token)
             {
                 _inner = inner; _limit = limit; _progress = progress; _token = token;
+                // the reads are synchronous: closing the network stream is what unblocks one that is stuck on a stalled connection
+                _abort = token.Register(static s => ((Stream)s!).Dispose(), inner);
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing)
+                    _abort.Dispose();
+                base.Dispose(disposing);
             }
 
             public override int Read(byte[] buffer, int offset, int count)
             {
                 _token.ThrowIfCancellationRequested();
-                int n = _inner.Read(buffer, offset, count);
+                int n;
+                try { n = _inner.Read(buffer, offset, count); }
+                catch (Exception ex) when (_token.IsCancellationRequested && ex is IOException or ObjectDisposedException)
+                {
+                    throw new OperationCanceledException(_token);
+                }
                 BytesRead += n;
                 if (BytesRead > _limit)
                     throw new InvalidDataException("The download is larger than expected and was stopped.");

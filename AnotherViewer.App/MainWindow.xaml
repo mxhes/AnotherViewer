@@ -13,7 +13,6 @@
         WindowStartupLocation="CenterScreen">
 
     <Window.Resources>
-        <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
         <!-- Shown only while the left panel is open / folded -->
         <Style x:Key="WhenExpanded" TargetType="FrameworkElement">
             <Style.Triggers>
@@ -69,7 +68,7 @@
         <Menu Grid.Row="0" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1">
             <MenuItem Header="_File">
                 <MenuItem Header="_Open" Command="{Binding OpenCommand}"/>
-                <MenuItem Header="_Export CSV" Command="{Binding ExportItemsCommand}" InputGestureText="Ctrl+E"/>
+                <MenuItem Header="_Export Items CSV" Command="{Binding ExportItemsCommand}" InputGestureText="Ctrl+E"/>
                 <MenuItem Header="Export _Analysis CSV" Command="{Binding ExportAnalysisCommand}"/>
                 <MenuItem Header="Export _Farming CSV" Command="{Binding ExportFarmingCommand}"/>
                 <MenuItem Header="Export C_rafting CSV" Command="{Binding ExportCraftingCommand}"/>
@@ -78,7 +77,7 @@
                 <MenuItem Header="Data _health…" Command="{Binding ShowDataHealthCommand}"/>
                 <MenuItem Header="_Command palette" Command="{Binding OpenPaletteCommand}" InputGestureText="Ctrl+K"/>
                 <Separator/>
-                <MenuItem Header="_Exit" Click="ExitMenuItem_Click"/>
+                <MenuItem Header="E_xit" Click="ExitMenuItem_Click"/>
             </MenuItem>
             <MenuItem Header="_Help">
                 <MenuItem Header="_Check for updates" Click="CheckForUpdatesMenuItem_Click"/>
@@ -118,17 +117,17 @@
                         <Button ToolTip="Open the settings (item data, TSM folders, alerts, updates)" x:Name="SettingsButton" Grid.Column="2" Content="Settings" Command="{Binding SettingsCommand}" Height="30"/>
                     </Grid>
                     <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" Style="{StaticResource WhenCollapsed}">
-                        <Button Command="{Binding RefreshCommand}" Height="32" Padding="0" Margin="0,0,0,6" ToolTip="Refresh data (F5)">
+                        <Button Command="{Binding RefreshCommand}" Height="32" Padding="0" Margin="0,0,0,6" ToolTip="Refresh data (F5)" AutomationProperties.Name="Refresh data">
                             <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE72C;"/>
                         </Button>
-                        <Button Command="{Binding SettingsCommand}" Height="32" Padding="0" ToolTip="Settings">
+                        <Button Command="{Binding SettingsCommand}" Height="32" Padding="0" ToolTip="Settings" AutomationProperties.Name="Settings">
                             <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE713;"/>
                         </Button>
                     </StackPanel>
 
                     <!-- Top: fold button, search and realm -->
                     <DockPanel DockPanel.Dock="Top">
-                        <Button DockPanel.Dock="Right" Command="{Binding ToggleSidebarCommand}" Width="32" Height="28" Padding="0"
+                        <Button DockPanel.Dock="Right" Command="{Binding ToggleSidebarCommand}" Width="32" Height="28" Padding="0" AutomationProperties.Name="Fold or unfold the left panel"
                                 ToolTip="Fold or unfold this panel (Ctrl+B)">
                             <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE700;"/>
                         </Button>
@@ -151,6 +150,8 @@
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" VerticalAlignment="Top">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
+                                <!-- screen readers read the view name instead of the item type -->
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
                                 <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
                                 <Setter Property="ToolTip" Value="{Binding ToolTipText}"/>
                                 <Setter Property="Template">
@@ -963,7 +964,7 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             <TextBlock Grid.Row="0" Margin="10,8,10,4" TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}"
-                                       Text="Add items with right-click > Add to watchlist (Items or Analysis tab) or the button in the item's details. An alert is recorded once when the minimum buyout goes below / above your price, and again only after it has crossed back. The collector must be running (see README)."/>
+                                       Text="Add items with right-click > Add to watchlist (Items, Analysis or Farming tab) or the button in the item's details. An alert is recorded once when the minimum buyout goes below / above your price, and again only after it has crossed back. The collector checks the rules after every snapshot; while it is not running, the viewer does it for the data it loads."/>
                             <DataGrid x:Name="WatchlistGrid" AutomationProperties.Name="Watchlist" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False"
                                       ItemsSource="{Binding Watchlist.Rows}" SelectionMode="Extended" SelectionChanged="WatchlistGrid_SelectionChanged" CanUserDeleteRows="False" RowHeight="30">
                                 <DataGrid.RowStyle>
@@ -1165,7 +1166,7 @@
                             <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" Background="{DynamicResource PanelBrush}">
                                 <StackPanel Orientation="Horizontal" Margin="10,6,10,6">
                                     <Button ToolTip="Mark every alert as read and clear the unread count" Content="Mark all read" Width="110" Height="26" Command="{Binding Alerts.MarkAllReadCommand}"/>
-                                    <TextBlock Text="Alerts are recorded by the collector while the viewer is closed. Double-click one to open the item." VerticalAlignment="Center" Margin="15,0,0,0" Foreground="{DynamicResource MutedTextBrush}"/>
+                                    <TextBlock Text="Alerts are recorded by the collector, or by the viewer while no collector runs. Double-click one (or press Enter) to open the item." VerticalAlignment="Center" Margin="15,0,0,0" Foreground="{DynamicResource MutedTextBrush}"/>
                                 </StackPanel>
                             </Border>
                             <DataGrid x:Name="AlertsGrid" AutomationProperties.Name="Alerts" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False"
@@ -1253,7 +1254,7 @@
                             </TabItem>
                             <TabItem Header="Raw" ToolTip="The raw data record of the selected item">
                                 <TextBox ToolTip="Everything TSM stored for this item, as text" x:Name="ItemRawDataTextBox" Text="{Binding Detail.RawText, Mode=OneWay}" TextWrapping="Wrap" AcceptsReturn="True"
-                                         IsReadOnly="True" Margin="10" VerticalScrollBarVisibility="Auto"/>
+                                         IsReadOnly="True" Margin="10" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
                             </TabItem>
                         </TabControl>
                     </TabItem>
@@ -1276,12 +1277,12 @@
               Background="#80000000" MouseDown="PaletteOverlay_MouseDown">
             <Border Width="520" VerticalAlignment="Top" Margin="0,90,0,0" CornerRadius="6" Padding="8"
                     Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderStrongBrush}" BorderThickness="1"
-                    MouseDown="PalettePanel_MouseDown">
+                    MouseDown="PalettePanel_MouseDown" PreviewKeyDown="PalettePanel_PreviewKeyDown"
+                    KeyboardNavigation.TabNavigation="Cycle">
                 <DockPanel>
                     <TextBox x:Name="PaletteTextBox" DockPanel.Dock="Top" Height="30" VerticalContentAlignment="Center"
                              Text="{Binding Palette.Query, UpdateSourceTrigger=PropertyChanged}"
-                             ToolTip="Type a view, action or item name. Enter runs, Esc closes."
-                             PreviewKeyDown="PaletteTextBox_PreviewKeyDown"/>
+                             ToolTip="Type a view, action or item name. Enter runs, Esc closes."/>
                     <ListBox x:Name="PaletteList" Margin="0,6,0,0" MaxHeight="360" Background="Transparent" BorderThickness="0"
                              ItemsSource="{Binding Palette.Results}" SelectedIndex="{Binding Palette.SelectedIndex, Mode=TwoWay}"
                              HorizontalContentAlignment="Stretch" MouseDoubleClick="PaletteList_MouseDoubleClick">

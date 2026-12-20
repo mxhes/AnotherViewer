@@ -9,8 +9,8 @@
         <TextBlock x:Name="TargetsText" TextWrapping="Wrap" Margin="12,0,0,12"/>
         <CheckBox x:Name="DataBox" Content="Also delete settings, history and logs (%APPDATA%\TsmViewer)" Margin="0,0,0,12" Checked="DataBox_Changed" Unchecked="DataBox_Changed"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Content="Uninstall" MinWidth="100" Padding="12,4" Margin="0,0,8,0" IsDefault="True" Click="Ok_Click"/>
-            <Button Content="Cancel" MinWidth="100" Padding="12,4" IsCancel="True"/>
+            <Button Content="Uninstall" MinWidth="100" Padding="12,4" Margin="0,0,8,0" Click="Ok_Click"/>
+            <Button Content="Cancel" MinWidth="100" Padding="12,4" IsCancel="True" IsDefault="True"/>
         </StackPanel>
     </StackPanel>
 </Window>

@@ -141,12 +141,12 @@ namespace AnotherViewer.Core.ViewModels
 
         /// <summary>True when a saved model was found and used for the "Model %" column.</summary>
         public bool HasModel { get => _hasModel; private set => SetProperty(ref _hasModel, value); }
-        /// <summary>One line about the model (horizon, age, data it was trained on), or why there is none.</summary>
         /// <summary>Hours ahead the model predicts; 0 without a model.</summary>
         public int ModelHorizonHours { get => _modelHorizonHours; private set => SetProperty(ref _modelHorizonHours, value); }
         /// <summary>The model's predicted return for an analysed item, null when the item has no score.</summary>
         public double? ModelReturnFor(ItemRow item) =>
             _byKey.TryGetValue(item.ItemKey, out var a) ? a.ModelReturn : null;
+        /// <summary>One line about the model (horizon, age, data it was trained on), or why there is none.</summary>
         public string ModelInfo { get => _modelInfo; private set => SetProperty(ref _modelInfo, value); }
         public event EventHandler? ColumnsChanged;
 
@@ -517,6 +517,7 @@ namespace AnotherViewer.Core.ViewModels
                     : _analysisStatus;
             Rows = Sort(filter.Apply(_all)).ToList();
             OnPropertyChanged(nameof(IsModified));
+            ResetViewCommand.NotifyCanExecuteChanged();
         }
 
         /// <summary>Same column toggles the direction; a new numeric column sorts descending first (best values on top).</summary>

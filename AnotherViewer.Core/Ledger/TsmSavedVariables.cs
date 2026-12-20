@@ -213,17 +213,17 @@ namespace AnotherViewer.Core.Ledger
                 {
                     case LedgerKind.Sale:
                     case LedgerKind.Buy:
-                        if (f.Length == 8 && int.TryParse(f[1], out var stack) && int.TryParse(f[2], out var qty)
-                            && long.TryParse(f[3], out var price) && long.TryParse(f[6], out var time))
+                        if (f.Length == 8 && int.TryParse(f[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var stack) && int.TryParse(f[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var qty)
+                            && long.TryParse(f[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out var price) && long.TryParse(f[6], NumberStyles.Integer, CultureInfo.InvariantCulture, out var time))
                             record = new LedgerRecord(kind, realm, f[0], stack, qty, price, f[4], f[5], time, f[7]);
                         break;
                     case LedgerKind.Expired:
                     case LedgerKind.Cancelled:
-                        if (f.Length == 5 && int.TryParse(f[1], out stack) && int.TryParse(f[2], out qty) && long.TryParse(f[4], out time))
+                        if (f.Length == 5 && int.TryParse(f[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out stack) && int.TryParse(f[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out qty) && long.TryParse(f[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out time))
                             record = new LedgerRecord(kind, realm, f[0], stack, qty, 0, "", f[3], time, "");
                         break;
                     default:   // Income, Expense
-                        if (f.Length == 5 && long.TryParse(f[1], out var amount) && long.TryParse(f[4], out time))
+                        if (f.Length == 5 && long.TryParse(f[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var amount) && long.TryParse(f[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out time))
                             record = new LedgerRecord(kind, realm, "", 0, 0, amount, f[2], f[3], time, f[0]);
                         break;
                 }
@@ -239,7 +239,7 @@ namespace AnotherViewer.Core.Ledger
             var list = new List<(long, long)>();
             foreach (var f in CsvRows(csv))
             {
-                if (f.Length == 2 && long.TryParse(f[0], out var minute) && long.TryParse(f[1], out var copper))
+                if (f.Length == 2 && long.TryParse(f[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var minute) && long.TryParse(f[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var copper))
                     list.Add((minute, copper));
                 else
                     skipped++;
