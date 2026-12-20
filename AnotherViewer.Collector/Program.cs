@@ -87,7 +87,6 @@ namespace AnotherViewer.Collector
                     ? new HistoryStore(options.Database, logger)
                     : new HistoryStore(logger);
 
-                // Names make alert messages readable (the viewer's richer name sources are not needed here)
                 // Names make alert messages readable; vendor prices let the vendor-flip rule fire while the viewer is closed
                 string namesPath = settings.Current.ItemNamesCsvPath;
                 string metaPath = settings.Current.ItemMetaCsvPath;
@@ -240,7 +239,7 @@ namespace AnotherViewer.Collector
                     case "--once": once = true; break;
                     case "--test-toast": testToast = true; break;
                     case "--no-tray": noTray = true; break;
-                    case "--poll-minutes" when i + 1 < args.Length && double.TryParse(args[i + 1], out var m) && m > 0:
+                    case "--poll-minutes" when i + 1 < args.Length && double.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var m) && m > 0:
                         poll = m; i++; break;
                 }
             }

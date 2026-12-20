@@ -24,17 +24,26 @@ namespace AnotherViewer.App
             if (!_hooked)
             {
                 _hooked = true;
-                SystemEvents.UserPreferenceChanged += (_, _) =>
-                    Application.Current?.Dispatcher.BeginInvoke(new Action(() => { if (_mode == ThemeChoice.System) Refresh(); }));
+                // fires for every Windows setting change (mouse, keyboard, wallpaper...): only a light/dark switch matters
+                SystemEvents.UserPreferenceChanged += (_, e) =>
+                {
+                    if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.Color or UserPreferenceCategory.VisualStyle)
+                        Application.Current?.Dispatcher.BeginInvoke(new Action(() => { if (_mode == ThemeChoice.System) Refresh(onlyIfChanged: true); }));
+                };
             }
-            Refresh();
+            Refresh(onlyIfChanged: false);
         }
 
-        private static void Refresh()
+        private static bool _applied;
+
+        private static void Refresh(bool onlyIfChanged)
         {
             bool dark = ThemeChoices.IsDark(_mode, SystemIsDark());
             var app = Application.Current;
             if (app == null) return;
+            if (onlyIfChanged && _applied && dark == IsDark)
+                return;   // nothing to swap: skip rebuilding every grid and chart
+            _applied = true;
 
             var uri = new Uri($"pack://application:,,,/Themes/{(dark ? "Dark" : "Light")}.xaml", UriKind.Absolute);
             var dictionaries = app.Resources.MergedDictionaries;

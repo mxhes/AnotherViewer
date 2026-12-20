@@ -6,8 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyTitle>TSM Auction Data Core</AssemblyTitle>
     <AssemblyDescription>Core data models and logic for AnotherViewer</AssemblyDescription>
-    <AssemblyCompany>TradeSkillMaster</AssemblyCompany>
-    <AssemblyCopyright>Copyright © 2024</AssemblyCopyright>
+    <AssemblyCompany>AnotherViewer</AssemblyCompany>
+    <AssemblyCopyright>Copyright © 2026</AssemblyCopyright>
   </PropertyGroup>
 
   <ItemGroup>

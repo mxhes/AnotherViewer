@@ -199,15 +199,22 @@ namespace AnotherViewer.App
 
         private void OkButton_Click(object sender, RoutedEventArgs e)
         {
-            // Save settings
             _settings.Save();
-            DialogResult = true;
-            Close();
+            DialogResult = true;   // closes the dialog
         }
 
-        private void CancelButton_Click(object sender, RoutedEventArgs e)
+        private void CancelButton_Click(object sender, RoutedEventArgs e) => DialogResult = false;
+
+        /// <summary>Anything but OK (Cancel, Esc, the X, Alt+F4) puts the old values back, so unconfirmed edits are never saved later.</summary>
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
-            // Revert to original settings
+            base.OnClosing(e);
+            if (!e.Cancel && DialogResult != true)
+                Revert();
+        }
+
+        private void Revert()
+        {
             _settings.Current.TsmAppDataPath = _originalSettings.TsmAppDataPath;
             _settings.Current.TsmSavedVariablesPath = _originalSettings.TsmSavedVariablesPath;
             _settings.Current.ItemNamesCsvPath = _originalSettings.ItemNamesCsvPath;
@@ -219,8 +226,6 @@ namespace AnotherViewer.App
             _settings.Current.KeepFullHistory = _originalSettings.KeepFullHistory;
             _settings.Current.Theme = _originalSettings.Theme;
             ThemeManager.Apply(ThemeChoices.Parse(_originalSettings.Theme));   // undo the live preview
-            DialogResult = false;
-            Close();
         }
     }
 }

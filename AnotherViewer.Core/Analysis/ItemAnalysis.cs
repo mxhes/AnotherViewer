@@ -182,7 +182,8 @@ namespace AnotherViewer.Core.Analysis
             foreach (var row in rows)
             {
                 if (MinSoldPerDay > 0 && (row.SoldPerDay ?? 0) < MinSoldPerDay) continue;
-                if (MinMarketValueCopper > 0 && (row.MarketValue ?? 0) < MinMarketValueCopper) continue;
+                // the realm value, or the region value the flip and deal numbers fall back to when the realm has none
+                if (MinMarketValueCopper > 0 && (row.MarketValue ?? row.RegionMarketValue ?? 0) < MinMarketValueCopper) continue;
                 if (OnlyProfitable && (row.FlipProfit ?? 0) <= 0) continue;
                 if (OnlyVendorFlips && (row.VendorProfit ?? 0) <= 0) continue;
                 if (OnlyDisenchantFlips && (row.DeProfit ?? 0) <= 0) continue;

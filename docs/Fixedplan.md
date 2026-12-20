@@ -1,5 +1,8 @@
 # AnotherViewer: Current Status
 
+> **Historical (2026-12-09).** A status snapshot from early development, kept for its reasoning. For the current
+> state see `README.md` and `BACKLOG.md`. CsvHelper was later replaced by a small built-in CSV writer.
+
 Replaces the earlier audit. Checked against the code on 2026-12-09. Build is clean, 135 tests pass. The app was launched and checked through UI Automation (load, realm, search, sort, details); it has not been checked visually (layout, resizing).
 
 Stack (deliberate, see the plan §3): `net11.0`, WPF, `System.Data.SQLite`, OxyPlot, CsvHelper.

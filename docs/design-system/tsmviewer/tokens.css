@@ -135,7 +135,8 @@
   --sparkline-dot: 4px;             /* end point marks "now" */
   --progress-width: 90px;
   --progress-height: 8px;
-  --side-panel-width: 300px;
+  --side-panel-width: 260px;
+  --side-panel-width-folded: 62px;
   --window-width: 1200px;
   --window-height: 800px;
   --window-min-width: 900px;

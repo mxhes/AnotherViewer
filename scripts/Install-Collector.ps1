@@ -27,7 +27,10 @@ if ($Remove) {
 
 $project = Join-Path $PSScriptRoot '..\AnotherViewer.Collector\AnotherViewer.Collector.csproj'
 Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-Get-Process AnotherViewer.Collector -ErrorAction SilentlyContinue | Stop-Process -Force
+# Stop-Process returns before the process is gone; its files stay locked until it is
+$running = @(Get-Process AnotherViewer.Collector -ErrorAction SilentlyContinue)
+$running | Stop-Process -Force -ErrorAction SilentlyContinue
+$running | ForEach-Object { $null = $_.WaitForExit(10000) }
 
 Stop-ScheduledTask -TaskName $oldTask -ErrorAction SilentlyContinue
 Unregister-ScheduledTask -TaskName $oldTask -Confirm:$false -ErrorAction SilentlyContinue

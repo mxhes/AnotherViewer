@@ -65,7 +65,7 @@ Use roles, never raw hex, in components. Values below are Light / Dark.
   - 11 px: the hint under the search box.
   - 12 px: everything else: grid cells, column headers, controls, menus, tabs, badges, status text.
   - 16 px bold: dialog titles.
-- **Weights:** Regular for text; SemiBold for column headers, badges, "(modified)" and small headings like "Overlay fields"; Bold for panel and settings labels ("Search Items", "Theme:") and dialog titles.
+- **Weights:** Regular for text; SemiBold for column headers, badges, "(modified)" and small headings like "Overlay fields"; Bold for panel and settings labels ("Search", "Theme:") and dialog titles.
 - **Labels** end with a colon when they sit left of a control ("Realm:", "View:", "Min region sold/day:"). Sentence case for buttons and menu items ("Export CSV", "Save as...", "Copy Wowhead link"); an ellipsis marks a command that opens a dialog. Grid headers use Title Case ("Min Buyout", "Market Value") in the older grids and sentence case in the newer ones ("Avg sell", "Last sale"); prefer sentence case for new work.
 - **Numbers:** prices are always `12g 34s 56c` (gold and silver omitted when zero, copper always shown), each part in its coin color. Counts, percentages (`12.3%`) and rates are plain text. All numbers and their headers are right-aligned. Dates `yyyy-MM-dd HH:mm` in local time.
 - **Language:** English only, plain words, explained in tooltips.
@@ -73,10 +73,12 @@ Use roles, never raw hex, in components. Values below are Light / Dark.
 ## 4. Component Stylings
 
 ### Window
-- Rows top to bottom: menu bar, main area, bottom status bar. Main area: a 300 px left panel (search box, hint, "Refresh Data" and "Settings" buttons, 30 px high, 10 px padding) with a 1 px border on its right, and the content to the right: a badge strip, then the main tab control.
+- Rows top to bottom: menu bar, main area, bottom status bar. Main area: a 260 px left panel with a 1 px border on its right, and the content to the right: a badge strip, then the selected view.
+- Left panel, top to bottom: "Refresh Data" and "Settings" buttons (30 px high), the fold button, "Search" (bold label), search box and its hint, "Realm" picker, then "Views": the navigation list (icon, name, badge; 3 px accent edge on the selected one). Ctrl+B folds it to a 62 px icon column (icon buttons for refresh and settings, view icons only, no badges); the fold is remembered.
+- Command palette (Ctrl+K): a 520 px panel 90 px from the top over a dark scrim, `--color-surface`, 1 px `--color-border-strong`, radius 6: a text box, then a list of results (kind muted, title, hint muted).
 
 ### Menu bar and menus
-- Menu bar on `--color-surface` with a 1 px bottom border: File (Open, Export CSV Ctrl+E, Export Analysis CSV, Settings, Exit), Help (Check for updates, About, Uninstall...).
+- Menu bar on `--color-surface` with a 1 px bottom border: File (Open, Export Items CSV Ctrl+E, Export Analysis / Farming / Crafting CSV, Settings, Data health..., Command palette Ctrl+K, Exit), Help (Check for updates, About, Uninstall...).
 - Drop-downs and context menus: `--color-surface`, 1 px `--color-border-strong`, radius 6, 3 px padding. Items: padding 4 x 8, radius 4, `--color-hover` when highlighted, a blue tick for checked items, shortcut text muted at the right. Separators: 1 px `--color-border` with 3 px above and below.
 - Grid rows have a context menu: Add to watchlist / Copy item name, Copy Wowhead link, Open on Wowhead / Copy as TSM group, Copy as TSM shopping search.
 
@@ -85,7 +87,7 @@ Use roles, never raw hex, in components. Values below are Light / Dark.
 - **Badge:** radius 9 (pill), padding 1 x 8, 1 px border, 12 px SemiBold text, colored by tone (see section 2). Data age (Neutral, Warn when stale), collector state (OK or Bad), new alerts and update available (Info, with a link).
 
 ### Tabs
-- Main tabs: Items, Analysis, Crafting, Watchlist, Ledger, Alerts, Details. Sub-tabs (same style): Ledger > Items, Wealth; Details > Overview, History, Raw.
+- Views (chosen in the left panel, Ctrl+1 to Ctrl+8; the main tab control has no visible tab strip): Items, Analysis, Crafting, Farming, Watchlist, Ledger, Alerts, Details. Sub-tabs (tab strip style below): Ledger > Items, Wealth; Details > Overview, History, Raw.
 - Tab strip: `--color-surface` with a 1 px bottom border, 6 px padding (none at the bottom). Tab: padding 7 x 14, 2 px gap, text muted; hover: `--color-hover` fill and text color; selected: text color and a 2 px `--color-accent` underline. No boxes, no folder shapes.
 
 ### Toolbar (filter strip)
@@ -103,14 +105,14 @@ Use roles, never raw hex, in components. Values below are Light / Dark.
 - Column header: `--color-surface`, SemiBold muted text, padding 6 x 8, 1 px bottom border. Number and price headers are right-aligned over their values (padding right 10).
 - Cells: padding 2 x 6, vertically centered. The first column is the item name in its quality color and takes the free width (min about 200-240 px). Price columns about 105-110 px; long headers ("Market Value (recent)") 140 px.
 - Special cells: price (three-color money text), signed number (up/down color), sparkline, flags text, notes.
-- Double-click a row opens the Details tab for that item.
+- Double-click a row, or press Enter, to open the Details view for that item (Items, Analysis, Farming, Ledger, Alerts). A double-click on a header or scroll bar does nothing.
 
 ### Sparkline
 - 90 x 18 px line of the last 7 days in a grid cell: 1.5 px stroke, round joins, a 4 px dot at the newest point. Up color when the week ends higher, down when lower, muted when level. Tooltip: first and last price, low and high.
 
 ### Buttons
 - Fill `--color-surface-2`, 1 px `--color-border`, radius 5, padding 4 x 12, text 12 px. Hover: `--color-hover` and `--color-border-strong`. Pressed: `--color-pressed`. Keyboard focus: accent edge. Disabled: 50%.
-- Heights: 25 in toolbars and dialogs, 30 for the left panel and History actions. Dialog buttons (OK, Cancel) are 75 px wide, right-aligned, 10 px apart.
+- Heights: 25 in toolbars and dialogs, 30 for the left panel and History actions. Dialog buttons (OK, Cancel) are 75 px wide, right-aligned, 10 px apart. Enter presses OK and Esc presses Cancel; closing a dialog any way but OK keeps nothing. A destructive button (Uninstall) is never the default.
 - Destructive actions (Clear History, Delete view, Uninstall) use the normal button and always ask to confirm in a dialog.
 
 ### Text box
@@ -180,7 +182,7 @@ Use roles, never raw hex, in components. Values below are Light / Dark.
 
 ## 8. Responsive Behavior
 
-- Resizable window, min 900 x 500. The left panel stays 300 px; the content takes the rest.
+- Resizable window, min 900 x 500. The left panel stays 260 px (62 px folded); the content takes the rest.
 - Toolbars are wrap panels: groups move to the next line instead of clipping.
 - Grids keep a minimum width per column and scroll horizontally; the name column takes the free width.
 - Charts fill the free height. Dialogs are fixed size.
@@ -191,7 +193,7 @@ Use roles, never raw hex, in components. Values below are Light / Dark.
 When designing a new screen or part for TSMViewer:
 
 1. Start from Light tokens in `tokens.css`; reference roles (`--color-surface`, `--color-accent`), never hex. Then show the same design in Dark.
-2. Draw it at real size: the 1200 x 800 window with menu bar, 300 px left panel, badge strip and tab strip; 12 px Segoe UI; 26 px grid rows.
+2. Draw it at real size: the 1200 x 800 window with menu bar, 260 px left panel, badge strip and the view's toolbar; 12 px Segoe UI; 26 px grid rows.
 3. Reuse existing parts: toolbar strip, status line, data grid with price / signed / sparkline cells, summary line, badge, button, text box, combo box, check box, expander, chart with its option row, bottom status bar.
 4. Put details in tooltips and a one-line explanation under the toolbar, not in extra panels.
 5. Remember the medium: WPF controls with flat templates. No shadows, blur or web-only effects; a new control should be a restyled standard control.

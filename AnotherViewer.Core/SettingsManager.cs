@@ -16,6 +16,8 @@ namespace AnotherViewer.Core
             "TsmViewer", "settings.json");
 
         private readonly string? _filePath;
+        // the collector's tray and its worker thread share one instance; Load, Save and Update must not interleave
+        private readonly object _gate = new();
 
         public SettingsManager(string? filePath) { _filePath = filePath; }
 
@@ -27,11 +29,17 @@ namespace AnotherViewer.Core
         {
             if (_filePath == null)
                 return;
+            lock (_gate)
+                LoadCore();
+        }
+
+        private void LoadCore()
+        {
             try
             {
                 if (File.Exists(_filePath))
                 {
-                    var settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(_filePath));
+                    var settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(_filePath!));
                     if (settings != null)
                         Current = settings;
                 }
@@ -49,7 +57,7 @@ namespace AnotherViewer.Core
                 // Damaged settings: keep a copy before falling back to defaults, because the next Save() overwrites
                 // the file and would otherwise lose the user's paths and views for good
                 Current = new Settings();
-                try { File.Copy(_filePath, BackupPath, overwrite: true); } catch { /* best effort */ }
+                try { File.Copy(_filePath!, BackupPath, overwrite: true); } catch { /* best effort */ }
             }
         }
 
@@ -61,16 +69,38 @@ namespace AnotherViewer.Core
         {
             if (_filePath == null)
                 return;
+            lock (_gate)
+                SaveCore();
+        }
+
+        /// <summary>
+        /// Reads the file again, applies <paramref name="change"/> and saves, as one step, so a change made by another
+        /// program (or another thread's Load) in between is kept and this change is not lost.
+        /// </summary>
+        public void Update(Action<Settings> change)
+        {
+            lock (_gate)
+            {
+                if (_filePath != null)
+                    LoadCore();
+                change(Current);
+                if (_filePath != null)
+                    SaveCore();
+            }
+        }
+
+        private void SaveCore()
+        {
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
+                Directory.CreateDirectory(Path.GetDirectoryName(_filePath!)!);
                 // Write a scratch file first so a crash or a full disk cannot leave a half-written settings.json
                 var temp = _filePath + ".tmp";
                 File.WriteAllText(temp, JsonSerializer.Serialize(Current, new JsonSerializerOptions { WriteIndented = true }));
                 if (File.Exists(_filePath))
-                    File.Replace(temp, _filePath, null);
+                    File.Replace(temp, _filePath!, null);
                 else
-                    File.Move(temp, _filePath);
+                    File.Move(temp, _filePath!);
             }
             catch
             {

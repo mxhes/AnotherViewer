@@ -23,9 +23,18 @@ namespace AnotherViewer.Core.ViewModels
             });
         }
 
-        public void Trigger() => _timer.Change(_delay, Timeout.InfiniteTimeSpan);
+        // a watcher event already in flight can arrive after Dispose at shutdown; a throw there would end the process
+        public void Trigger()
+        {
+            try { _timer.Change(_delay, Timeout.InfiniteTimeSpan); }
+            catch (ObjectDisposedException) { }
+        }
 
-        public void Cancel() => _timer.Change(Timeout.Infinite, Timeout.Infinite);
+        public void Cancel()
+        {
+            try { _timer.Change(Timeout.Infinite, Timeout.Infinite); }
+            catch (ObjectDisposedException) { }
+        }
 
         public void Dispose() => _timer.Dispose();
     }

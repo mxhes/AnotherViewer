@@ -35,6 +35,8 @@ namespace AnotherViewer.Core.ViewModels
         private string? _currentFilePath;
         private bool _isLoading;
         private bool _reloadRequested;
+        private string? _pendingPath;
+        private bool _pendingInteractive;
         private bool _suppressRealm;
         private FileSystemWatcher? _watcher;
 
@@ -85,11 +87,12 @@ namespace AnotherViewer.Core.ViewModels
             Analysis = new AnalysisViewModel(store, logger, viewStore: analysisViewStore, dialogs: dialogs);
             Crafting = new CraftingViewModel(_settings, store, logger, shell: _shell);
             Farming = new FarmingViewModel(_settings, store, logger);
+            // the sync must exist before the Ledger tab is built, or the tab never sees what the sync already parsed
+            _rules = store == null ? null : new RuleRunner(store, logger);
+            _ledger = store == null ? null : new LedgerSync(store, _settings, logger);
             Ledger = new LedgerViewModel(store, _settings, logger, sync: _ledger);
             Watchlist = new WatchlistViewModel(store, logger);
             Alerts = new AlertsViewModel(store, logger);
-            _rules = store == null ? null : new RuleRunner(store, logger);
-            _ledger = store == null ? null : new LedgerSync(store, _settings, logger);
             Updates = updates;
             NavItems = new[]
             {
@@ -479,7 +482,10 @@ namespace AnotherViewer.Core.ViewModels
 
             if (_isLoading)
             {
+                // remember which file was asked for: File > Open or a new path in Settings must not be lost to a running load
                 _reloadRequested = true;
+                _pendingPath = filePath;
+                _pendingInteractive |= interactive;
                 return;
             }
             _isLoading = true;
@@ -509,7 +515,7 @@ namespace AnotherViewer.Core.ViewModels
                 Watchlist.Reload((scope, key) => rowsByItem.TryGetValue((scope, key), out var row) ? row.Name : null);
                 await EvaluateAlertsWithoutCollectorAsync();
                 await ImportLedgerWithoutCollectorAsync();
-                Alerts.Refresh();
+                await Alerts.RefreshAsync();
 
                 if (previous.ItemKey != null)
                 {
@@ -536,6 +542,9 @@ namespace AnotherViewer.Core.ViewModels
                     _ => $"Error loading data: {ex.Message}"
                 };
                 BottomStatusText = message.Replace("\n", " ");
+                // a locked file is retried by CheckForMissedChanges; without this it waits for TSM's next write
+                if (ex is IOException and not FileNotFoundException and not DirectoryNotFoundException)
+                    _loadedWriteTime = default;
                 // Automatic refreshes often hit a half-written file; only interrupt for user-triggered loads
                 if (interactive)
                     _dialogs.Warning(message, "AnotherViewer");
@@ -546,8 +555,12 @@ namespace AnotherViewer.Core.ViewModels
                 OnPropertyChanged(nameof(IsLoading));
                 if (_reloadRequested)
                 {
+                    var next = _pendingPath ?? _currentFilePath ?? filePath;
+                    var nextInteractive = _pendingInteractive;
                     _reloadRequested = false;
-                    _ = LoadAsync(_currentFilePath ?? filePath, interactive: false);
+                    _pendingPath = null;
+                    _pendingInteractive = false;
+                    _ = LoadAsync(next, nextInteractive);
                 }
             }
         }

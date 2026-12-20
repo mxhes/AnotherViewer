@@ -1,5 +1,8 @@
 # AnotherViewer: Implementation Plan v2
 
+> **Historical (2026-12-06).** The original implementation plan, kept for its reasoning about the data file. For
+> the current state see `README.md` and `BACKLOG.md`; feature designs since then are in `docs/superpowers/`.
+
 Replaces `TSM_Auction_Data_Viewer_Plan.md`. That plan assumed a SQLite file `TSM.db` with per-auction rows. **No such file exists.** This plan is based on the real file, inspected on 2026-12-06.
 
 ## 1. Goal

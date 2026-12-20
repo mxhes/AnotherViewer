@@ -69,7 +69,11 @@ namespace AnotherViewer.App
                 RedrawWealthPlot();
                 // cells computed their colours (quality, up/down) from the old theme: rebuild them
                 foreach (var grid in new[] { ItemsDataGrid, AnalysisGrid, CraftingGrid, FarmingGrid, LedgerGrid, WatchlistGrid, AlertsGrid })
+                {
+                    // Items.Refresh throws while a cell is being edited (the watchlist's price cells)
+                    grid.CommitEdit(DataGridEditingUnit.Row, true);
                     grid.Items.Refresh();
+                }
             };
             _vm.Analysis.PropertyChanged += (_, e) =>
             {
@@ -111,9 +115,10 @@ namespace AnotherViewer.App
                 if (e.OriginalSource == MainTabControl && _vm.SelectedView == AppView.Ledger)
                     _vm.RefreshLedger();
             };
+            WireEnterToOpen();
             PreviewKeyDown += (_, e) =>
             {
-                if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
+                if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F && !_vm.Palette.IsOpen)
                 {
                     // the search box is hidden while the left panel is folded: unfold it first
                     _vm.IsSidebarCollapsed = false;
@@ -150,7 +155,6 @@ namespace AnotherViewer.App
             Loaded += async (_, _) => await _vm.InitializeAsync();
         }
 
-        /// <summary>Shows or hides the Analysis grid's columns as the current view says (the Name column is always shown).</summary>
         /// <summary>Hovering a column header explains what the value is and how it is worked out.</summary>
         private void ApplyHeaderTips()
         {
@@ -194,7 +198,8 @@ namespace AnotherViewer.App
 
         private void AlertsBanner_Click(object sender, RoutedEventArgs e) => _vm.ShowView(AppView.Alerts);
 
-        private void PaletteTextBox_PreviewKeyDown(object sender, KeyEventArgs e)
+        // on the panel, not the text box, so the keys still work after a click into the list
+        private void PalettePanel_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             switch (e.Key)
             {
@@ -215,11 +220,50 @@ namespace AnotherViewer.App
 
         private void AlertsGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
+            if (IsOnRow(e)) OpenAlertsGridSelection();
+        }
+
+        private void OpenAlertsGridSelection()
+        {
             if (AlertsGrid.SelectedItem is AnotherViewer.Core.Alerts.AlertRecord alert)
             {
                 _vm.OpenAlert(alert);
                 if (_vm.SelectedItem != null)
                     _vm.ShowView(AppView.Details);
+            }
+        }
+
+        /// <summary>A double-click on a column header (auto-fit) or the scroll bar must not open the selected row.</summary>
+        private static bool IsOnRow(MouseButtonEventArgs e)
+        {
+            for (var element = e.OriginalSource as DependencyObject; element != null;
+                 element = element is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+                     ? System.Windows.Media.VisualTreeHelper.GetParent(element)
+                     : LogicalTreeHelper.GetParent(element))
+            {
+                if (element is DataGridRow) return true;
+                if (element is DataGrid) return false;
+            }
+            return false;
+        }
+
+        /// <summary>Enter opens the selected row in Details, like a double-click (the grids are read-only).</summary>
+        private void WireEnterToOpen()
+        {
+            foreach (var (grid, open) in new (DataGrid, Action)[]
+            {
+                (ItemsDataGrid, OpenItemsDataGridSelection), (AnalysisGrid, OpenAnalysisGridSelection), (FarmingGrid, OpenFarmingGridSelection),
+                (LedgerGrid, OpenLedgerGridSelection), (AlertsGrid, OpenAlertsGridSelection),
+            })
+            {
+                grid.PreviewKeyDown += (_, e) =>
+                {
+                    if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None && grid.SelectedItem != null)
+                    {
+                        open();
+                        e.Handled = true;
+                    }
+                };
             }
         }
 
@@ -279,6 +323,11 @@ namespace AnotherViewer.App
 
         private void LedgerGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
+            if (IsOnRow(e)) OpenLedgerGridSelection();
+        }
+
+        private void OpenLedgerGridSelection()
+        {
             if (LedgerGrid.SelectedItem is AnotherViewer.Core.Ledger.LedgerItemRow row && _vm.ShowLedgerItem(row))
                 _vm.ShowView(AppView.Details);
         }
@@ -320,6 +369,11 @@ namespace AnotherViewer.App
 
         private void ItemsDataGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
+            if (IsOnRow(e)) OpenItemsDataGridSelection();
+        }
+
+        private void OpenItemsDataGridSelection()
+        {
             if (ItemsDataGrid.SelectedItem != null)
                 _vm.ShowView(AppView.Details);
         }
@@ -343,6 +397,11 @@ namespace AnotherViewer.App
 
         private void FarmingGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
+            if (IsOnRow(e)) OpenFarmingGridSelection();
+        }
+
+        private void OpenFarmingGridSelection()
+        {
             if (FarmingGrid.SelectedItem is AnotherViewer.Core.Farming.FarmRow row)
             {
                 _vm.ShowItem(row.Item);
@@ -358,6 +417,11 @@ namespace AnotherViewer.App
         }
 
         private void AnalysisGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (IsOnRow(e)) OpenAnalysisGridSelection();
+        }
+
+        private void OpenAnalysisGridSelection()
         {
             if (AnalysisGrid.SelectedItem is AnotherViewer.Core.Analysis.ItemAnalysis row)
             {

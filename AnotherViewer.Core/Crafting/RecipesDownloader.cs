@@ -74,7 +74,7 @@ namespace AnotherViewer.Core.Crafting
             }
         }
 
-        /// <summary>The five tables total a few MB; anything near this size is not the table that was asked for.</summary>
+        /// <summary>The six tables total a few MB; anything near this size is not the table that was asked for.</summary>
         public const long MaxTableBytes = 50L * 1024 * 1024;
 
         private async Task<(string Text, long Bytes)> FetchAsync(Uri uri, IProgress<long>? progress, CancellationToken cancellationToken)
