@@ -641,7 +641,7 @@ namespace AnotherViewer.Tests
 
             vm.Palette.Open();
             Assert.True(vm.Palette.IsOpen);
-            Assert.Equal(8 + 5, vm.Palette.Results.Count);                       // empty query: every view and action, no items
+            Assert.Equal(8 + 6, vm.Palette.Results.Count);                       // empty query: every view and action, no items
 
             vm.Palette.Query = "sword";
             Assert.Equal(new[] { "Iron Sword", "Silver Sword" }, vm.Palette.Results.Select(r => r.Title));   // Realm-B items are not offered

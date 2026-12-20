@@ -31,6 +31,23 @@ namespace AnotherViewer.Core.ViewModels
         public IRelayCommand MarkAllReadCommand { get; }
 
         /// <summary>Reloads the alerts from the database (the collector writes them while the viewer runs).</summary>
+        public async System.Threading.Tasks.Task RefreshAsync()
+        {
+            if (_store == null) return;
+            try
+            {
+                // the two queries run off the UI thread; the properties are set back on the caller's context
+                var (alerts, unread) = await System.Threading.Tasks.Task.Run(
+                    () => (_store.GetAlerts(MaxShown, unreadOnly: false), _store.CountUnreadAlerts()));
+                Alerts = alerts;
+                UnreadCount = unread;
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Could not load alerts");
+            }
+        }
+
         public void Refresh()
         {
             if (_store == null) return;

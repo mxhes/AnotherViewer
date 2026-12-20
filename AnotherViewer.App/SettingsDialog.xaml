@@ -89,6 +89,7 @@
                       ToolTip="Downloads a newer release in the background and installs it when you close the viewer."/>
             <CheckBox Content="Keep full history (never thin)" IsChecked="{Binding KeepFullHistory}" Margin="0,8,0,0"
                       ToolTip="The collector keeps every snapshot instead of thinning old data to daily and weekly points. The database keeps growing (check %APPDATA%\TsmViewer\history.db). Useful for building data to analyse or train on. Takes effect when the collector restarts; data already thinned cannot be restored."/>
+            <TextBlock Text="Off: snapshots older than a week are reduced to one per day. Leave this on to collect data for a price model, which needs the hourly snapshots." Margin="20,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}"/>
         </StackPanel>
 
         <StackPanel Grid.Row="6" HorizontalAlignment="Right" Orientation="Horizontal">

@@ -176,5 +176,32 @@ namespace AnotherViewer.Tests
                 await Task.Delay(20);
             Assert.Equal("2589", Assert.Single(vm.Rows).ItemKey);
         }
-    }
+    
+        [Fact]
+        public async Task DescribeItem_ListsYourLastSaleAndPurchaseWithTotals()
+        {
+            var (vm, _) = Make();
+            using var _v = vm;
+            await vm.UpdateAsync(RealmItems(), "Normal-Horde");
+
+            var sold = vm.DescribeItem("3822").ToDictionary(r => r.Field);
+            Assert.Equal(new[] { "My last sale", "My sales" }, sold.Keys.OrderBy(k => k));
+            Assert.StartsWith("12s 0c each, 5 on", sold["My last sale"].FormattedValue);
+            Assert.Equal("5 sold for 60s 0c", sold["My sales"].FormattedValue);   // the 3 sold to your bank character do not count
+
+            var mixed = vm.DescribeItem("2589").ToDictionary(r => r.Field);
+            Assert.Equal("20 sold for 10s 0c", mixed["My sales"].FormattedValue);
+            Assert.Equal("4 bought for 1s 60c", mixed["My purchases"].FormattedValue);
+            Assert.Equal("40", mixed["My last purchase"].CopperValue);
+
+            Assert.Empty(vm.DescribeItem("999999"));
+        }
+
+        [Fact]
+        public void DescribeItem_BeforeTheLedgerIsLoaded_IsEmpty()
+        {
+            using var vm = new LedgerViewModel(_history, _settings, null, () => _now);
+            Assert.Empty(vm.DescribeItem("3822"));
+        }
+}
 }

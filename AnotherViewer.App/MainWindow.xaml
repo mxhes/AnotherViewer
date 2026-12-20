@@ -71,8 +71,11 @@
                 <MenuItem Header="_Open" Command="{Binding OpenCommand}"/>
                 <MenuItem Header="_Export CSV" Command="{Binding ExportItemsCommand}" InputGestureText="Ctrl+E"/>
                 <MenuItem Header="Export _Analysis CSV" Command="{Binding ExportAnalysisCommand}"/>
+                <MenuItem Header="Export _Farming CSV" Command="{Binding ExportFarmingCommand}"/>
+                <MenuItem Header="Export C_rafting CSV" Command="{Binding ExportCraftingCommand}"/>
                 <Separator/>
                 <MenuItem Header="_Settings" Command="{Binding SettingsCommand}"/>
+                <MenuItem Header="Data _health…" Command="{Binding ShowDataHealthCommand}"/>
                 <MenuItem Header="_Command palette" Command="{Binding OpenPaletteCommand}" InputGestureText="Ctrl+K"/>
                 <Separator/>
                 <MenuItem Header="_Exit" Click="ExitMenuItem_Click"/>
@@ -132,18 +135,18 @@
                         <TextBlock Text="Search" FontWeight="Bold" VerticalAlignment="Center" Margin="4,0,0,0" Style="{StaticResource WhenExpanded}"/>
                     </DockPanel>
                     <StackPanel DockPanel.Dock="Top" Style="{StaticResource WhenExpanded}">
-                        <TextBox x:Name="SearchTextBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding SearchEnabled}"
+                        <TextBox x:Name="SearchTextBox" AutomationProperties.Name="Search items" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding SearchEnabled}"
                                  Height="26" Margin="0,6,0,2" VerticalContentAlignment="Center" ToolTip="Searches the open view (Ctrl+F)"/>
                         <TextBlock Text="{Binding SearchHint}" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" Margin="2,0,0,0"/>
                         <TextBlock Text="Realm" Style="{StaticResource SidebarSectionLabel}"/>
-                        <ComboBox x:Name="RealmComboBox" Height="26" ToolTip="The realm every view shows"
+                        <ComboBox x:Name="RealmComboBox" AutomationProperties.Name="Realm" Height="26" ToolTip="The realm every view shows"
                                   ItemsSource="{Binding Realms}" SelectedItem="{Binding SelectedRealm}"/>
                         <TextBlock Text="Views" Style="{StaticResource SidebarSectionLabel}"/>
                     </StackPanel>
                     <Separator DockPanel.Dock="Top" Margin="0,10,0,6" Style="{StaticResource WhenCollapsed}"/>
 
                     <!-- View list: replaces the tab strip -->
-                    <ListBox x:Name="NavList" ItemsSource="{Binding NavItems}" SelectedIndex="{Binding SelectedViewIndex, Mode=TwoWay}"
+                    <ListBox x:Name="NavList" AutomationProperties.Name="Views" ItemsSource="{Binding NavItems}" SelectedIndex="{Binding SelectedViewIndex, Mode=TwoWay}"
                              Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" VerticalAlignment="Top">
                         <ListBox.ItemContainerStyle>
@@ -352,7 +355,7 @@
                             </Border>
 
                             <!-- DataGrid -->
-                            <DataGrid x:Name="ItemsDataGrid" Grid.Row="1" AutoGenerateColumns="False"
+                            <DataGrid x:Name="ItemsDataGrid" AutomationProperties.Name="Items" Grid.Row="1" AutoGenerateColumns="False"
                                       ItemsSource="{Binding FilteredItems}" SelectedItem="{Binding SelectedItem, Mode=TwoWay}" IsReadOnly="True"
                                       CanUserResizeRows="False" CanUserSortColumns="True"
                                       SelectionMode="Extended" SelectionUnit="FullRow" SelectionChanged="ItemsDataGrid_SelectionChanged"
@@ -470,7 +473,7 @@
                                            Text="Deal % = how far the minimum buyout is below market value. Flip profit = market value after the 5% auction house cut minus the minimum buyout. Profit/day = flip profit x region sales per day (an upper bound: region volume, not this realm's). Flags warn about thin markets, price spikes and inflated market values. z-score = current price against its 7-day average (negative = cheap compared with recent history). These are indicators from past data, not predictions. Double-click a row for details."/>
                             </StackPanel>
 
-                            <DataGrid x:Name="AnalysisGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
+                            <DataGrid x:Name="AnalysisGrid" AutomationProperties.Name="Analysis results" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
                                       ItemsSource="{Binding Analysis.Rows}" SelectionMode="Extended" SelectionChanged="AnalysisGrid_SelectionChanged"
                                       CanUserSortColumns="True" Sorting="AnalysisGrid_Sorting"
                                       MouseDoubleClick="AnalysisGrid_MouseDoubleClick"
@@ -638,7 +641,7 @@
                                 </Button>
                             </StackPanel>
 
-                            <DataGrid x:Name="CraftingGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
+                            <DataGrid x:Name="CraftingGrid" AutomationProperties.Name="Crafting results" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
                                       ItemsSource="{Binding Crafting.Rows}" SelectedItem="{Binding Crafting.SelectedRecipe, Mode=TwoWay}"
                                       SelectionMode="Extended" SelectionChanged="CraftingGrid_SelectionChanged" CanUserSortColumns="True" Sorting="CraftingGrid_Sorting"
                                       EnableRowVirtualization="True">
@@ -880,7 +883,7 @@
                                 <TextBlock Text="{Binding Farming.Status}" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"/>
                             </StackPanel>
 
-                            <DataGrid x:Name="FarmingGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
+                            <DataGrid x:Name="FarmingGrid" AutomationProperties.Name="Farming results" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
                                       ItemsSource="{Binding Farming.Rows}" SelectionMode="Extended" SelectionChanged="FarmingGrid_SelectionChanged"
                                       CanUserSortColumns="True" Sorting="FarmingGrid_Sorting"
                                       MouseDoubleClick="FarmingGrid_MouseDoubleClick"
@@ -958,7 +961,7 @@
                             </Grid.RowDefinitions>
                             <TextBlock Grid.Row="0" Margin="10,8,10,4" TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}"
                                        Text="Add items with right-click > Add to watchlist (Items or Analysis tab) or the button in the item's details. An alert is recorded once when the minimum buyout goes below / above your price, and again only after it has crossed back. The collector must be running (see README)."/>
-                            <DataGrid x:Name="WatchlistGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False"
+                            <DataGrid x:Name="WatchlistGrid" AutomationProperties.Name="Watchlist" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False"
                                       ItemsSource="{Binding Watchlist.Rows}" SelectionMode="Extended" SelectionChanged="WatchlistGrid_SelectionChanged" CanUserDeleteRows="False" RowHeight="30">
                                 <DataGrid.RowStyle>
                                     <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
@@ -1078,7 +1081,7 @@
                                         <local:PriceText Amount="{Binding Ledger.Totals.RepairBills}"/>
                                     </WrapPanel>
 
-                                    <DataGrid x:Name="LedgerGrid" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True"
+                                    <DataGrid x:Name="LedgerGrid" AutomationProperties.Name="Ledger items" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True"
                                               ItemsSource="{Binding Ledger.Rows}" SelectionMode="Single" CanUserSortColumns="True"
                                               Sorting="LedgerGrid_Sorting" MouseDoubleClick="LedgerGrid_MouseDoubleClick" EnableRowVirtualization="True">
                                         <DataGrid.Columns>
@@ -1162,7 +1165,7 @@
                                     <TextBlock Text="Alerts are recorded by the collector while the viewer is closed. Double-click one to open the item." VerticalAlignment="Center" Margin="15,0,0,0" Foreground="{DynamicResource MutedTextBrush}"/>
                                 </StackPanel>
                             </Border>
-                            <DataGrid x:Name="AlertsGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False"
+                            <DataGrid x:Name="AlertsGrid" AutomationProperties.Name="Alerts" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False"
                                       ItemsSource="{Binding Alerts.Alerts}" SelectionMode="Single" MouseDoubleClick="AlertsGrid_MouseDoubleClick">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Time" Binding="{Binding CreatedUtc, StringFormat='{}{0:g}', Converter={StaticResource LocalTimeConverter}}" Width="140" MinWidth="123"/>

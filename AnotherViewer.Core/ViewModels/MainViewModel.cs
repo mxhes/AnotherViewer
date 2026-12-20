@@ -79,6 +79,9 @@ namespace AnotherViewer.Core.ViewModels
             _logger = logger;
             Detail = new ItemDetailViewModel(store, dialogs, logger);
             Palette = new CommandPaletteViewModel(this);
+            Detail.PersonalRows = key => Ledger.DescribeItem(key);
+            DataHealth = new DataHealthViewModel(store, _settings, dialogs, logger);
+            ShowDataHealthCommand = new RelayCommand(() => DataHealthRequested?.Invoke());
             Analysis = new AnalysisViewModel(store, logger, viewStore: analysisViewStore, dialogs: dialogs);
             Crafting = new CraftingViewModel(_settings, store, logger, shell: _shell);
             Farming = new FarmingViewModel(_settings, store, logger);
@@ -130,6 +133,8 @@ namespace AnotherViewer.Core.ViewModels
             OpenCommand = new AsyncRelayCommand(OpenAsync);
             ExportItemsCommand = new RelayCommand(ExportItems);
             ExportAnalysisCommand = new RelayCommand(ExportAnalysis);
+            ExportFarmingCommand = new RelayCommand(() => ExportTable("tsm_farming.csv", "farming", Farming.SelectedRows, Farming.Rows, FarmingCsv.Write));
+            ExportCraftingCommand = new RelayCommand(() => ExportTable("tsm_crafting.csv", "crafting", Crafting.SelectedRows, Crafting.Rows, CraftingCsv.Write));
             SettingsCommand = new AsyncRelayCommand(OpenSettingsAsync);
         }
 
@@ -210,6 +215,8 @@ namespace AnotherViewer.Core.ViewModels
         public IAsyncRelayCommand OpenCommand { get; }
         public IRelayCommand ExportItemsCommand { get; }
         public IRelayCommand ExportAnalysisCommand { get; }
+        public IRelayCommand ExportFarmingCommand { get; }
+        public IRelayCommand ExportCraftingCommand { get; }
         public IAsyncRelayCommand SettingsCommand { get; }
 
         public IReadOnlyList<ItemRow> FilteredItems { get => _filteredItems; private set => SetProperty(ref _filteredItems, value); }
@@ -298,6 +305,14 @@ namespace AnotherViewer.Core.ViewModels
 
         public IRelayCommand<string> SelectViewCommand { get; }
         public IRelayCommand OpenPaletteCommand { get; }
+
+        /// <summary>The "Data health" window's state: history size, gaps, thinning and the backup button.</summary>
+        public DataHealthViewModel DataHealth { get; }
+
+        public IRelayCommand ShowDataHealthCommand { get; }
+
+        /// <summary>Raised when the Data health window should open (menu or command palette); the window shows <see cref="DataHealth"/>.</summary>
+        public event Action? DataHealthRequested;
         public IRelayCommand ToggleSidebarCommand { get; }
 
         /// <summary>Index into <see cref="NavItems"/> of the open view; the window's tab control follows it.</summary>
@@ -488,7 +503,10 @@ namespace AnotherViewer.Core.ViewModels
                 RefreshClassChoices(result.Items);
                 ApplyFilter();
                 RefreshAnalysis();
-                Watchlist.Reload((scope, key) => _all.FirstOrDefault(i => i.Scope == scope && i.ItemKey == key)?.Name);
+                var rowsByItem = new Dictionary<(string, string), ItemRow>();
+                foreach (var item in _all)
+                    rowsByItem.TryAdd((item.Scope, item.ItemKey), item);
+                Watchlist.Reload((scope, key) => rowsByItem.TryGetValue((scope, key), out var row) ? row.Name : null);
                 await EvaluateAlertsWithoutCollectorAsync();
                 await ImportLedgerWithoutCollectorAsync();
                 Alerts.Refresh();
@@ -800,6 +818,28 @@ namespace AnotherViewer.Core.ViewModels
             catch (Exception ex)
             {
                 _logger?.LogError(ex, "Error during analysis CSV export");
+                _dialogs.Error($"Error exporting data: {ex.Message}", "Error");
+            }
+        }
+
+        /// <summary>Exports the highlighted rows (two or more) or else everything shown in a table, after asking for a file.</summary>
+        private void ExportTable<T>(string defaultName, string what, IReadOnlyList<T> selected, IReadOnlyList<T> shown,
+            Func<TextWriter, IEnumerable<T>, int> write)
+        {
+            try
+            {
+                var path = _dialogs.PickSaveFile("CSV files (*.csv)|*.csv|All files (*.*)|*.*", defaultName);
+                if (path == null) return;
+
+                bool selectedOnly = selected.Count > 1;
+                int count;
+                using (var writer = new StreamWriter(path, false, new UTF8Encoding(true)))
+                    count = write(writer, selectedOnly ? selected : shown);
+                _dialogs.Info(selectedOnly ? $"Exported {count} selected rows." : $"Exported {count} rows.", "Export Complete");
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Error during {What} CSV export", what);
                 _dialogs.Error($"Error exporting data: {ex.Message}", "Error");
             }
         }

@@ -54,15 +54,15 @@ namespace AnotherViewer.Core
             return count;
         }
 
-        private static void AddPrice(List<string> line, long? copper)
+        internal static void AddPrice(List<string> line, long? copper)
         {
             line.Add(Whole(copper));
             line.Add(copper.HasValue ? (copper.Value / 10000.0).ToString("F4", CultureInfo.InvariantCulture) : string.Empty);
         }
 
-        private static string Whole(long? value) => value?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        internal static string Whole(long? value) => value?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
 
-        private static string Number(double? value, string format = "0.##") =>
+        internal static string Number(double? value, string format = "0.##") =>
             value.HasValue ? value.Value.ToString(format, CultureInfo.InvariantCulture) : string.Empty;
     }
 }

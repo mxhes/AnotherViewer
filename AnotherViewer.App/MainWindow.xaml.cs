@@ -54,6 +54,12 @@ namespace AnotherViewer.App
             _vm.ItemColumnsChanged += (_, _) => ApplyItemColumnVisibility();
             ApplyItemColumnVisibility();
 
+            _vm.DataHealthRequested += () =>
+            {
+                var dialog = new DataHealthDialog { Owner = this, DataContext = _vm.DataHealth };
+                _ = _vm.DataHealth.RefreshAsync();
+                dialog.ShowDialog();
+            };
             _vm.PropertyChanged += OnViewModelPropertyChanged;
             _vm.Detail.ChartChanged += (_, _) => RedrawPlot();
             ThemeManager.Changed += (_, _) =>
@@ -124,7 +130,7 @@ namespace AnotherViewer.App
             var alertTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
             alertTimer.Tick += (_, _) =>
             {
-                _vm.Alerts.Refresh();
+                _ = _vm.Alerts.RefreshAsync();            // two SQLite queries: off the UI thread
                 _vm.RefreshStatusIndicators();
                 _vm.CheckForMissedChanges();              // in case the file watcher missed a change or stopped
                 _ = _vm.Analysis.RefreshIfModelChanged();  // a model trained while the viewer is open

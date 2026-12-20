@@ -81,6 +81,14 @@ Limits: the exe files themselves are not Authenticode-signed (Windows may warn o
 *One-time key setup:* run `dotnet run --project AnotherViewer.Research -- keygen --out $env:USERPROFILE\anotherviewer-signing.pem` (it refuses to overwrite a file and prints only the public key), then `Get-Content -Raw $env:USERPROFILE\anotherviewer-signing.pem | gh secret set RELEASE_SIGNING_KEY`, then delete the file (or keep it only in a password manager). The printed public key goes into `UpdateSignature.TrustedKeys` (done for the current key). A tagged release fails before publishing when the secret is missing.
 
 *Key rotation:* make a new key the same way and add its public key to `TrustedKeys` next to the old one in a release signed with the old key; once that release is out, replace the secret with the new key. Viewers accept a signature from any listed key.
+## Data health and backup
+
+**File > Data health** (also Ctrl+K) shows how much history is stored: snapshots, the longest gap between two, snapshots per day for the last two weeks, stored values, database size and its growth per day, and whether thinning is on. Gaps appear when the PC is off or TSM did not scan. **Back up database...** copies `history.db` (history, watchlist and alerts) to a file you choose; it is safe while the collector runs. Reading the statistics takes a few seconds on a large database.
+
+**Export:** File > Export Farming CSV and Export Crafting CSV work like the Analysis export: the highlighted rows if two or more are selected, otherwise everything shown.
+
+**Your history with an item:** when the Ledger has records for it, an item's Overview tab also lists your last sale and last purchase (price each, quantity, date) and your totals. Sales between your own characters are left out, as in the Ledger tab.
+
 ## Research tools (training data and backtest)
 
 `AnotherViewer.Research` is a console tool that works on a copy of the history for model experiments. It never needs the WoW folder.
