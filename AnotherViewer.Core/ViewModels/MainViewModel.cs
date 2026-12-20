@@ -133,6 +133,8 @@ namespace AnotherViewer.Core.ViewModels
             OpenCommand = new AsyncRelayCommand(OpenAsync);
             ExportItemsCommand = new RelayCommand(ExportItems);
             ExportAnalysisCommand = new RelayCommand(ExportAnalysis);
+            ExportFarmingCommand = new RelayCommand(() => ExportTable("tsm_farming.csv", "farming", Farming.SelectedRows, Farming.Rows, FarmingCsv.Write));
+            ExportCraftingCommand = new RelayCommand(() => ExportTable("tsm_crafting.csv", "crafting", Crafting.SelectedRows, Crafting.Rows, CraftingCsv.Write));
             SettingsCommand = new AsyncRelayCommand(OpenSettingsAsync);
         }
 
@@ -213,6 +215,8 @@ namespace AnotherViewer.Core.ViewModels
         public IAsyncRelayCommand OpenCommand { get; }
         public IRelayCommand ExportItemsCommand { get; }
         public IRelayCommand ExportAnalysisCommand { get; }
+        public IRelayCommand ExportFarmingCommand { get; }
+        public IRelayCommand ExportCraftingCommand { get; }
         public IAsyncRelayCommand SettingsCommand { get; }
 
         public IReadOnlyList<ItemRow> FilteredItems { get => _filteredItems; private set => SetProperty(ref _filteredItems, value); }
@@ -814,6 +818,28 @@ namespace AnotherViewer.Core.ViewModels
             catch (Exception ex)
             {
                 _logger?.LogError(ex, "Error during analysis CSV export");
+                _dialogs.Error($"Error exporting data: {ex.Message}", "Error");
+            }
+        }
+
+        /// <summary>Exports the highlighted rows (two or more) or else everything shown in a table, after asking for a file.</summary>
+        private void ExportTable<T>(string defaultName, string what, IReadOnlyList<T> selected, IReadOnlyList<T> shown,
+            Func<TextWriter, IEnumerable<T>, int> write)
+        {
+            try
+            {
+                var path = _dialogs.PickSaveFile("CSV files (*.csv)|*.csv|All files (*.*)|*.*", defaultName);
+                if (path == null) return;
+
+                bool selectedOnly = selected.Count > 1;
+                int count;
+                using (var writer = new StreamWriter(path, false, new UTF8Encoding(true)))
+                    count = write(writer, selectedOnly ? selected : shown);
+                _dialogs.Info(selectedOnly ? $"Exported {count} selected rows." : $"Exported {count} rows.", "Export Complete");
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Error during {What} CSV export", what);
                 _dialogs.Error($"Error exporting data: {ex.Message}", "Error");
             }
         }

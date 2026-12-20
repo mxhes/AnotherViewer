@@ -17,7 +17,7 @@ implementation plan in `docs/superpowers/plans/` (all dated 2026-12-10).
 | 8 | **History chart:** rolling typical range and the model's forecast | `2026-12-10-chart-range-forecast.md` | #43 |
 | 14 | **Command palette (Ctrl+K):** jump to a view, run an action or open an item. F5, Ctrl+F and Ctrl+1 to 7 already existed | none | this PR |
 | 15 | **Saved views for the Items tab:** search, class, sort and columns under a name (Analysis already had views) | _no plan; small change_ | #51 |
-| 17 | **Data health window** (File menu or Ctrl+K): snapshots per day, longest gap, database size and growth, thinning note, "Back up database"; alert refresh moved off the UI thread; accessibility names on the main grids | none | this PR |
+| 17 | **Data health window** (File menu or Ctrl+K): snapshots per day, longest gap, database size and growth, thinning note, "Back up database"; alert refresh moved off the UI thread; accessibility names on the main grids, your own sales and purchases on an item's Overview tab, Farming and Crafting CSV export | none | this PR |
 | 16 | **Farming tab:** herbs, ore, leather, cloth, meat and elementals with the Analysis numbers and value per day. No drop chances yet (no Forever loot data) | none | this PR |
 
 ## Deferred
