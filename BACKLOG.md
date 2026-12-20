@@ -22,7 +22,7 @@ go without.
 | 16 | **Farming tab:** herbs, ore, leather, cloth, meat and elementals with the Analysis numbers and value per day (fishing added in #54). No drop chances yet (no Forever loot data) | none | #53 |
 | 17 | **Data health window** (File menu or Ctrl+K): snapshots per day, longest gap, database size and growth, thinning note, "Back up database"; alert refresh moved off the UI thread; accessibility names on the main grids, your own sales and purchases on an item's Overview tab, Farming and Crafting CSV export | none | #56 |
 | 18 | **Tooltips** on columns, controls and rows across the app | none | #55 |
-| 19 | **Whole-project review (2026-12-20):** bug fixes, cleanup and documentation, see below | none | _review PR_ |
+| 19 | **Whole-project review (2026-12-20):** bug fixes, cleanup and documentation, see below | none | #57 |
 
 ## Later (needs more collected history)
 
@@ -57,7 +57,7 @@ _Done 2026-12-09._
 
 ## Review 2026-12-20: open suggestions
 
-Fixed in the review PR: see its description. These were found but left for later, roughly by value:
+Fixed in #57: see its description. These were found but left for later, roughly by value:
 
 - **Gold log owner key:** gold logs are stored under the bare character name, so two characters with the same name
   on different factions would share one log. Harmless on Forever today (one realm); key by "Name - Faction - Realm"
