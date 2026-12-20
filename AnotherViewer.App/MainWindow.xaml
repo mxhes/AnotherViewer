@@ -112,7 +112,7 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <Button x:Name="RefreshButton" Grid.Column="0" Content="Refresh Data" Command="{Binding RefreshCommand}" Height="30" ToolTip="Reload the data file (F5)"/>
-                        <Button x:Name="SettingsButton" Grid.Column="2" Content="Settings" Command="{Binding SettingsCommand}" Height="30"/>
+                        <Button ToolTip="Open the settings (item data, TSM folders, alerts, updates)" x:Name="SettingsButton" Grid.Column="2" Content="Settings" Command="{Binding SettingsCommand}" Height="30"/>
                     </Grid>
                     <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" Style="{StaticResource WhenCollapsed}">
                         <Button Command="{Binding RefreshCommand}" Height="32" Padding="0" Margin="0,0,0,6" ToolTip="Refresh data (F5)">
@@ -149,7 +149,7 @@
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
                                 <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
-                                <Setter Property="ToolTip" Value="{Binding Shortcut}"/>
+                                <Setter Property="ToolTip" Value="{Binding ToolTipText}"/>
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="ListBoxItem">
@@ -332,7 +332,7 @@
                                     <Button Content="Delete" Width="60" Height="25" Margin="6,0,0,0" Command="{Binding ItemViews.DeleteViewCommand}"
                                             ToolTip="Delete the selected view (the Default view cannot be deleted)"/>
                                     <Menu Background="Transparent" VerticalAlignment="Center" Margin="6,0,0,0">
-                                        <MenuItem Header="Columns ▾" ItemsSource="{Binding ItemColumnChoices}">
+                                        <MenuItem ToolTip="Choose which columns the grid shows" Header="Columns ▾" ItemsSource="{Binding ItemColumnChoices}">
                                             <MenuItem.ItemContainerStyle>
                                                 <Style TargetType="MenuItem">
                                                     <Setter Property="Header" Value="{Binding Header}"/>
@@ -361,6 +361,7 @@
                                 <DataGrid.RowStyle>
                                     <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
                                         <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                        <Setter Property="ToolTip" Value="{Binding Converter={StaticResource ItemTooltip}}"/>
                                         <Setter Property="ContextMenu">
                                             <Setter.Value>
                                                 <ContextMenu>
@@ -423,7 +424,7 @@
                                     <Button Content="Delete" Width="60" Height="25" Margin="6,0,0,0" Command="{Binding Analysis.DeleteViewCommand}"
                                             ToolTip="Delete the selected view (built-in views cannot be deleted)"/>
                                     <Menu Background="Transparent" VerticalAlignment="Center" Margin="6,0,0,0">
-                                        <MenuItem Header="Columns ▾" ItemsSource="{Binding Analysis.ColumnChoices}">
+                                        <MenuItem ToolTip="Choose which columns the grid shows" Header="Columns ▾" ItemsSource="{Binding Analysis.ColumnChoices}">
                                             <MenuItem.ItemContainerStyle>
                                                 <Style TargetType="MenuItem">
                                                     <Setter Property="Header" Value="{Binding Header}"/>
@@ -436,13 +437,13 @@
                                     </Menu>
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="Min region sold/day:" VerticalAlignment="Center" Margin="20,0,5,0"/>
-                                        <TextBox Width="60" Height="25" Text="{Binding Analysis.MinSoldPerDay, UpdateSourceTrigger=LostFocus}"/>
+                                        <TextBox ToolTip="Hide items the region sells fewer than this many of per day (0 shows all)" Width="60" Height="25" Text="{Binding Analysis.MinSoldPerDay, UpdateSourceTrigger=LostFocus}"/>
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="Min market value (gold):" VerticalAlignment="Center" Margin="20,0,5,0"/>
-                                        <TextBox Width="60" Height="25" Text="{Binding Analysis.MinMarketGold, UpdateSourceTrigger=LostFocus}"/>
+                                        <TextBox ToolTip="Hide items whose market value is below this many gold (0 shows all)" Width="60" Height="25" Text="{Binding Analysis.MinMarketGold, UpdateSourceTrigger=LostFocus}"/>
                                     </StackPanel>
-                                    <CheckBox Content="Only profitable flips" VerticalAlignment="Center" Margin="20,0,0,0"
+                                    <CheckBox ToolTip="Only items with a positive flip profit: market value after the 5% cut is above the minimum buyout" Content="Only profitable flips" VerticalAlignment="Center" Margin="20,0,0,0"
                                               IsChecked="{Binding Analysis.OnlyProfitable}"/>
                                     <CheckBox Content="Only vendor flips" VerticalAlignment="Center" Margin="20,0,0,0"
                                               ToolTip="Only items whose minimum buyout is below the price a vendor pays"
@@ -478,6 +479,7 @@
                                 <DataGrid.RowStyle>
                                     <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
                                         <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                        <Setter Property="ToolTip" Value="{Binding Converter={StaticResource ItemTooltip}}"/>
                                         <Setter Property="ContextMenu">
                                             <Setter.Value>
                                                 <ContextMenu>
@@ -591,7 +593,7 @@
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="Min region sold/day:" VerticalAlignment="Center" Margin="20,0,5,0"/>
-                                        <TextBox Width="60" Height="25" Text="{Binding Crafting.MinSoldPerDay, UpdateSourceTrigger=LostFocus}"/>
+                                        <TextBox ToolTip="Hide products the region sells fewer than this many of per day (0 shows all)" Width="60" Height="25" Text="{Binding Crafting.MinSoldPerDay, UpdateSourceTrigger=LostFocus}"/>
                                     </StackPanel>
                                     <CheckBox Content="Only profitable" VerticalAlignment="Center" Margin="20,0,0,0" IsChecked="{Binding Crafting.OnlyProfitable}"/>
                                     <CheckBox Content="Hide flagged" VerticalAlignment="Center" Margin="20,0,0,0"
@@ -710,7 +712,7 @@
                                         <Run Text="{Binding Crafting.SelectedRecipe.ProfessionName, Mode=OneWay}" Foreground="{DynamicResource MutedTextBrush}"/>
                                         <Run Text=")" Foreground="{DynamicResource MutedTextBrush}"/>
                                     </TextBlock>
-                                    <DataGrid ItemsSource="{Binding Crafting.SelectedRecipe.Materials}" AutoGenerateColumns="False" IsReadOnly="True"
+                                    <DataGrid x:Name="MaterialsGrid" ItemsSource="{Binding Crafting.SelectedRecipe.Materials}" AutoGenerateColumns="False" IsReadOnly="True"
                                               SelectedItem="{Binding Crafting.SelectedMaterial, Mode=TwoWay}"
                                               MaxHeight="150" Margin="0,6,0,6" HeadersVisibility="Column" SelectionMode="Single">
                                         <DataGrid.Columns>
@@ -740,7 +742,7 @@
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
-                                    <DataGrid ItemsSource="{Binding Crafting.SubMaterials}" AutoGenerateColumns="False" IsReadOnly="True"
+                                    <DataGrid x:Name="SubMaterialsGrid" ItemsSource="{Binding Crafting.SubMaterials}" AutoGenerateColumns="False" IsReadOnly="True"
                                               MaxHeight="110" Margin="0,0,0,6" HeadersVisibility="Column" SelectionMode="Single">
                                         <DataGrid.Style>
                                             <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
@@ -782,8 +784,8 @@
                                         <TextBlock Text="   Profit " FontWeight="SemiBold"/>
                                         <local:PriceText Amount="{Binding Crafting.SelectedRecipe.Profit}"/>
                                         <TextBlock Text="   Crafts:" VerticalAlignment="Center" Margin="12,0,4,0"/>
-                                        <TextBox x:Name="ShoppingCraftsBox" Width="50" Height="23" Text="1" VerticalContentAlignment="Center"/>
-                                        <Button Content="Add to shopping list" Margin="6,0,0,0" Padding="10,1" Click="AddToShoppingList_Click"/>
+                                        <TextBox ToolTip="How many times to craft the selected recipe" x:Name="ShoppingCraftsBox" Width="50" Height="23" Text="1" VerticalContentAlignment="Center"/>
+                                        <Button ToolTip="Add the materials for this many crafts to the shopping list below, minus what you already own" Content="Add to shopping list" Margin="6,0,0,0" Padding="10,1" Click="AddToShoppingList_Click"/>
                                     </WrapPanel>
                                 </StackPanel>
                             </Border>
@@ -824,7 +826,7 @@
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                         <TextBlock Text="Buy" FontWeight="SemiBold" Margin="0,8,0,2"/>
-                                        <DataGrid ItemsSource="{Binding Crafting.ShoppingPlan.Buy}" AutoGenerateColumns="False" IsReadOnly="True"
+                                        <DataGrid x:Name="ShoppingBuyGrid" ItemsSource="{Binding Crafting.ShoppingPlan.Buy}" AutoGenerateColumns="False" IsReadOnly="True"
                                                   HeadersVisibility="Column" SelectionMode="Single" MaxHeight="180">
                                             <DataGrid.Columns>
                                                 <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="*" MinWidth="180"/>
@@ -838,8 +840,8 @@
                                         <WrapPanel Margin="0,6,0,0">
                                             <TextBlock Text="Total " FontWeight="SemiBold" VerticalAlignment="Center"/>
                                             <local:PriceText Amount="{Binding Crafting.ShoppingPlan.Total}"/>
-                                            <Button Content="Copy as TSM shopping search" Margin="16,0,0,0" Padding="10,1" Click="CopyShopping_Click"/>
-                                            <Button Content="Clear" Margin="6,0,0,0" Padding="10,1" Click="ClearShopping_Click"/>
+                                            <Button ToolTip="Copy the list as a TSM shopping search string to import in game" Content="Copy as TSM shopping search" Margin="16,0,0,0" Padding="10,1" Click="CopyShopping_Click"/>
+                                            <Button ToolTip="Empty the shopping list" Content="Clear" Margin="6,0,0,0" Padding="10,1" Click="ClearShopping_Click"/>
                                             <TextBlock Text="{Binding Crafting.ShoppingStatus}" Margin="12,0,0,0" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center"/>
                                         </WrapPanel>
                                         <TextBlock Text="{Binding Crafting.ShoppingNote}" Foreground="{DynamicResource WarnTextBrush}" TextWrapping="Wrap"/>
@@ -864,11 +866,11 @@
                                               ItemsSource="{Binding Farming.CategoryChoices}" DisplayMemberPath="Name" SelectedItem="{Binding Farming.SelectedCategory}"/>
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="Min region sold/day:" VerticalAlignment="Center" Margin="20,0,5,0"/>
-                                        <TextBox Width="60" Height="25" Text="{Binding Farming.MinSoldPerDay, UpdateSourceTrigger=LostFocus}"/>
+                                        <TextBox ToolTip="Hide items the region sells fewer than this many of per day (0 shows all)" Width="60" Height="25" Text="{Binding Farming.MinSoldPerDay, UpdateSourceTrigger=LostFocus}"/>
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="Min market value (gold):" VerticalAlignment="Center" Margin="20,0,5,0"/>
-                                        <TextBox Width="60" Height="25" Text="{Binding Farming.MinMarketGold, UpdateSourceTrigger=LostFocus}"/>
+                                        <TextBox ToolTip="Hide items whose market value is below this many gold (0 shows all)" Width="60" Height="25" Text="{Binding Farming.MinMarketGold, UpdateSourceTrigger=LostFocus}"/>
                                     </StackPanel>
                                     <CheckBox Content="Hide flagged" VerticalAlignment="Center" Margin="20,0,0,0"
                                               ToolTip="Hide thin markets, price spikes and inflated market values"
@@ -888,6 +890,7 @@
                                 <DataGrid.RowStyle>
                                     <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
                                         <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                        <Setter Property="ToolTip" Value="{Binding Converter={StaticResource ItemTooltip}}"/>
                                         <Setter Property="ContextMenu">
                                             <Setter.Value>
                                                 <ContextMenu>
@@ -993,27 +996,27 @@
                             <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,1,0,0" Background="{DynamicResource PanelBrush}">
                                 <StackPanel>
                                 <WrapPanel Margin="10,8,10,4">
-                                    <CheckBox Content="Scan all items for deals" VerticalAlignment="Center" IsChecked="{Binding Watchlist.ScanEnabled}"/>
+                                    <CheckBox ToolTip="The collector looks for deals in every item after each scan and records an alert for each one that passes both limits" Content="Scan all items for deals" VerticalAlignment="Center" IsChecked="{Binding Watchlist.ScanEnabled}"/>
                                     <TextBlock Text="Min deal %:" VerticalAlignment="Center" Margin="20,0,5,0"/>
-                                    <TextBox Width="60" Height="25" Text="{Binding Watchlist.ScanMinDealPercent, UpdateSourceTrigger=LostFocus}"/>
+                                    <TextBox ToolTip="Alert only when the minimum buyout is at least this many percent below market value (Deal %)" Width="60" Height="25" Text="{Binding Watchlist.ScanMinDealPercent, UpdateSourceTrigger=LostFocus}"/>
                                     <TextBlock Text="Min region sold/day:" VerticalAlignment="Center" Margin="20,0,5,0"/>
-                                    <TextBox Width="60" Height="25" Text="{Binding Watchlist.ScanMinSoldPerDay, UpdateSourceTrigger=LostFocus}"/>
+                                    <TextBox ToolTip="Skip items the region sells fewer than this many of per day" Width="60" Height="25" Text="{Binding Watchlist.ScanMinSoldPerDay, UpdateSourceTrigger=LostFocus}"/>
                                     <TextBlock Text="(thin markets are skipped)" VerticalAlignment="Center" Margin="15,0,0,0" Foreground="{DynamicResource MutedTextBrush}"/>
                                 </WrapPanel>
                                 <WrapPanel Margin="10,4,10,4">
                                     <CheckBox Content="Alert on vendor flips" VerticalAlignment="Center" IsChecked="{Binding Watchlist.VendorEnabled}"
                                               ToolTip="Alerts when an item's minimum buyout is below the price a vendor pays for it."/>
                                     <TextBlock Text="Min profit per item (gold):" VerticalAlignment="Center" Margin="20,0,5,0"/>
-                                    <TextBox Width="60" Height="25" Text="{Binding Watchlist.VendorMinGold, UpdateSourceTrigger=LostFocus}"/>
+                                    <TextBox ToolTip="Alert only when the vendor pays at least this many gold more than the minimum buyout" Width="60" Height="25" Text="{Binding Watchlist.VendorMinGold, UpdateSourceTrigger=LostFocus}"/>
                                     <TextBlock Text="(needs the item data; only the cheapest listing is known)" VerticalAlignment="Center" Margin="15,0,0,0" Foreground="{DynamicResource MutedTextBrush}"/>
                                 </WrapPanel>
                                 <WrapPanel Margin="10,4,10,8">
                                     <CheckBox Content="Alert on model picks" VerticalAlignment="Center" IsChecked="{Binding Watchlist.ModelEnabled}"
                                               ToolTip="Needs a trained model (model.json, see the README). Alerts when an item's predicted return reaches the minimum. The prediction is a guess."/>
                                     <TextBlock Text="Min predicted %:" VerticalAlignment="Center" Margin="20,0,5,0"/>
-                                    <TextBox Width="60" Height="25" Text="{Binding Watchlist.ModelMinPercent, UpdateSourceTrigger=LostFocus}"/>
+                                    <TextBox ToolTip="Alert only when the model predicts at least this return, in percent" Width="60" Height="25" Text="{Binding Watchlist.ModelMinPercent, UpdateSourceTrigger=LostFocus}"/>
                                     <TextBlock Text="Max new alerts per update:" VerticalAlignment="Center" Margin="20,0,5,0"/>
-                                    <TextBox Width="60" Height="25" Text="{Binding Watchlist.ModelMaxPerSnapshot, UpdateSourceTrigger=LostFocus}"/>
+                                    <TextBox ToolTip="Record at most this many model alerts per data update, best predictions first" Width="60" Height="25" Text="{Binding Watchlist.ModelMaxPerSnapshot, UpdateSourceTrigger=LostFocus}"/>
                                     <TextBlock Text="(best predictions first; needs a trained model)" VerticalAlignment="Center" Margin="15,0,0,0" Foreground="{DynamicResource MutedTextBrush}"/>
                                 </WrapPanel>
                                 </StackPanel>
@@ -1023,7 +1026,7 @@
 
                     <TabItem x:Name="LedgerTab" Header="Ledger">
                         <TabControl>
-                            <TabItem Header="Items">
+                            <TabItem Header="Items" ToolTip="What you sold and bought, per item, from TSM's accounting data">
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
@@ -1036,7 +1039,7 @@
                                         <WrapPanel Margin="10,6,10,6">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="Period:" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                                <ComboBox Width="120" Height="25" SelectedValuePath="Tag" SelectedValue="{Binding Ledger.Period}">
+                                                <ComboBox ToolTip="How far back the ledger looks" Width="120" Height="25" SelectedValuePath="Tag" SelectedValue="{Binding Ledger.Period}">
                                                     <ComboBoxItem Content="Last 7 days" Tag="{x:Static vm:LedgerPeriod.Last7Days}"/>
                                                     <ComboBoxItem Content="Last 30 days" Tag="{x:Static vm:LedgerPeriod.Last30Days}"/>
                                                     <ComboBoxItem Content="All" Tag="{x:Static vm:LedgerPeriod.All}"/>
@@ -1052,7 +1055,7 @@
                                                     <ComboBoxItem Content="Other" Tag="{x:Static led:LedgerSourceFilter.Other}"/>
                                                 </ComboBox>
                                             </StackPanel>
-                                            <ComboBox Width="150" Height="25" Margin="20,0,0,0" ItemsSource="{Binding Ledger.Characters}" SelectedItem="{Binding Ledger.SelectedCharacter}"/>
+                                            <ComboBox ToolTip="Show only this character's sales and purchases" Width="150" Height="25" Margin="20,0,0,0" ItemsSource="{Binding Ledger.Characters}" SelectedItem="{Binding Ledger.SelectedCharacter}"/>
                                         </WrapPanel>
                                     </Border>
 
@@ -1060,7 +1063,7 @@
                                         <TextBlock Text="{Binding Ledger.Status}" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                                         <TextBlock Text="  Loading..." Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"
                                                    Visibility="{Binding Ledger.IsBusy, Converter={StaticResource BoolToVisibility}}"/>
-                                        <Button Content="Open Settings" Margin="12,0,0,0" Padding="10,2" Command="{Binding SettingsCommand}"/>
+                                        <Button ToolTip="Set the TSM folder the ledger is read from" Content="Open Settings" Margin="12,0,0,0" Padding="10,2" Command="{Binding SettingsCommand}"/>
                                     </StackPanel>
 
                                     <WrapPanel Grid.Row="2" Margin="10,4,10,6" ToolTip="Sale and purchase prices are per item and already after the auction house cut. Trades between your own characters are left out.">
@@ -1099,7 +1102,7 @@
                                 </Grid>
                             </TabItem>
 
-                            <TabItem Header="Wealth">
+                            <TabItem Header="Wealth" ToolTip="Your gold and the value of your items over time">
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
@@ -1137,7 +1140,7 @@
 
                                     <oxy:PlotView x:Name="WealthPlot" Grid.Row="2" Margin="10" Background="{DynamicResource PanelBrush}"/>
 
-                                    <DataGrid Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="170" CanUserSortColumns="False"
+                                    <DataGrid x:Name="LocationsGrid" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="170" CanUserSortColumns="False"
                                               ItemsSource="{Binding Ledger.Locations}" SelectionMode="Single">
                                         <DataGrid.Columns>
                                             <DataGridTextColumn Header="Character" Binding="{Binding Character}" Width="*" MinWidth="140"/>
@@ -1158,7 +1161,7 @@
                             </Grid.RowDefinitions>
                             <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" Background="{DynamicResource PanelBrush}">
                                 <StackPanel Orientation="Horizontal" Margin="10,6,10,6">
-                                    <Button Content="Mark all read" Width="110" Height="26" Command="{Binding Alerts.MarkAllReadCommand}"/>
+                                    <Button ToolTip="Mark every alert as read and clear the unread count" Content="Mark all read" Width="110" Height="26" Command="{Binding Alerts.MarkAllReadCommand}"/>
                                     <TextBlock Text="Alerts are recorded by the collector while the viewer is closed. Double-click one to open the item." VerticalAlignment="Center" Margin="15,0,0,0" Foreground="{DynamicResource MutedTextBrush}"/>
                                 </StackPanel>
                             </Border>
@@ -1176,7 +1179,7 @@
 
                     <TabItem x:Name="DetailsTab" Header="Details">
                         <TabControl x:Name="DetailTabControl">
-                            <TabItem Header="Overview">
+                            <TabItem Header="Overview" ToolTip="The values TSM stores for the selected item">
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
@@ -1196,7 +1199,7 @@
                                     </DataGrid>
                                 </Grid>
                             </TabItem>
-                            <TabItem Header="History">
+                            <TabItem Header="History" ToolTip="Price history of the selected item from the collector's snapshots">
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
@@ -1207,10 +1210,10 @@
 
                                     <WrapPanel Grid.Row="0" Margin="10,10,10,0">
                                         <TextBlock Text="Timeframe:" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                        <ComboBox x:Name="HistoryTimeframeComboBox" Width="120"
+                                        <ComboBox ToolTip="How far back the chart goes" x:Name="HistoryTimeframeComboBox" Width="120"
                                                   ItemsSource="{Binding Detail.Timeframes}" DisplayMemberPath="Display"
                                                   SelectedValuePath="Value" SelectedValue="{Binding Detail.SelectedTimeframe}"/>
-                                        <CheckBox x:Name="HistoryNormalizeCheckBox" Content="Index to 100 (compare different scales)"
+                                        <CheckBox ToolTip="Start every series at 100 so items and fields with very different prices can be compared by how they moved" x:Name="HistoryNormalizeCheckBox" Content="Index to 100 (compare different scales)"
                                                   VerticalAlignment="Center" Margin="20,0,0,0"
                                                   IsChecked="{Binding Detail.Normalize}"/>
                                         <CheckBox Content="Show min / mean / max" VerticalAlignment="Center" Margin="20,0,0,0"
@@ -1231,22 +1234,22 @@
                                             </ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <CheckBox Content="{Binding DisplayName}" IsChecked="{Binding IsChecked}" Margin="0,0,14,2"/>
+                                                    <CheckBox ToolTip="Draw this field on the chart" Content="{Binding DisplayName}" IsChecked="{Binding IsChecked}" Margin="0,0,14,2"/>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                     </StackPanel>
 
                                     <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="10,5,10,0">
-                                        <Button Content="Export History CSV" Width="130" Height="30" Command="{Binding Detail.ExportHistoryCommand}"/>
-                                        <Button Content="Clear History" Width="100" Height="30" Margin="10,0,0,0" Command="{Binding Detail.ClearHistoryCommand}"/>
+                                        <Button ToolTip="Save the stored history of this item to a CSV file" Content="Export History CSV" Width="130" Height="30" Command="{Binding Detail.ExportHistoryCommand}"/>
+                                        <Button ToolTip="Delete the whole stored price history (all items) from the database. You are asked to confirm first." Content="Clear History" Width="100" Height="30" Margin="10,0,0,0" Command="{Binding Detail.ClearHistoryCommand}"/>
                                     </StackPanel>
 
                                     <oxy:PlotView x:Name="HistoryPlot" Grid.Row="3" Margin="10" Background="{DynamicResource PanelBrush}"/>
                                 </Grid>
                             </TabItem>
-                            <TabItem Header="Raw">
-                                <TextBox x:Name="ItemRawDataTextBox" Text="{Binding Detail.RawText, Mode=OneWay}" TextWrapping="Wrap" AcceptsReturn="True"
+                            <TabItem Header="Raw" ToolTip="The raw data record of the selected item">
+                                <TextBox ToolTip="Everything TSM stored for this item, as text" x:Name="ItemRawDataTextBox" Text="{Binding Detail.RawText, Mode=OneWay}" TextWrapping="Wrap" AcceptsReturn="True"
                                          IsReadOnly="True" Margin="10" VerticalScrollBarVisibility="Auto"/>
                             </TabItem>
                         </TabControl>

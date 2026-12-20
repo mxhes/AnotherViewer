@@ -24,6 +24,7 @@ namespace AnotherViewer.App
         public MainWindow()
         {
             InitializeComponent();
+            ApplyHeaderTips();
 
             SetupLogging();
             UninstallMenuItem.Visibility = InstallLayout.TryResolve(AppContext.BaseDirectory, out _, out _) ? Visibility.Visible : Visibility.Collapsed;
@@ -144,6 +145,23 @@ namespace AnotherViewer.App
         }
 
         /// <summary>Shows or hides the Analysis grid's columns as the current view says (the Name column is always shown).</summary>
+        /// <summary>Hovering a column header explains what the value is and how it is worked out.</summary>
+        private void ApplyHeaderTips()
+        {
+            HeaderTips.Apply(ItemsDataGrid, ColumnHelp.Items);
+            HeaderTips.Apply(AnalysisGrid, ColumnHelp.Analysis);
+            HeaderTips.Apply(CraftingGrid, ColumnHelp.Crafting);
+            HeaderTips.Apply(MaterialsGrid, ColumnHelp.Materials);
+            HeaderTips.Apply(SubMaterialsGrid, ColumnHelp.SubMaterials);
+            HeaderTips.Apply(ShoppingBuyGrid, ColumnHelp.Shopping);
+            HeaderTips.Apply(FarmingGrid, ColumnHelp.Farming);
+            HeaderTips.Apply(WatchlistGrid, ColumnHelp.Watchlist);
+            HeaderTips.Apply(LedgerGrid, ColumnHelp.Ledger);
+            HeaderTips.Apply(LocationsGrid, ColumnHelp.Locations);
+            HeaderTips.Apply(AlertsGrid, ColumnHelp.Alerts);
+            HeaderTips.Apply(OverviewGrid, ColumnHelp.Overview);
+        }
+
         private void ApplyAnalysisColumnVisibility()
         {
             foreach (var column in AnalysisGrid.Columns)
