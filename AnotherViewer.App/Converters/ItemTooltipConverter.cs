@@ -34,7 +34,7 @@ namespace AnotherViewer.App.Converters
             var panel = new StackPanel { MinWidth = 180 };
 
             var name = new TextBlock { Text = info.Name, FontWeight = FontWeights.SemiBold };
-            name.SetValue(TextBlock.ForegroundProperty, QualityBrush.Convert(info.Quality, typeof(object), null!, culture));
+            name.SetValue(TextBlock.ForegroundProperty, QualityBrush.Convert((object?)info.Quality ?? DBNull.Value, typeof(object), null!, culture));
             panel.Children.Add(name);
 
             if (info.QualityName != null && info.Quality != 1)
