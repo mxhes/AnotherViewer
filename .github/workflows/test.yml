@@ -16,4 +16,4 @@ jobs:
         with:
           dotnet-version: 11.0.x
       - run: dotnet build AnotherViewer.sln --nologo -v q
-      - run: dotnet test AnotherViewer.Tests --no-build --nologo -v q
+      - run: dotnet test AnotherViewer.Tests --nologo -v q
