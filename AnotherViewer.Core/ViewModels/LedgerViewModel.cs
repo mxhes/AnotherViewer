@@ -130,6 +130,57 @@ namespace AnotherViewer.Core.ViewModels
             string ImportNote, IReadOnlyList<(long, long)> GoldSeries, IReadOnlyList<NetWorthPoint> NetWorth,
             IReadOnlyList<LedgerLocationRow> Locations);
 
+        /// <summary>
+        /// Your own sales and purchases of one item, from the loaded ledger, as rows for the item's Overview tab: the last sale,
+        /// the last purchase and the totals. Empty when the ledger has nothing for it (or is not loaded yet).
+        /// </summary>
+        public IReadOnlyList<FieldOverviewRow> DescribeItem(string itemKey)
+        {
+            long lastSaleTime = 0, lastBuyTime = 0, lastSalePrice = 0, lastBuyPrice = 0, revenue = 0, spend = 0;
+            int lastSaleQty = 0, lastBuyQty = 0, sold = 0, bought = 0;
+            foreach (var r in _records)
+            {
+                if (r.Kind != LedgerKind.Sale && r.Kind != LedgerKind.Buy)
+                    continue;
+                if (_own.Contains(r.OtherPlayer))
+                    continue;   // between your own characters
+                if (!_faction.Contains(r.Player) && _own.Contains(r.Player))
+                    continue;   // a character of another faction
+                if (!ItemKeys.TryGetItemId(r.ItemString, out int id) || id.ToString(System.Globalization.CultureInfo.InvariantCulture) != itemKey)
+                    continue;
+                if (r.Kind == LedgerKind.Sale)
+                {
+                    sold += r.Quantity;
+                    revenue += r.Quantity * r.Price;
+                    if (r.Time >= lastSaleTime) { lastSaleTime = r.Time; lastSalePrice = r.Price; lastSaleQty = r.Quantity; }
+                }
+                else
+                {
+                    bought += r.Quantity;
+                    spend += r.Quantity * r.Price;
+                    if (r.Time >= lastBuyTime) { lastBuyTime = r.Time; lastBuyPrice = r.Price; lastBuyQty = r.Quantity; }
+                }
+            }
+
+            var rows = new List<FieldOverviewRow>();
+            string When(long time) => DateTimeOffset.FromUnixTimeSeconds(time).LocalDateTime.ToString("d");
+            if (sold > 0)
+            {
+                rows.Add(new FieldOverviewRow { Field = "My last sale", CopperValue = lastSalePrice.ToString(),
+                    FormattedValue = $"{PriceFormatter.Format(lastSalePrice)} each, {lastSaleQty} on {When(lastSaleTime)}" });
+                rows.Add(new FieldOverviewRow { Field = "My sales", CopperValue = revenue.ToString(),
+                    FormattedValue = $"{sold} sold for {PriceFormatter.Format(revenue)}" });
+            }
+            if (bought > 0)
+            {
+                rows.Add(new FieldOverviewRow { Field = "My last purchase", CopperValue = lastBuyPrice.ToString(),
+                    FormattedValue = $"{PriceFormatter.Format(lastBuyPrice)} each, {lastBuyQty} on {When(lastBuyTime)}" });
+                rows.Add(new FieldOverviewRow { Field = "My purchases", CopperValue = spend.ToString(),
+                    FormattedValue = $"{bought} bought for {PriceFormatter.Format(spend)}" });
+            }
+            return rows;
+        }
+
         private async Task RunAsync(IReadOnlyList<ItemRow> items, string scope)
         {
             int version = ++_version;

@@ -79,6 +79,7 @@ namespace AnotherViewer.Core.ViewModels
             _logger = logger;
             Detail = new ItemDetailViewModel(store, dialogs, logger);
             Palette = new CommandPaletteViewModel(this);
+            Detail.PersonalRows = key => Ledger.DescribeItem(key);
             DataHealth = new DataHealthViewModel(store, _settings, dialogs, logger);
             ShowDataHealthCommand = new RelayCommand(() => DataHealthRequested?.Invoke());
             Analysis = new AnalysisViewModel(store, logger, viewStore: analysisViewStore, dialogs: dialogs);

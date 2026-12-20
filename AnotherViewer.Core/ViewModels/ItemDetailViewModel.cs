@@ -83,6 +83,9 @@ namespace AnotherViewer.Core.ViewModels
             ClearHistoryCommand = new RelayCommand(ClearHistory);
         }
 
+        /// <summary>Supplies extra Overview rows for an item key (your own sales and purchases from the ledger); null = none.</summary>
+        public Func<string, IReadOnlyList<FieldOverviewRow>>? PersonalRows { get; set; }
+
         public ItemRow? Item => _item;
         public string ChartTitle => _item?.Name ?? string.Empty;
 
@@ -179,6 +182,11 @@ namespace AnotherViewer.Core.ViewModels
                     CopperValue = vendor.ToString(),
                     FormattedValue = PriceFormatter.Format(vendor)
                 }).ToList();
+            if (PersonalRows != null)
+            {
+                try { Overview = Overview.Concat(PersonalRows(item.ItemKey)).ToList(); }
+                catch (Exception ex) { _logger?.LogWarning(ex, "Could not read your history of item {ItemKey}", item.ItemKey); }
+            }
             if (disenchant != null)
                 Overview = Overview.Append(new FieldOverviewRow
                 {
